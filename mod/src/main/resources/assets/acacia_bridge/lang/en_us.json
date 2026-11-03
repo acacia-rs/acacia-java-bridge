@@ -1,0 +1,12 @@
+{
+	"acacia_bridge.button.bedrock": "Bedrock",
+	"acacia_bridge.screen.join": "Join Bedrock Server",
+	"acacia_bridge.screen.address": "Server address",
+	"acacia_bridge.screen.username": "Username (offline)",
+	"acacia_bridge.screen.join_button": "Join",
+	"acacia_bridge.screen.starting": "Starting bridge...",
+	"acacia_bridge.screen.device_code": "Sign in at %s with code %s",
+	"acacia_bridge.screen.error": "Bedrock bridge failed",
+	"acacia_bridge.error.exited": "Bridge exited with code %s before it was ready",
+	"acacia_bridge.error.spawn": "Could not start bridge at %s: %s"
+}

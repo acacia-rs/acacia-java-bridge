@@ -1,0 +1,4 @@
+# azalea-protocol uses nightly features (min_specialization, generic_const_exprs)
+[toolchain]
+# azalea's 26.3 branch forked 2026-07-03: nightlies from 09-01 fail to infer its consts, 10-23 ICEs
+channel = "nightly-2026-08-15"
