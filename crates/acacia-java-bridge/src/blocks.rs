@@ -62,6 +62,8 @@ pub async fn run(
         }
         // the client's own raycast hit: acacia's search for a visible point refuses some the client allows
         // (into a one-block hole at an angle)
+        // the server opens a chest instead of placing against it; acacia would wait for the placement and retry
+        Action::Use(pos, face, _) if opens(bot, pos) => bot.use_item_on_block(array(pos), face).await,
         Action::Use(pos, face, click) => match bot.place_block_at(array(pos), face, click).await {
             // nothing held, or a door, chest, button...: a plain click, which the server takes as a use
             Err(ActionError::NotPossible(why)) => {
@@ -77,6 +79,23 @@ pub async fn run(
         Err(e) => tracing::debug!(seq, ms, error = %e, "block action failed"),
     }
     ClientboundGamePacket::BlockChangedAck(ClientboundBlockChangedAck { seq })
+}
+
+/// Bedrock blocks a right-click uses rather than places against, by name suffix.
+// TODO: complete against Bedrock's block behaviours (decorated pots, cauldrons, jukeboxes, ...)
+const USED: &[&str] = &[
+    "chest", "barrel", "furnace", "smoker", "hopper", "dispenser", "dropper", "crafting_table", "shulker_box",
+    "anvil", "enchanting_table", "brewing_stand", "door", "trapdoor", "fence_gate", "button", "lever", "bed",
+    "noteblock", "repeater", "comparator", "cartography_table", "loom", "stonecutter_block", "grindstone",
+    "smithing_table", "beacon", "lectern", "crafter",
+];
+
+/// Whether a right-click on the block at `pos` uses it: an interactive block, and the player isn't sneaking.
+fn opens(bot: &mut Bot, pos: BlockPos) -> bool {
+    if bot.controls().is_some_and(|c| c.sneak) {
+        return false;
+    }
+    bot.block_name(array(pos)).is_some_and(|name| USED.iter().any(|used| name.ends_with(used)))
 }
 
 fn array(p: BlockPos) -> [i32; 3] {

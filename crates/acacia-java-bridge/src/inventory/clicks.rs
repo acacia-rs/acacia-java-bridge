@@ -1,12 +1,14 @@
-//! Java clicks in the player's inventory → acacia's slot moves (its `click_slot` is vanilla's click logic).
+//! Java window clicks → acacia's slot moves (its `click_slot` is vanilla's click logic).
 //! The client predicts each click itself; the bridge then resends what the server made of it.
 
 use acacia_bot::{
     ActionError, Bot,
-    items::{Click, SlotRef, ui},
+    items::{Click, SlotRef},
 };
 use azalea_inventory::operations::ClickType;
 use azalea_protocol::packets::game::s_container_click::ServerboundContainerClick;
+
+use super::layout::Layout;
 
 /// Java's slot number for a click outside the window.
 const OUTSIDE: i16 = -999;
@@ -29,23 +31,9 @@ pub struct Drag {
     one_each: bool,
 }
 
-/// Java's player container slot → acacia's slot. 0 (the craft result) has none.
-// TODO: the craft result (acacia's Craft) and the 3x3 table
-pub fn slot(java: i16) -> Option<SlotRef> {
-    let i = u8::try_from(java).ok()?;
-    Some(match i {
-        1..=4 => SlotRef::Ui(ui::CRAFTING_2X2 + i - 1),
-        5..=8 => SlotRef::Armor(i - 5),
-        9..=35 => SlotRef::Main(i),
-        36..=44 => SlotRef::Main(i - 36),
-        45 => SlotRef::Offhand,
-        _ => return None,
-    })
-}
-
 /// The move a click asks for; `None` when there is none to make (a drag's start, an unsupported click).
-pub fn parse(click: &ServerboundContainerClick, drag: &mut Drag) -> Option<Move> {
-    let target = slot(click.slot_num);
+pub fn parse(click: &ServerboundContainerClick, layout: Layout, drag: &mut Drag) -> Option<Move> {
+    let target = layout.slot(click.slot_num);
     match click.click_type {
         ClickType::Pickup if click.slot_num == OUTSIDE => Some(Move::DropCursor { one: click.button_num == 1 }),
         ClickType::Pickup => Some(Move::Click(target?, if click.button_num == 1 { Click::Right } else { Click::Left })),

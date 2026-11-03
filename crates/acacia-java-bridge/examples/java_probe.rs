@@ -1,6 +1,6 @@
 //! Headless Java 26.3 client for bridge smoke tests: logs in, confirms the spawn teleport and prints a
 //! summary of the play packets received in the first seconds.
-//! Usage: `cargo run --example java_probe -- <host:port> [seconds] [walk|dig|die|blast|inv]`
+//! Usage: `cargo run --example java_probe -- <host:port> [seconds] [walk|dig|die|blast|inv|chest]`
 //! `walk` holds forward facing +Z for 3 s, then reports the spawn position: the bridge should answer with a
 //! correction teleport to where acacia walked the player.
 
@@ -21,6 +21,7 @@ use azalea_protocol::{
             s_chat_command::ServerboundChatCommand, s_move_player_rot::ServerboundMovePlayerRot,
             s_client_command::{Action as ClientCommand, ServerboundClientCommand},
             s_container_click::{HashedStack, ServerboundContainerClick},
+            s_container_close::ServerboundContainerClose,
             s_interact::InteractionHand,
             s_player_action::{Action, ServerboundPlayerAction},
             s_use_item_on::{BlockHit, ServerboundUseItemOn},
@@ -49,8 +50,9 @@ enum Step {
     Use([i32; 3]),
     /// The death screen's button.
     Respawn,
-    /// A left click on a player inventory slot.
-    Click(i16, ClickType),
+    /// A left click in a window (0 is the player's inventory): window id, slot.
+    Click(i32, i16, ClickType),
+    Close(i32),
 }
 
 /// Dies, then respawns: the bridge should answer with a Java respawn (undecodable #84 for azalea), a teleport
@@ -59,9 +61,18 @@ const DIE: &[(u64, Step)] = &[(4, Step::Command("kill")), (7, Step::Respawn)];
 
 /// Moves the scene's dirt from hotbar slot 0 (Java 36) into the main inventory (Java 9), then shift-clicks it back.
 const INV: &[(u64, Step)] = &[
-    (4, Step::Click(36, ClickType::Pickup)),
-    (5, Step::Click(9, ClickType::Pickup)),
-    (7, Step::Click(9, ClickType::QuickMove)),
+    (4, Step::Click(0, 36, ClickType::Pickup)),
+    (5, Step::Click(0, 9, ClickType::Pickup)),
+    (7, Step::Click(0, 9, ClickType::QuickMove)),
+];
+
+/// A chest with cobblestone two blocks south, opened; its first stack shift-clicked out, then closed.
+const CHEST: &[(u64, Step)] = &[
+    (3, Step::Command("setblock 0 -60 2 chest")),
+    (4, Step::Command("replaceitem block 0 -60 2 slot.container 0 cobblestone 5")),
+    (5, Step::Use([0, -60, 2])),
+    (7, Step::Click(1, 0, ClickType::QuickMove)),
+    (9, Step::Close(1)),
 ];
 
 /// Primed TNT two blocks south: the blast should push the player (a motion packet for entity 1).
@@ -87,6 +98,7 @@ async fn main() -> anyhow::Result<()> {
         Some("die") => DIE,
         Some("blast") => BLAST,
         Some("inv") => INV,
+        Some("chest") => CHEST,
         _ => &[],
     };
 
@@ -165,10 +177,11 @@ async fn main() -> anyhow::Result<()> {
                         conn.write(ServerboundUseItemOn { hand: InteractionHand::MainHand, block_hit, seq: 2 }).await?
                     }
                     Step::Respawn => conn.write(ServerboundClientCommand { action: ClientCommand::PerformRespawn }).await?,
-                    Step::Click(slot_num, click_type) => {
+                    Step::Close(container_id) => conn.write(ServerboundContainerClose { container_id: *container_id }).await?,
+                    Step::Click(container_id, slot_num, click_type) => {
                         // the bridge ignores the client's predicted slots and cursor
                         let click = ServerboundContainerClick {
-                            container_id: 0,
+                            container_id: *container_id,
                             state_id: 0,
                             slot_num: *slot_num,
                             button_num: 0,
@@ -222,9 +235,11 @@ async fn main() -> anyhow::Result<()> {
             ClientboundGamePacket::SetHealth(p) => println!("health {} food {}", p.health, p.food),
             ClientboundGamePacket::ContainerSetContent(p) => {
                 let held: Vec<_> = p.items.iter().enumerate().filter(|(_, s)| !s.is_empty()).map(|(i, s)| format!("{i}={s:?}")).collect();
-                println!("inventory {held:?} cursor {:?}", p.carried_item);
+                println!("window {} {held:?} cursor {:?}", p.container_id, p.carried_item);
             }
-            ClientboundGamePacket::ContainerSetSlot(p) => println!("slot {} = {:?}", p.slot, p.item_stack),
+            ClientboundGamePacket::ContainerSetSlot(p) => println!("window {} slot {} = {:?}", p.container_id, p.slot, p.item_stack),
+            ClientboundGamePacket::OpenScreen(p) => println!("open screen {} {:?} {}", p.container_id, p.menu_type, p.title),
+            ClientboundGamePacket::ContainerClose(p) => println!("close screen {}", p.container_id),
             ClientboundGamePacket::SetCursorItem(p) => println!("cursor = {:?}", p.contents),
             ClientboundGamePacket::SetEntityMotion(p) if p.id.0 == 1 => println!("pushed {:?}", p.delta.to_vec3()),
             ClientboundGamePacket::Respawn(_) => {

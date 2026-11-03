@@ -1,27 +1,26 @@
-//! The Bedrock player's inventory → Java's player container (id 0) and cursor; hotbar selection both ways; Java
-//! clicks back as acacia moves (`clicks.rs`).
+//! The Bedrock player's inventory → Java's player container (id 0); an open Bedrock container (chest, furnace, ...)
+//! → a Java screen; the cursor; hotbar selection both ways; Java clicks back as acacia moves (`clicks.rs`).
 
 mod clicks;
+mod layout;
+mod window;
 
 use std::collections::HashSet;
 
-use acacia_bot::{
-    Bot,
-    items::SlotRef,
-    state::ItemStack as BedrockStack,
-};
+use acacia_bot::{Bot, state::ItemStack as BedrockStack};
+use azalea_chat::{FormattedText, translatable_component::TranslatableComponent};
 use azalea_inventory::{ItemStack, ItemStackData};
 use azalea_protocol::packets::game::{
-    ClientboundGamePacket, ServerboundGamePacket, c_container_set_content::ClientboundContainerSetContent,
-    c_container_set_slot::ClientboundContainerSetSlot, c_set_cursor_item::ClientboundSetCursorItem,
+    ClientboundGamePacket, ServerboundGamePacket, c_container_close::ClientboundContainerClose,
+    c_open_screen::ClientboundOpenScreen, c_set_cursor_item::ClientboundSetCursorItem,
     c_set_held_slot::ClientboundSetHeldSlot,
 };
 pub use clicks::{Move, run};
+use layout::Layout;
+use window::WindowSync;
 
 use crate::items;
 
-/// Java's player container: crafting result and grid, armor, main, hotbar, offhand.
-const SLOTS: i16 = 46;
 const PLAYER_CONTAINER: i32 = 0;
 
 pub enum Inbound {
@@ -30,27 +29,39 @@ pub enum Inbound {
     Handled,
     /// A click to carry out with [`run`]; the contents are resent after it.
     Move(Move),
+    /// The player closed the container screen: close the Bedrock window too.
+    Close,
+}
+
+/// A Bedrock window shown as a Java screen.
+struct Open {
+    bedrock_id: i32,
+    window: WindowSync,
 }
 
 pub struct InventorySync {
-    /// Empty until the first full send, and again after a Java click (which changed the client's copy).
-    sent: Vec<ItemStack>,
-    sent_cursor: ItemStack,
+    player: WindowSync,
+    open: Option<Open>,
+    /// The Bedrock window last seen open, shown or not; one that Java can't show is only logged once.
+    seen: Option<i32>,
+    last_java_id: i32,
+    sent_cursor: Option<ItemStack>,
     selected: Option<u8>,
-    state_id: u32,
     drag: clicks::Drag,
-    unmapped: HashSet<String>,
+    stacks: Stacks,
 }
 
 impl InventorySync {
     pub fn new() -> Self {
         Self {
-            sent: Vec::new(),
-            sent_cursor: ItemStack::Empty,
+            player: WindowSync::new(PLAYER_CONTAINER, Layout::Player),
+            open: None,
+            seen: None,
+            last_java_id: 0,
+            sent_cursor: None,
             selected: None,
-            state_id: 0,
             drag: clicks::Drag::default(),
-            unmapped: HashSet::new(),
+            stacks: Stacks::default(),
         }
     }
 
@@ -63,48 +74,35 @@ impl InventorySync {
                 }
                 Inbound::Handled
             }
-            // TODO: other containers (chests, furnaces) once they open on the Java side
-            ServerboundGamePacket::ContainerClick(p) if p.container_id == PLAYER_CONTAINER => {
-                self.sent.clear();
-                match clicks::parse(p, &mut self.drag) {
+            ServerboundGamePacket::ContainerClick(p) => {
+                let Some(window) = self.window(p.container_id) else { return Inbound::Handled };
+                window.resend();
+                let layout = window.layout;
+                match clicks::parse(p, layout, &mut self.drag) {
                     Some(m) => Inbound::Move(m),
                     None => Inbound::Handled,
                 }
             }
+            ServerboundGamePacket::ContainerClose(p) if self.open.as_ref().is_some_and(|o| o.window.id == p.container_id) => {
+                self.open = None;
+                Inbound::Close
+            }
+            ServerboundGamePacket::ContainerClose(_) => Inbound::Handled,
             _ => Inbound::NotMine,
         }
     }
 
     pub fn poll(&mut self, bot: &Bot) -> Vec<ClientboundGamePacket> {
-        let slots: Vec<_> = (0..SLOTS).map(|i| self.java_at(bot, clicks::slot(i))).collect();
-        let cursor = self.java_at(bot, Some(SlotRef::Cursor));
-        let mut out = Vec::new();
-        if self.sent.is_empty() {
-            self.state_id += 1;
-            out.push(ClientboundGamePacket::ContainerSetContent(ClientboundContainerSetContent {
-                container_id: PLAYER_CONTAINER,
-                state_id: self.state_id,
-                items: slots.clone(),
-                carried_item: cursor.clone(),
-            }));
-        } else {
-            if slots != self.sent {
-                self.state_id += 1;
-            }
-            for (slot, (now, before)) in slots.iter().zip(&self.sent).enumerate().filter(|(_, (a, b))| a != b) {
-                tracing::trace!(slot, ?before, ?now, "inventory slot");
-                out.push(ClientboundGamePacket::ContainerSetSlot(ClientboundContainerSetSlot {
-                    container_id: PLAYER_CONTAINER,
-                    state_id: self.state_id,
-                    slot: slot as u16,
-                    item_stack: now.clone(),
-                }));
-            }
-            if cursor != self.sent_cursor {
-                out.push(ClientboundGamePacket::SetCursorItem(ClientboundSetCursorItem { contents: cursor.clone() }));
-            }
+        let mut out = self.open_or_close(bot);
+        let cursor = self.stacks.java_at(bot, Some(acacia_bot::items::SlotRef::Cursor));
+        for window in std::iter::once(&mut self.player).chain(self.open.as_mut().map(|o| &mut o.window)) {
+            let slots = (0..window.layout.len()).map(|i| self.stacks.java_at(bot, window.layout.slot(i))).collect();
+            out.extend(window.diff(slots, &cursor));
         }
-        (self.sent, self.sent_cursor) = (slots, cursor);
+        if self.sent_cursor.as_ref() != Some(&cursor) {
+            out.push(ClientboundGamePacket::SetCursorItem(ClientboundSetCursorItem { contents: cursor.clone() }));
+            self.sent_cursor = Some(cursor);
+        }
         let selected = bot.state().inventory.selected_hotbar_slot;
         if self.selected != Some(selected) {
             self.selected = Some(selected);
@@ -113,7 +111,53 @@ impl InventorySync {
         out
     }
 
-    fn java_at(&mut self, bot: &Bot, slot: Option<SlotRef>) -> ItemStack {
+    fn window(&mut self, java_id: i32) -> Option<&mut WindowSync> {
+        if java_id == PLAYER_CONTAINER {
+            return Some(&mut self.player);
+        }
+        self.open.as_mut().map(|o| &mut o.window).filter(|w| w.id == java_id)
+    }
+
+    /// Follows the Bedrock window: a newly filled one opens a Java screen, a gone one closes it.
+    fn open_or_close(&mut self, bot: &Bot) -> Vec<ClientboundGamePacket> {
+        let mut out = Vec::new();
+        // contents follow the open in their own packet; Java's screen needs the slot count
+        let now = bot.open_container().filter(|c| !c.slots.is_empty());
+        if let Some(open) = self.open.take_if(|o| now.is_none_or(|c| c.window_id != o.bedrock_id)) {
+            out.push(ClientboundGamePacket::ContainerClose(ClientboundContainerClose { container_id: open.window.id }));
+        }
+        let Some(container) = now else {
+            self.seen = None;
+            return out;
+        };
+        if self.seen == Some(container.window_id) {
+            return out;
+        }
+        self.seen = Some(container.window_id);
+        let Some((menu_type, size, title)) = layout::menu(container) else {
+            tracing::debug!(window_type = ?container.window_type, slots = container.slots.len(), "container Java can't show");
+            return out;
+        };
+        self.last_java_id = self.last_java_id % 100 + 1;
+        let title = match &container.title {
+            Some(custom) => FormattedText::from(custom.as_str()),
+            None => TranslatableComponent::new(title.to_owned(), Vec::new()).into(),
+        };
+        out.push(ClientboundGamePacket::OpenScreen(ClientboundOpenScreen { container_id: self.last_java_id, menu_type, title }));
+        let window = WindowSync::new(self.last_java_id, Layout::Container { size });
+        self.open = Some(Open { bedrock_id: container.window_id, window });
+        out
+    }
+}
+
+/// Bedrock stacks → Java stacks.
+#[derive(Default)]
+struct Stacks {
+    unmapped: HashSet<String>,
+}
+
+impl Stacks {
+    fn java_at(&mut self, bot: &Bot, slot: Option<acacia_bot::items::SlotRef>) -> ItemStack {
         match slot.and_then(|s| s.stack(bot.state())) {
             Some(stack) => self.java(bot, stack),
             None => ItemStack::Empty,

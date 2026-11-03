@@ -69,6 +69,11 @@ pub async fn play(conn: GameConn, profile: GameProfile, mut bot: Bot, registries
                                 tracing::debug!(error = %e, "inventory click refused");
                             }
                         }
+                        Inbound::Close => {
+                            if let Err(e) = bot.close_container().await {
+                                tracing::debug!(error = %e, "container close");
+                            }
+                        }
                         Inbound::Handled => {}
                         Inbound::NotMine => {
                             if !chat::inbound(&packet, &bot) {
