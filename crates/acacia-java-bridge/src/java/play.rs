@@ -24,6 +24,7 @@ use crate::{
     bedrock::CHUNK_RADIUS,
     blocks, chat, chunks,
     entities::PLAYER_ID,
+    inventory::{self, Inbound},
     movement::{self, MovementSync},
     players::PlayerListSync,
 };
@@ -61,8 +62,20 @@ pub async fn play(conn: GameConn, profile: GameProfile, mut bot: Bot, registries
                     if p.action == ClientCommand::PerformRespawn {
                         bot.respawn();
                     }
-                } else if !level.inventory.inbound(&packet, &mut bot) && !chat::inbound(&packet, &bot) {
-                    movement.inbound(&packet, &mut bot);
+                } else {
+                    match level.inventory.inbound(&packet, &mut bot) {
+                        Inbound::Move(m) => {
+                            if let Err(e) = inventory::run(&mut bot, m).await {
+                                tracing::debug!(error = %e, "inventory click refused");
+                            }
+                        }
+                        Inbound::Handled => {}
+                        Inbound::NotMine => {
+                            if !chat::inbound(&packet, &bot) {
+                                movement.inbound(&packet, &mut bot);
+                            }
+                        }
+                    }
                 }
             }
             event = bot.next() => match event {

@@ -1,6 +1,6 @@
 //! Headless Java 26.3 client for bridge smoke tests: logs in, confirms the spawn teleport and prints a
 //! summary of the play packets received in the first seconds.
-//! Usage: `cargo run --example java_probe -- <host:port> [seconds] [walk|dig|die|blast]`
+//! Usage: `cargo run --example java_probe -- <host:port> [seconds] [walk|dig|die|blast|inv]`
 //! `walk` holds forward facing +Z for 3 s, then reports the spawn position: the bridge should answer with a
 //! correction teleport to where acacia walked the player.
 
@@ -20,6 +20,7 @@ use azalea_protocol::{
             s_keep_alive::ServerboundKeepAlive, s_move_player_pos::ServerboundMovePlayerPos,
             s_chat_command::ServerboundChatCommand, s_move_player_rot::ServerboundMovePlayerRot,
             s_client_command::{Action as ClientCommand, ServerboundClientCommand},
+            s_container_click::{HashedStack, ServerboundContainerClick},
             s_interact::InteractionHand,
             s_player_action::{Action, ServerboundPlayerAction},
             s_use_item_on::{BlockHit, ServerboundUseItemOn},
@@ -34,6 +35,7 @@ use azalea_core::{
     position::{BlockPos, Vec3},
 };
 use azalea_entity::LookDirection;
+use azalea_inventory::operations::ClickType;
 use azalea_protocol::common::movements::MoveFlags;
 use uuid::Uuid;
 
@@ -47,11 +49,20 @@ enum Step {
     Use([i32; 3]),
     /// The death screen's button.
     Respawn,
+    /// A left click on a player inventory slot.
+    Click(i16, ClickType),
 }
 
 /// Dies, then respawns: the bridge should answer with a Java respawn (undecodable #84 for azalea), a teleport
 /// and the chunks again.
 const DIE: &[(u64, Step)] = &[(4, Step::Command("kill")), (7, Step::Respawn)];
+
+/// Moves the scene's dirt from hotbar slot 0 (Java 36) into the main inventory (Java 9), then shift-clicks it back.
+const INV: &[(u64, Step)] = &[
+    (4, Step::Click(36, ClickType::Pickup)),
+    (5, Step::Click(9, ClickType::Pickup)),
+    (7, Step::Click(9, ClickType::QuickMove)),
+];
 
 /// Primed TNT two blocks south: the blast should push the player (a motion packet for entity 1).
 const BLAST: &[(u64, Step)] = &[(4, Step::Command("summon tnt ~ ~ ~2"))];
@@ -75,6 +86,7 @@ async fn main() -> anyhow::Result<()> {
         Some("dig") => DIG,
         Some("die") => DIE,
         Some("blast") => BLAST,
+        Some("inv") => INV,
         _ => &[],
     };
 
@@ -153,6 +165,19 @@ async fn main() -> anyhow::Result<()> {
                         conn.write(ServerboundUseItemOn { hand: InteractionHand::MainHand, block_hit, seq: 2 }).await?
                     }
                     Step::Respawn => conn.write(ServerboundClientCommand { action: ClientCommand::PerformRespawn }).await?,
+                    Step::Click(slot_num, click_type) => {
+                        // the bridge ignores the client's predicted slots and cursor
+                        let click = ServerboundContainerClick {
+                            container_id: 0,
+                            state_id: 0,
+                            slot_num: *slot_num,
+                            button_num: 0,
+                            click_type: click_type.clone(),
+                            changed_slots: Default::default(),
+                            carried_item: HashedStack(None),
+                        };
+                        conn.write(click).await?
+                    }
                 }
                 continue;
             }
@@ -195,6 +220,12 @@ async fn main() -> anyhow::Result<()> {
             ClientboundGamePacket::BlockUpdate(p) => println!("block {:?} = {:?}", p.pos, p.block_state),
             ClientboundGamePacket::BlockChangedAck(p) => println!("ack {}", p.seq),
             ClientboundGamePacket::SetHealth(p) => println!("health {} food {}", p.health, p.food),
+            ClientboundGamePacket::ContainerSetContent(p) => {
+                let held: Vec<_> = p.items.iter().enumerate().filter(|(_, s)| !s.is_empty()).map(|(i, s)| format!("{i}={s:?}")).collect();
+                println!("inventory {held:?} cursor {:?}", p.carried_item);
+            }
+            ClientboundGamePacket::ContainerSetSlot(p) => println!("slot {} = {:?}", p.slot, p.item_stack),
+            ClientboundGamePacket::SetCursorItem(p) => println!("cursor = {:?}", p.contents),
             ClientboundGamePacket::SetEntityMotion(p) if p.id.0 == 1 => println!("pushed {:?}", p.delta.to_vec3()),
             ClientboundGamePacket::Respawn(_) => {
                 println!("respawn after {} chunks", chunks.len());
