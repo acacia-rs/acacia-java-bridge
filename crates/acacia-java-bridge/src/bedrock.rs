@@ -1,11 +1,26 @@
-use acacia_bot::{Bot, BotConfig, client::Client};
-use anyhow::Context;
+use acacia_bot::{
+    Bot, BotConfig, BotEvent, Events,
+    client::{
+        Client, PacketFilter,
+        proto::{Packet, packets::CommandOutput},
+    },
+    state::Trackers,
+};
+use anyhow::{Context, anyhow};
 
 use crate::Args;
 
 pub async fn connect(args: &Args) -> anyhow::Result<Bot> {
-    let client = Client::builder(&args.server).offline(&args.offline).mouse_input(true);
-    let config = BotConfig { physics: true, mouse_input: true, ..BotConfig::default() };
+    let client = Client::builder(&args.server).offline(&args.offline).mouse_input(true).chunk_radius(CHUNK_RADIUS);
+    let trackers = Trackers { entities: true, ..Trackers::default() };
+    let config = BotConfig {
+        physics: true,
+        mouse_input: true,
+        trackers,
+        events: Events::CHAT,
+        subscribe: PacketFilter::none().with(CommandOutput::ID),
+        ..BotConfig::default()
+    };
     let mut bot = Bot::connect(client, config).await.with_context(|| format!("joining {}", args.server))?;
     // state fills in from next(): the spawn packets are only applied once the bot ticks
     bot.wait_ticks(SPAWN_TICKS).await.context("waiting for the Bedrock spawn")?;
@@ -13,3 +28,18 @@ pub async fn connect(args: &Args) -> anyhow::Result<Bot> {
 }
 
 const SPAWN_TICKS: u32 = 10;
+
+/// Applies Bedrock packets while nothing else polls the bot; only returns when the connection is gone.
+/// acacia stops reading the socket once undelivered events pile up, so an unpolled bot times out.
+pub async fn keep_alive(bot: &mut Bot) -> anyhow::Error {
+    loop {
+        match bot.next().await {
+            Some(BotEvent::Disconnected(reason)) => return anyhow!("Bedrock server closed the connection: {reason:?}"),
+            Some(_) => {}
+            None => return anyhow!("Bedrock connection closed"),
+        }
+    }
+}
+
+/// Bedrock chunk radius requested, and the Java view distance announced to match it.
+pub const CHUNK_RADIUS: i32 = 6;

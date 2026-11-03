@@ -3,6 +3,19 @@
 version = 4
 
 [[package]]
+name = "acacia-anvil"
+version = "0.1.0"
+source = "git+https://github.com/acacia-rs/acacia?rev=750f65749e88d5fd42f586b6a9dd9ac2ffbe08ed#750f65749e88d5fd42f586b6a9dd9ac2ffbe08ed"
+dependencies = [
+ "acacia-nbt",
+ "acacia-world",
+ "flate2",
+ "lz4_flex",
+ "thiserror 2.0.21",
+ "twox-hash",
+]
+
+[[package]]
 name = "acacia-auth"
 version = "0.1.0"
 source = "git+https://github.com/acacia-rs/acacia?rev=750f65749e88d5fd42f586b6a9dd9ac2ffbe08ed#750f65749e88d5fd42f586b6a9dd9ac2ffbe08ed"
@@ -78,14 +91,19 @@ dependencies = [
 name = "acacia-java-bridge"
 version = "0.1.0"
 dependencies = [
+ "acacia-anvil",
  "acacia-bot",
+ "acacia-world",
  "anyhow",
  "azalea-auth",
+ "azalea-block",
  "azalea-buf",
+ "azalea-chat",
  "azalea-core",
  "azalea-entity",
  "azalea-protocol",
  "azalea-registry",
+ "indexmap",
  "serde_json",
  "tokio",
  "tracing",
@@ -2317,6 +2335,12 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "4050469837a6ff301cd14c1f8f24f88549e6d548f24f64e2148eb0f72cebc51f"
 
 [[package]]
+name = "lz4_flex"
+version = "0.14.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "ecbdfe44b1bd960b68170b417450a628c43f7cf56bb3c5317e61cb230ee7f226"
+
+[[package]]
 name = "matchers"
 version = "0.2.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -4013,6 +4037,12 @@ dependencies = [
  "sha1 0.11.0",
  "thiserror 2.0.21",
 ]
+
+[[package]]
+name = "twox-hash"
+version = "2.1.5"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "86a801b3cea342a06d468c8710662aa29e5e05e4f5c0d62f00bbb7f2ad7941c2"
 
 [[package]]
 name = "typenum"

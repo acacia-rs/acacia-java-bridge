@@ -1,7 +1,8 @@
 use acacia_java_bridge::{Args, events, run};
 use tracing_subscriber::EnvFilter;
 
-#[tokio::main(flavor = "current_thread")]
+// multi-thread: chunk translation blocks for seconds, and acacia's RakNet driver must keep running meanwhile
+#[tokio::main(flavor = "multi_thread", worker_threads = 2)]
 async fn main() {
     tracing_subscriber::fmt()
         .with_writer(std::io::stderr)

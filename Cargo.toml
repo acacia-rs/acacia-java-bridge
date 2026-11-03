@@ -7,17 +7,22 @@ edition = "2024"
 license = "MIT"
 
 [workspace.dependencies]
+acacia-anvil = { git = "https://github.com/acacia-rs/acacia", rev = "750f65749e88d5fd42f586b6a9dd9ac2ffbe08ed" }
 acacia-bot = { git = "https://github.com/acacia-rs/acacia", rev = "750f65749e88d5fd42f586b6a9dd9ac2ffbe08ed" }
+acacia-world = { git = "https://github.com/acacia-rs/acacia", rev = "750f65749e88d5fd42f586b6a9dd9ac2ffbe08ed" }
 azalea-auth = { git = "https://github.com/azalea-rs/azalea", rev = "8041a14706fbdb2b8c481d2e8960d7411e850796", default-features = false }
 azalea-buf = { git = "https://github.com/azalea-rs/azalea", rev = "8041a14706fbdb2b8c481d2e8960d7411e850796" }
 # bevy_ecs: at this rev game_type.rs imports bevy_ecs without the feature gate
 azalea-core = { git = "https://github.com/azalea-rs/azalea", rev = "8041a14706fbdb2b8c481d2e8960d7411e850796", features = ["bevy_ecs"] }
-azalea-entity = { git = "https://github.com/azalea-rs/azalea", rev = "8041a14706fbdb2b8c481d2e8960d7411e850796" }
+azalea-block = { git = "https://github.com/azalea-rs/azalea", rev = "8041a14706fbdb2b8c481d2e8960d7411e850796" }
+azalea-chat ={ git = "https://github.com/azalea-rs/azalea", rev = "8041a14706fbdb2b8c481d2e8960d7411e850796" }
+azalea-entity ={ git = "https://github.com/azalea-rs/azalea", rev = "8041a14706fbdb2b8c481d2e8960d7411e850796" }
 azalea-protocol = { git = "https://github.com/azalea-rs/azalea", rev = "8041a14706fbdb2b8c481d2e8960d7411e850796", default-features = false, features = ["connecting"] }
 azalea-registry = { git = "https://github.com/azalea-rs/azalea", rev = "8041a14706fbdb2b8c481d2e8960d7411e850796" }
 anyhow = "1"
 serde_json = "1"
-tokio = { version = "1", features = ["macros", "net", "rt", "sync", "time"] }
+indexmap = "2"
+tokio ={ version = "1", features = ["macros", "net", "rt-multi-thread", "sync", "time"] }
 tracing = "0.1"
 tracing-subscriber = { version = "0.3", features = ["env-filter"] }
 uuid = "1"

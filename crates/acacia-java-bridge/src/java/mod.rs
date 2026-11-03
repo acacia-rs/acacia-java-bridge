@@ -1,7 +1,7 @@
 //! The Java-protocol side: one client, handshake → login → configuration → play.
 
-mod chunk;
 mod config;
+pub mod io;
 mod login;
 mod packets;
 mod play;
@@ -10,9 +10,16 @@ pub mod recorded;
 use acacia_bot::Bot;
 use tokio::net::TcpListener;
 
-pub async fn serve(listener: &TcpListener, bot: Bot) -> anyhow::Result<()> {
-    let (conn, profile) = login::accept(listener).await?;
+use crate::bedrock;
+
+pub async fn serve(listener: &TcpListener, mut bot: Bot) -> anyhow::Result<()> {
     let registries = recorded::Registries::load()?;
-    let conn = config::configure(conn).await?;
+    let (conn, profile) = tokio::select! {
+        joined = async {
+            let (conn, profile) = login::accept(listener).await?;
+            anyhow::Ok((config::configure(conn).await?, profile))
+        } => joined?,
+        lost = bedrock::keep_alive(&mut bot) => return Err(lost),
+    };
     play::play(conn, profile, bot, &registries).await
 }

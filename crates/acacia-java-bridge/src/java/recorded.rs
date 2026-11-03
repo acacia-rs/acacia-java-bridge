@@ -54,6 +54,10 @@ impl Registries {
         Ok(Self { ids })
     }
 
+    pub fn entries(&self, registry: &str) -> impl Iterator<Item = (&str, u32)> {
+        self.ids.get(registry).into_iter().flatten().map(|(name, &id)| (name.as_str(), id))
+    }
+
     pub fn id(&self, registry: &str, entry: &str) -> anyhow::Result<u32> {
         self.ids.get(registry).and_then(|r| r.get(entry)).copied().with_context(|| format!("{registry} has no {entry}"))
     }

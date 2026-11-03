@@ -3,8 +3,15 @@
 
 mod args;
 mod bedrock;
+mod blocks;
+mod chat;
+mod chunks;
+mod entities;
 pub mod events;
 pub mod java;
+mod movement;
+mod players;
+mod time;
 
 pub use args::Args;
 

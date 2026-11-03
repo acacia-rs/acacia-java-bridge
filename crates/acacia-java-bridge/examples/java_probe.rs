@@ -1,8 +1,10 @@
 //! Headless Java 26.3 client for bridge smoke tests: logs in, confirms the spawn teleport and prints a
 //! summary of the play packets received in the first seconds.
-//! Usage: `cargo run --example java_probe -- <host:port> [seconds]`
+//! Usage: `cargo run --example java_probe -- <host:port> [seconds] [walk|dig]`
+//! `walk` holds forward facing +Z for 3 s, then reports the spawn position: the bridge should answer with a
+//! correction teleport to where acacia walked the player.
 
-use std::{collections::BTreeMap, net::SocketAddr, time::Duration};
+use std::{collections::BTreeMap, io::Cursor, net::SocketAddr, time::Duration};
 
 use anyhow::{Context, bail};
 use azalea_protocol::{
@@ -15,19 +17,54 @@ use azalea_protocol::{
         },
         game::{
             ClientboundGamePacket, s_accept_teleportation::ServerboundAcceptTeleportation,
-            s_keep_alive::ServerboundKeepAlive,
+            s_keep_alive::ServerboundKeepAlive, s_move_player_pos::ServerboundMovePlayerPos,
+            s_chat_command::ServerboundChatCommand, s_move_player_rot::ServerboundMovePlayerRot,
+            s_interact::InteractionHand,
+            s_player_action::{Action, ServerboundPlayerAction},
+            s_use_item_on::{BlockHit, ServerboundUseItemOn},
+            s_player_input::ServerboundPlayerInput,
         },
         handshake::s_intention::ServerboundIntention,
         login::{ClientboundLoginPacket, s_hello::ServerboundHello, s_login_acknowledged::ServerboundLoginAcknowledged},
     },
 };
+use azalea_core::{
+    direction::Direction,
+    position::{BlockPos, Vec3},
+};
+use azalea_entity::LookDirection;
+use azalea_protocol::common::movements::MoveFlags;
 use uuid::Uuid;
+
+#[derive(Debug)]
+enum Step {
+    Keys(bool),
+    ReportSpawn,
+    Command(&'static str),
+    Break([i32; 3]),
+    /// Right-click the centre of the top face.
+    Use([i32; 3]),
+}
+
+/// Breaks the grass two blocks south of spawn, then places the held block on the grass beside the hole (the
+/// hole's floor is barely in sight from spawn).
+const DIG: &[(u64, Step)] = &[(4, Step::Break([0, -61, 2])), (7, Step::Use([1, -61, 2]))];
+
+/// Seconds after play starts → action.
+const WALK: &[(u64, Step)] =
+    &[(4, Step::Keys(true)), (7, Step::Keys(false)), (8, Step::ReportSpawn), (9, Step::Command("say hello from java"))];
+// TODO: a plain chat line too (ServerboundChat needs the last-seen bookkeeping)
 
 #[tokio::main(flavor = "current_thread")]
 async fn main() -> anyhow::Result<()> {
     let mut args = std::env::args().skip(1);
     let addr: SocketAddr = args.next().context("bridge address")?.parse()?;
     let seconds: u64 = args.next().map_or(Ok(5), |s| s.parse())?;
+    let script: &[(u64, Step)] = match args.next().as_deref() {
+        Some("walk") => WALK,
+        Some("dig") => DIG,
+        _ => &[],
+    };
 
     let mut conn = Connection::new(&addr).await?;
     conn.write(ServerboundIntention {
@@ -64,26 +101,84 @@ async fn main() -> anyhow::Result<()> {
     println!("config: {config:?}");
 
     let mut conn = conn.game();
-    let mut play = BTreeMap::<&str, u32>::new();
+    let mut play = BTreeMap::<String, u32>::new();
+    let mut chunks = Vec::new();
+    let mut spawned = BTreeMap::<String, u32>::new();
+    let mut listed = Vec::new();
     let deadline = tokio::time::sleep(Duration::from_secs(seconds));
     tokio::pin!(deadline);
+    let mut script = script.iter().peekable();
+    let started = tokio::time::Instant::now();
+    let mut spawn = None;
     loop {
-        let packet = tokio::select! {
-            p = conn.read() => p?,
+        let next_step = script.peek().map(|(at, _)| started + Duration::from_secs(*at));
+        let frame = tokio::select! {
+            f = conn.reader.raw.read() => f?,
+            _ = tokio::time::sleep_until(next_step.unwrap_or(started + Duration::from_secs(seconds))), if next_step.is_some() => {
+                let (at, step) = script.next().unwrap();
+                println!("t={at}s {step:?}");
+                match step {
+                    Step::Keys(forward) => {
+                        let input = ServerboundPlayerInput { forward: *forward, ..Default::default() };
+                        conn.write(input).await?;
+                        conn.write(ServerboundMovePlayerRot { look_direction: LookDirection::new(0.0, 0.0), flags: MoveFlags::default() }).await?;
+                    }
+                    Step::ReportSpawn => {
+                        let pos = spawn.context("no spawn teleport")?;
+                        conn.write(ServerboundMovePlayerPos { pos, flags: MoveFlags::default() }).await?;
+                    }
+                    Step::Command(command) => conn.write(ServerboundChatCommand { command: (*command).into() }).await?,
+                    Step::Break([x, y, z]) => {
+                        let pos = BlockPos::new(*x, *y, *z);
+                        conn.write(ServerboundPlayerAction { action: Action::StartDestroyBlock, pos, direction: Direction::Up, seq: 1 })
+                            .await?
+                    }
+                    Step::Use([x, y, z]) => {
+                        let block_pos = BlockPos::new(*x, *y, *z);
+                        let location = Vec3 { x: *x as f64 + 0.5, y: *y as f64 + 1.0, z: *z as f64 + 0.5 };
+                        let block_hit = BlockHit { block_pos, direction: Direction::Up, location, inside: false, world_border: false };
+                        conn.write(ServerboundUseItemOn { hand: InteractionHand::MainHand, block_hit, seq: 2 }).await?
+                    }
+                }
+                continue;
+            }
             _ = &mut deadline => break,
         };
-        *play.entry(packet.name()).or_default() += 1;
+        let mut cursor = Cursor::new(&frame[..]);
+        let id: u32 = azalea_buf::AzBufVar::azalea_read_var(&mut cursor)?;
+        // azalea misreads some vanilla encodings (light masks), so undecodable frames are counted, not fatal
+        let Ok(packet) = ClientboundGamePacket::read(id, &mut cursor) else {
+            *play.entry(format!("undecoded #{id} ({} B)", frame.len() / 1000 * 1000)).or_default() += 1;
+            continue;
+        };
+        *play.entry(packet.name().to_owned()).or_default() += 1;
         match packet {
             ClientboundGamePacket::PlayerPosition(p) => {
                 println!("teleport {} to {:?}", p.id, p.change.pos);
+                spawn.get_or_insert(p.change.pos);
                 let direction = p.change.look_direction;
                 conn.write(ServerboundAcceptTeleportation { id: p.id, position: p.change.pos, direction }).await?;
             }
             ClientboundGamePacket::KeepAlive(p) => conn.write(ServerboundKeepAlive { id: p.id }).await?,
+            ClientboundGamePacket::LevelChunkWithLight(p) => chunks.push((p.x, p.z)),
+            ClientboundGamePacket::AddEntity(p) => *spawned.entry(format!("{:?}", p.entity_type)).or_default() += 1,
+            ClientboundGamePacket::PlayerInfoUpdate(p) => listed.extend(p.entries.iter().map(|e| e.profile.name.clone())),
+            ClientboundGamePacket::SystemChat(p) => println!("chat: {}", p.content),
+            ClientboundGamePacket::BlockUpdate(p) => println!("block {:?} = {:?}", p.pos, p.block_state),
+            ClientboundGamePacket::BlockChangedAck(p) => println!("ack {}", p.seq),
             ClientboundGamePacket::Disconnect(p) => bail!("disconnected: {}", p.reason),
             _ => {}
         }
     }
     println!("play: {play:?}");
+    println!("listed: {listed:?}");
+    println!("spawned: {spawned:?}");
+    if !chunks.is_empty() {
+        chunks.sort();
+        let (xs, zs): (Vec<i32>, Vec<i32>) = chunks.iter().copied().unzip();
+        let range = |v: &[i32]| (*v.iter().min().unwrap(), *v.iter().max().unwrap());
+        println!("chunks: {} in x {:?} z {:?}, has (0,0): {}", chunks.len(), range(&xs), range(&zs), chunks.contains(&(0, 0)));
+    }
     Ok(())
 }
+

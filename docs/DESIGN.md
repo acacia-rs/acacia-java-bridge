@@ -34,6 +34,15 @@ Java 26.3 client ──Java protocol 777 (127.0.0.1:<port>)──► bridge (Rus
 - Tokens live in acacia-auth's `FileTokenCache` under the mod's config dir, one file per account.
 - One Bedrock connection per bridge process. The Bedrock side connects first; the Java login completes only
   once the Bedrock player has spawned, so `StartGame` data is known before Java's configuration phase.
+- The bot must be polled at all times: acacia stops reading the socket when undelivered events pile up, and
+  RakNet times out after 10 s. `bedrock::keep_alive` pumps it until play starts.
+- The play loop must never stall either: acacia runs missed ticks in a burst with the *current* controls, so a
+  stall reads as movement drift. Java reads and writes run in their own tasks (`java/io.rs`); chunk lighting
+  and encoding run on a worker thread (`chunks/worker.rs`), fed small batches by `chunks/feed.rs`.
+- Play loop: every 50 ms, diff the bot's state into Java packets (time, tab list, entities, chunks).
+- Block actions (`blocks.rs`) borrow the bot until the server answers, so one runs nested in the loop; Java
+  packets that arrive meanwhile are queued, then handled in order. The changed blocks go out before the
+  `BlockChangedAck`, or the client reverts its prediction for a frame.
 
 ## Java side (protocol 777)
 
@@ -41,13 +50,15 @@ Java 26.3 client ──Java protocol 777 (127.0.0.1:<port>)──► bridge (Rus
 - Configuration: offer known pack `minecraft:core` 26.3, then replay `data/config.bin`: a vanilla 26.3 server's
   registries (ids only), tags and features, recorded by `examples/record_config.rs`. Network ids of registry
   entries (dimension type, biomes) are looked up in that recording.
-- azalea's encoding is checked against the 26.3 jar (`javap` on the unobfuscated classes). Where it differs,
-  `java/packets.rs` writes the packet itself (Login: optional game mode is a VarInt, not an i8).
+- azalea's encoding is checked against the 26.3 jar (`javap` on the unobfuscated classes, down to the codec
+  class). Where it differs, `java/packets.rs` writes the packet itself (Login: optional game mode is a VarInt,
+  not an i8).
+- Login sends `is_flat: true` always: Java darkens the sky below sea level otherwise, Bedrock never does.
 - Toolchain: azalea's `26.3` branch needs an old nightly (`rust-toolchain.toml`); newer ones fail or ICE.
-- Play, per Java tick: `PlayerInput` (key byte) + rotation from move packets are latched; on `ClientTickEnd` the
-  bridge feeds them to acacia's physics and sends one Bedrock `PlayerAuthInput`.
-- Correction: if acacia's position differs from the client's by more than the threshold, send
-  `SynchronizePlayerPosition` with rotation and velocity relative; drop client movement until the confirm.
+- Movement (`movement.rs`): `PlayerInput` keys, sprint commands, flying and rotation set acacia's controls;
+  acacia's physics walks the Bedrock player on its own ticks. The client's positions are only compared.
+- Correction: teleport the client to acacia's position when the two disagree by more than 0.6 blocks against
+  every position in the other's last second (lag on either side), three polls in a row.
 
 ## Translation modules
 
@@ -68,9 +79,12 @@ One module per concern, each Bedrock → Java and Java → Bedrock: `chunks`, `e
 
 1. **M0 join**: mod spawns bridge (local path), offline Bedrock to the acacia test BDS, Java client reaches play
    in a void world.
-2. **M1 see**: chunks with light, player list, other players and mobs moving.
+2. **M1 see**: chunks with light, player list, other players and mobs moving. Working; open: heightmaps, block
+   entities, entity metadata (items, variants, babies), skins, dimension changes, chunk resend cost (a change
+   resends its 3×3).
 3. **M2 play**: movement via key state and correction, chat and commands, break and place, hotbar. First
-   playable milestone.
+   playable milestone. Working: movement, chat and command output, break, place and use, hotbar slot.
+   Open: inventory items (the Java hotbar shows empty), health, hunger and respawn, knockback.
 4. **M3 accounts and shipping**: account screen with device code, binary download with SHA-256, release CI.
 5. Later: inventory and containers, combat, health and hunger, forms (mod screen over the plugin channel),
    sounds and particles, dimensions, client physics patch (mixins) to cut rubber-banding.
@@ -81,4 +95,9 @@ One module per concern, each Bedrock → Java and Java → Bedrock: `chunks`, `e
   `examples/java_probe` (headless Java client) and prints the packets it got.
 - `tools/client-shot.sh <png>`: the real modded client under Xvfb, quick-playing into the bridge, screenshotted.
   `mod/run/options.txt` must have the first-launch screens off (`onboardAccessibility:false`).
+- `SCENE=1` on either: mobs from `tools/scene.txt` via the BDS console, plus `examples/bedrock_walker` as a
+  second player (see `tools/scene.sh`). Both always set peaceful (slimes knock the player around) and give dirt.
+- `PROBE_ARGS=walk|dig` scripts the probe (walk + `/say`; break + place). `KEYS="w=3 look=0,500 mouse1=1.5"`
+  on `client-shot.sh` drives the real client through XTEST (`tools/xkeys.py`); `RUST_LOG=…movement=trace`
+  logs client vs simulated positions per poll.
 - Movement drift: record corrections per scenario (walk, jump, stairs, water, sneak edge); count must not grow.

@@ -5,14 +5,19 @@ edition.workspace = true
 license.workspace = true
 
 [dependencies]
+acacia-anvil.workspace = true
 acacia-bot.workspace = true
+acacia-world.workspace = true
 azalea-auth.workspace = true
 azalea-buf.workspace = true
+azalea-block.workspace = true
+azalea-chat.workspace = true
 azalea-core.workspace = true
 azalea-entity.workspace = true
 azalea-protocol.workspace = true
 azalea-registry.workspace = true
 anyhow.workspace = true
+indexmap.workspace = true
 serde_json.workspace = true
 tokio.workspace = true
 tracing.workspace = true

@@ -1,0 +1,95 @@
+//! Java block actions → acacia's break and use. acacia's actions borrow the bot until the server answers, so
+//! one runs nested in the play loop: other Java packets wait in a backlog, and an abort drops the break
+//! (acacia sends `AbortBreak` for a dropped break).
+
+use std::collections::VecDeque;
+
+use acacia_bot::{ActionError, Bot, interact::Face};
+use azalea_core::{direction::Direction, position::BlockPos};
+use azalea_protocol::packets::game::{
+    ClientboundGamePacket, ServerboundGamePacket, c_block_changed_ack::ClientboundBlockChangedAck,
+    s_player_action::Action as PlayerAction,
+};
+
+use crate::java::io::Inbox;
+
+pub enum Action {
+    Break(BlockPos),
+    /// Right-click on a face, at a point relative to the block's minimum corner: places the held block, or
+    /// interacts (doors, containers).
+    Use(BlockPos, Face, [f32; 3]),
+}
+
+/// The action a packet asks for, with the sequence number the client waits to have acknowledged.
+pub fn action(packet: &ServerboundGamePacket) -> Option<(Action, u32)> {
+    match packet {
+        ServerboundGamePacket::PlayerAction(p) if p.action == PlayerAction::StartDestroyBlock => {
+            Some((Action::Break(p.pos), p.seq))
+        }
+        ServerboundGamePacket::UseItemOn(p) => {
+            let (pos, hit) = (p.block_hit.block_pos, p.block_hit.location);
+            let click = [hit.x - pos.x as f64, hit.y - pos.y as f64, hit.z - pos.z as f64].map(|c| c as f32);
+            Some((Action::Use(pos, face(p.block_hit.direction), click), p.seq))
+        }
+        _ => None,
+    }
+}
+
+/// Runs `action` to the server's answer (or the client's abort), then acknowledges `seq`. Java packets that
+/// arrive meanwhile go to `backlog`.
+pub async fn run(
+    bot: &mut Bot,
+    (action, seq): (Action, u32),
+    inbox: &mut Inbox,
+    backlog: &mut VecDeque<ServerboundGamePacket>,
+) -> ClientboundGamePacket {
+    let started = std::time::Instant::now();
+    let result = match action {
+        Action::Break(pos) => {
+            let breaking = bot.break_block(array(pos));
+            tokio::pin!(breaking);
+            loop {
+                tokio::select! {
+                    done = &mut breaking => break done,
+                    packet = inbox.recv() => match packet {
+                        Some(Ok(ServerboundGamePacket::PlayerAction(p))) if p.action == PlayerAction::AbortDestroyBlock => break Ok(()),
+                        Some(Ok(packet)) => backlog.push_back(packet),
+                        // the play loop sees the closed or failed connection on its next read
+                        _ => break Ok(()),
+                    },
+                }
+            }
+        }
+        // the client's own raycast hit: acacia's search for a visible point refuses some the client allows
+        // (into a one-block hole at an angle)
+        Action::Use(pos, face, click) => match bot.place_block_at(array(pos), face, click).await {
+            // nothing held, or a door, chest, button...: a plain click, which the server takes as a use
+            Err(ActionError::NotPossible(why)) => {
+                tracing::debug!(why, "not a placement");
+                bot.use_item_on_block(array(pos), face).await
+            }
+            placed => placed,
+        },
+    };
+    let ms = started.elapsed().as_millis() as u64;
+    match result {
+        Ok(()) => tracing::debug!(seq, ms, "block action done"),
+        Err(e) => tracing::debug!(seq, ms, error = %e, "block action failed"),
+    }
+    ClientboundGamePacket::BlockChangedAck(ClientboundBlockChangedAck { seq })
+}
+
+fn array(p: BlockPos) -> [i32; 3] {
+    [p.x, p.y, p.z]
+}
+
+fn face(direction: Direction) -> Face {
+    match direction {
+        Direction::Down => Face::Down,
+        Direction::Up => Face::Up,
+        Direction::North => Face::North,
+        Direction::South => Face::South,
+        Direction::West => Face::West,
+        Direction::East => Face::East,
+    }
+}

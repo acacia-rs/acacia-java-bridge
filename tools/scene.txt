@@ -1,0 +1,7 @@
+time set 6000
+summon cow 3 -60 6
+summon pig -3 -60 6
+summon sheep 6 -60 -3
+summon chicken -6 -60 -3
+summon villager 0 -60 -6
+summon horse 6 -60 3
