@@ -17,7 +17,7 @@ type Pos = (i32, i32);
 
 /// What changed since the last batch, in order.
 enum Update {
-    /// A different world (dimension): every held column is gone.
+    /// The client's level was replaced (a Java respawn): every held column is gone.
     Reset,
     /// A column converted anew, or `None` once unloaded.
     Column(Pos, Option<JavaColumn>),

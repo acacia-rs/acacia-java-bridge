@@ -10,12 +10,35 @@ use tokio::{sync::mpsc, task::JoinHandle};
 
 use super::config::GameConn;
 
+pub enum Outgoing {
+    Packet(ClientboundGamePacket),
+    /// Already encoded (see `java/packets.rs`).
+    Frame(Vec<u8>),
+}
+
+impl From<ClientboundGamePacket> for Outgoing {
+    fn from(packet: ClientboundGamePacket) -> Self {
+        Self::Packet(packet)
+    }
+}
+
 /// Packets for the client, written in order; cheap to clone (the chunk worker holds one).
-pub type Outbox = mpsc::UnboundedSender<ClientboundGamePacket>;
+#[derive(Clone)]
+pub struct Outbox(mpsc::UnboundedSender<Outgoing>);
+
+#[derive(Debug)]
+pub struct Closed;
+
+impl Outbox {
+    pub fn send(&self, out: impl Into<Outgoing>) -> Result<(), Closed> {
+        self.0.send(out.into()).map_err(|_| Closed)
+    }
+}
+
 pub type Inbox = mpsc::Receiver<Result<ServerboundGamePacket, Box<ReadPacketError>>>;
 
-/// `frames` (raw, already encoded) go out first. The writer ends once every `Outbox` is dropped and drained.
-pub fn split(conn: GameConn, frames: Vec<Vec<u8>>) -> (Inbox, Outbox, JoinHandle<anyhow::Result<()>>) {
+/// The writer ends once every `Outbox` is dropped and drained.
+pub fn split(conn: GameConn) -> (Inbox, Outbox, JoinHandle<anyhow::Result<()>>) {
     let (mut reader, mut writer) = conn.into_split();
     let (packets, inbox) = mpsc::channel(256);
     tokio::spawn(async move {
@@ -29,13 +52,13 @@ pub fn split(conn: GameConn, frames: Vec<Vec<u8>>) -> (Inbox, Outbox, JoinHandle
     });
     let (outbox, mut queue) = mpsc::unbounded_channel();
     let writing = tokio::spawn(async move {
-        for frame in frames {
-            writer.raw.write(&frame).await?;
-        }
-        while let Some(packet) = queue.recv().await {
-            writer.write(packet).await?;
+        while let Some(out) = queue.recv().await {
+            match out {
+                Outgoing::Packet(packet) => writer.write(packet).await?,
+                Outgoing::Frame(frame) => writer.raw.write(&frame).await?,
+            }
         }
         Ok(())
     });
-    (inbox, outbox, writing)
+    (inbox, Outbox(outbox), writing)
 }

@@ -7,11 +7,14 @@ mod blocks;
 mod chat;
 mod chunks;
 mod entities;
+mod inventory;
+mod items;
 pub mod events;
 pub mod java;
 mod movement;
 mod players;
 mod time;
+mod vitals;
 
 pub use args::Args;
 

@@ -40,6 +40,9 @@ Java 26.3 client ──Java protocol 777 (127.0.0.1:<port>)──► bridge (Rus
   stall reads as movement drift. Java reads and writes run in their own tasks (`java/io.rs`); chunk lighting
   and encoding run on a worker thread (`chunks/worker.rs`), fed small batches by `chunks/feed.rs`.
 - Play loop: every 50 ms, diff the bot's state into Java packets (time, tab list, entities, chunks).
+- A Java `Respawn` gives the client a new, empty level: `java/level.rs` holds the per-level syncs, rebuilt on
+  each respawn, and every chunk is sent again (without `ForgetLevelChunk`: its queued light clear can land
+  after the resent light and leave the ground black). acacia's `auto_respawn` is off; Java's button respawns.
 - Block actions (`blocks.rs`) borrow the bot until the server answers, so one runs nested in the loop; Java
   packets that arrive meanwhile are queued, then handled in order. The changed blocks go out before the
   `BlockChangedAck`, or the client reverts its prediction for a frame.
@@ -71,8 +74,10 @@ One module per concern, each Bedrock → Java and Java → Bedrock: `chunks`, `e
   packets need sky and block light.
 - Connection states (fences, walls, panes, stairs, redstone) collapse in Bedrock; recompute them from neighbours
   as acacia-anvil's fixups do, on the chunk and on each block update.
-- Items, entities, sounds, particles: a build step inverts GeyserMC/mappings at a pinned commit; ties pick the
-  closest-to-default Java form (anvil's rule). Gaps go in a hand table in `data/`.
+- Items: `tools/gen-items.py` inverts GeyserMC/mappings `items.json` (anvil's pinned commit) into
+  `data/items.tsv`; a shared Bedrock item maps to the Java item of the same name. Geyser's `bedrock_data` is
+  partly legacy, so a metadata miss falls back to the name.
+- Entities, sounds, particles: likewise from GeyserMC/mappings when needed; gaps in a hand table in `data/`.
 - Oracle test: diff our tables against ViaBedrock's data and list disagreements; never ship its files.
 
 ## Milestones
@@ -83,8 +88,10 @@ One module per concern, each Bedrock → Java and Java → Bedrock: `chunks`, `e
    entities, entity metadata (items, variants, babies), skins, dimension changes, chunk resend cost (a change
    resends its 3×3).
 3. **M2 play**: movement via key state and correction, chat and commands, break and place, hotbar. First
-   playable milestone. Working: movement, chat and command output, break, place and use, hotbar slot.
-   Open: inventory items (the Java hotbar shows empty), health, hunger and respawn, knockback.
+   playable milestone. Working: movement, knockback, chat and command output, break, place and use, the
+   inventory (shown; hotbar selection both ways), health, hunger, XP, death and respawn. Open: moving items
+   (a Java click is undone), item components (durability, enchantments, names), Bedrock translation keys in
+   chat (Java has no `commands.give.successRecipient`; Bedrock's en_US.lang is Mojang's, not shippable).
 4. **M3 accounts and shipping**: account screen with device code, binary download with SHA-256, release CI.
 5. Later: inventory and containers, combat, health and hunger, forms (mod screen over the plugin channel),
    sounds and particles, dimensions, client physics patch (mixins) to cut rubber-banding.
@@ -97,7 +104,8 @@ One module per concern, each Bedrock → Java and Java → Bedrock: `chunks`, `e
   `mod/run/options.txt` must have the first-launch screens off (`onboardAccessibility:false`).
 - `SCENE=1` on either: mobs from `tools/scene.txt` via the BDS console, plus `examples/bedrock_walker` as a
   second player (see `tools/scene.sh`). Both always set peaceful (slimes knock the player around) and give dirt.
-- `PROBE_ARGS=walk|dig` scripts the probe (walk + `/say`; break + place). `KEYS="w=3 look=0,500 mouse1=1.5"`
+- `PROBE_ARGS=walk|dig|die|blast` scripts the probe (walk + `/say`; break + place; `/kill` + respawn; TNT
+  knockback). It prints `UNDECODED #id` for any frame azalea can't read: a broken hand-written packet. `KEYS="w=3 look=0,500 mouse1=1.5"`
   on `client-shot.sh` drives the real client through XTEST (`tools/xkeys.py`); `RUST_LOG=…movement=trace`
   logs client vs simulated positions per poll.
 - Movement drift: record corrections per scenario (walk, jump, stairs, water, sneak edge); count must not grow.

@@ -2,6 +2,7 @@
 
 mod config;
 pub mod io;
+mod level;
 mod login;
 mod packets;
 mod play;

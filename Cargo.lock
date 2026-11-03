@@ -101,6 +101,7 @@ dependencies = [
  "azalea-chat",
  "azalea-core",
  "azalea-entity",
+ "azalea-inventory",
  "azalea-protocol",
  "azalea-registry",
  "indexmap",

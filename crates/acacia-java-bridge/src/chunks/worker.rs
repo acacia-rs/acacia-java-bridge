@@ -62,8 +62,10 @@ impl Worker {
         let mut resend = HashSet::new();
         for update in batch.updates {
             match update {
+                // follows a Java respawn, whose new level already holds no chunks; forgetting them anyway queues
+                // light clears on the client that can land after the resent columns' light (black ground)
                 Update::Reset => {
-                    out.extend(self.columns.drain().map(|(pos, _)| forget(pos)));
+                    self.columns.clear();
                     resend.clear();
                 }
                 Update::Column(pos, Some(col)) => {

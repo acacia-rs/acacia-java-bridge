@@ -4,7 +4,10 @@
 
 use std::collections::VecDeque;
 
-use acacia_bot::Bot;
+use acacia_bot::{
+    Bot,
+    proto::{Packet, RawPacket, packets::SetEntityMotion},
+};
 use azalea_core::position::Vec3;
 use azalea_entity::LookDirection;
 use azalea_protocol::{
@@ -13,10 +16,12 @@ use azalea_protocol::{
         ProtocolPacket,
         game::{
             ClientboundGamePacket, ServerboundGamePacket, c_player_position::ClientboundPlayerPosition,
-            s_player_command::Action,
+            c_set_entity_motion::ClientboundSetEntityMotion, s_player_command::Action,
         },
     },
 };
+
+use crate::entities::PLAYER_ID;
 
 /// Blocks between the client and every recent simulated position before it is corrected. Java and Bedrock
 /// physics differ in small ways (jump arcs, step-ups); only real disagreement should snap the player.
@@ -120,6 +125,20 @@ impl MovementSync {
         self.recent_client.clear();
         Some(self.teleport(bot))
     }
+}
+
+/// The server pushing the player (hits, explosions, wind charges): acacia applies it to its own physics; the
+/// Java client predicts the same push instead of waiting for a drift correction.
+pub fn knockback(packet: &RawPacket, bot: &Bot) -> Option<ClientboundGamePacket> {
+    if packet.id != SetEntityMotion::ID {
+        return None;
+    }
+    let m = packet.decode::<SetEntityMotion>().ok()?;
+    if m.runtime_entity_id != bot.state().player.runtime_entity_id {
+        return None;
+    }
+    let delta = Vec3 { x: m.velocity.x.into(), y: m.velocity.y.into(), z: m.velocity.z.into() };
+    Some(ClientboundGamePacket::SetEntityMotion(ClientboundSetEntityMotion { id: PLAYER_ID, delta: delta.into() }))
 }
 
 fn simulated(bot: &Bot) -> Vec3 {

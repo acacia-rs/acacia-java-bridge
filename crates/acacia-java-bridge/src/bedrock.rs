@@ -2,7 +2,10 @@ use acacia_bot::{
     Bot, BotConfig, BotEvent, Events,
     client::{
         Client, PacketFilter,
-        proto::{Packet, packets::CommandOutput},
+        proto::{
+            Packet,
+            packets::{CommandOutput, SetEntityMotion},
+        },
     },
     state::Trackers,
 };
@@ -17,8 +20,11 @@ pub async fn connect(args: &Args) -> anyhow::Result<Bot> {
         physics: true,
         mouse_input: true,
         trackers,
-        events: Events::CHAT,
-        subscribe: PacketFilter::none().with(CommandOutput::ID),
+        // HEALTH for Respawned; vitals themselves are polled
+        events: Events::CHAT | Events::HEALTH,
+        // the Java death screen's button respawns
+        auto_respawn: false,
+        subscribe: PacketFilter::none().with(CommandOutput::ID).with(SetEntityMotion::ID),
         ..BotConfig::default()
     };
     let mut bot = Bot::connect(client, config).await.with_context(|| format!("joining {}", args.server))?;

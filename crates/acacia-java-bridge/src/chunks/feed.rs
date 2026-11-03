@@ -37,6 +37,11 @@ impl ChunkFeed {
         Self { world: None, scratch: Scratch::default(), buf: Box::new([0; VOLUME]), dirty: HashSet::new(), batches, outbox }
     }
 
+    /// Sends every chunk again on the next poll (the client's level was replaced).
+    pub fn resend(&mut self) {
+        self.world = None;
+    }
+
     pub fn poll(&mut self, bot: &Bot) {
         let Some(world) = bot.world().and_then(|w| w.view()).map(|v| v.world().clone()) else { return };
         let mut updates = Vec::new();
@@ -88,5 +93,6 @@ impl ChunkFeed {
 fn block_update(world: &World, converter: &Converter, x: i32, y: i32, z: i32) -> Option<ClientboundGamePacket> {
     let block = world.get(x >> 4, z >> 4)?.read().block(x, y, z);
     let block_state = BlockState::try_from(converter.map.java(block) as u32).ok()?;
+    tracing::debug!(x, y, z, ?block_state, "block update");
     Some(ClientboundGamePacket::BlockUpdate(ClientboundBlockUpdate { pos: BlockPos::new(x, y, z), block_state }))
 }

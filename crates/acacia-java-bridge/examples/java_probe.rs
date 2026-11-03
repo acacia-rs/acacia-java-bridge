@@ -1,6 +1,6 @@
 //! Headless Java 26.3 client for bridge smoke tests: logs in, confirms the spawn teleport and prints a
 //! summary of the play packets received in the first seconds.
-//! Usage: `cargo run --example java_probe -- <host:port> [seconds] [walk|dig]`
+//! Usage: `cargo run --example java_probe -- <host:port> [seconds] [walk|dig|die|blast]`
 //! `walk` holds forward facing +Z for 3 s, then reports the spawn position: the bridge should answer with a
 //! correction teleport to where acacia walked the player.
 
@@ -19,6 +19,7 @@ use azalea_protocol::{
             ClientboundGamePacket, s_accept_teleportation::ServerboundAcceptTeleportation,
             s_keep_alive::ServerboundKeepAlive, s_move_player_pos::ServerboundMovePlayerPos,
             s_chat_command::ServerboundChatCommand, s_move_player_rot::ServerboundMovePlayerRot,
+            s_client_command::{Action as ClientCommand, ServerboundClientCommand},
             s_interact::InteractionHand,
             s_player_action::{Action, ServerboundPlayerAction},
             s_use_item_on::{BlockHit, ServerboundUseItemOn},
@@ -44,7 +45,16 @@ enum Step {
     Break([i32; 3]),
     /// Right-click the centre of the top face.
     Use([i32; 3]),
+    /// The death screen's button.
+    Respawn,
 }
+
+/// Dies, then respawns: the bridge should answer with a Java respawn (undecodable #84 for azalea), a teleport
+/// and the chunks again.
+const DIE: &[(u64, Step)] = &[(4, Step::Command("kill")), (7, Step::Respawn)];
+
+/// Primed TNT two blocks south: the blast should push the player (a motion packet for entity 1).
+const BLAST: &[(u64, Step)] = &[(4, Step::Command("summon tnt ~ ~ ~2"))];
 
 /// Breaks the grass two blocks south of spawn, then places the held block on the grass beside the hole (the
 /// hole's floor is barely in sight from spawn).
@@ -63,6 +73,8 @@ async fn main() -> anyhow::Result<()> {
     let script: &[(u64, Step)] = match args.next().as_deref() {
         Some("walk") => WALK,
         Some("dig") => DIG,
+        Some("die") => DIE,
+        Some("blast") => BLAST,
         _ => &[],
     };
 
@@ -103,6 +115,7 @@ async fn main() -> anyhow::Result<()> {
     let mut conn = conn.game();
     let mut play = BTreeMap::<String, u32>::new();
     let mut chunks = Vec::new();
+    let mut loaded = std::collections::HashSet::new();
     let mut spawned = BTreeMap::<String, u32>::new();
     let mut listed = Vec::new();
     let deadline = tokio::time::sleep(Duration::from_secs(seconds));
@@ -139,6 +152,7 @@ async fn main() -> anyhow::Result<()> {
                         let block_hit = BlockHit { block_pos, direction: Direction::Up, location, inside: false, world_border: false };
                         conn.write(ServerboundUseItemOn { hand: InteractionHand::MainHand, block_hit, seq: 2 }).await?
                     }
+                    Step::Respawn => conn.write(ServerboundClientCommand { action: ClientCommand::PerformRespawn }).await?,
                 }
                 continue;
             }
@@ -148,7 +162,10 @@ async fn main() -> anyhow::Result<()> {
         let id: u32 = azalea_buf::AzBufVar::azalea_read_var(&mut cursor)?;
         // azalea misreads some vanilla encodings (light masks), so undecodable frames are counted, not fatal
         let Ok(packet) = ClientboundGamePacket::read(id, &mut cursor) else {
-            *play.entry(format!("undecoded #{id} ({} B)", frame.len() / 1000 * 1000)).or_default() += 1;
+            if !play.contains_key(&format!("undecoded #{id}")) {
+                println!("UNDECODED #{id} ({} B)", frame.len());
+            }
+            *play.entry(format!("undecoded #{id}")).or_default() += 1;
             continue;
         };
         *play.entry(packet.name().to_owned()).or_default() += 1;
@@ -160,12 +177,30 @@ async fn main() -> anyhow::Result<()> {
                 conn.write(ServerboundAcceptTeleportation { id: p.id, position: p.change.pos, direction }).await?;
             }
             ClientboundGamePacket::KeepAlive(p) => conn.write(ServerboundKeepAlive { id: p.id }).await?,
-            ClientboundGamePacket::LevelChunkWithLight(p) => chunks.push((p.x, p.z)),
+            ClientboundGamePacket::LevelChunkWithLight(p) => {
+                chunks.push((p.x, p.z));
+                loaded.insert((p.x, p.z));
+                if (p.x, p.z) == (0, 0) {
+                    let l = &p.light_data;
+                    let lit = l.sky_updates.iter().map(|s| s.iter().filter(|&&b| b != 0).count()).sum::<usize>();
+                    println!("chunk (0,0): sky mask {:?}, {} sky sections, {lit} lit bytes", l.sky_y_mask, l.sky_updates.len());
+                }
+            }
+            ClientboundGamePacket::ForgetLevelChunk(p) => {
+                loaded.remove(&(p.pos.x, p.pos.z));
+            }
             ClientboundGamePacket::AddEntity(p) => *spawned.entry(format!("{:?}", p.entity_type)).or_default() += 1,
             ClientboundGamePacket::PlayerInfoUpdate(p) => listed.extend(p.entries.iter().map(|e| e.profile.name.clone())),
             ClientboundGamePacket::SystemChat(p) => println!("chat: {}", p.content),
             ClientboundGamePacket::BlockUpdate(p) => println!("block {:?} = {:?}", p.pos, p.block_state),
             ClientboundGamePacket::BlockChangedAck(p) => println!("ack {}", p.seq),
+            ClientboundGamePacket::SetHealth(p) => println!("health {} food {}", p.health, p.food),
+            ClientboundGamePacket::SetEntityMotion(p) if p.id.0 == 1 => println!("pushed {:?}", p.delta.to_vec3()),
+            ClientboundGamePacket::Respawn(_) => {
+                println!("respawn after {} chunks", chunks.len());
+                // the client starts a new, empty level
+                loaded.clear();
+            }
             ClientboundGamePacket::Disconnect(p) => bail!("disconnected: {}", p.reason),
             _ => {}
         }
@@ -178,6 +213,7 @@ async fn main() -> anyhow::Result<()> {
         let (xs, zs): (Vec<i32>, Vec<i32>) = chunks.iter().copied().unzip();
         let range = |v: &[i32]| (*v.iter().min().unwrap(), *v.iter().max().unwrap());
         println!("chunks: {} in x {:?} z {:?}, has (0,0): {}", chunks.len(), range(&xs), range(&zs), chunks.contains(&(0, 0)));
+        println!("loaded at the end: {}, has (0,0): {}", loaded.len(), loaded.contains(&(0, 0)));
     }
     Ok(())
 }

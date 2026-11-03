@@ -18,8 +18,9 @@ use uuid::Uuid;
 
 use crate::players::{PlayerListSync, java_uuid};
 
-/// Java entity ids handed out from here; 1 is the Java player itself (see `play::login`).
-const FIRST_ID: i32 = 2;
+/// The Java player's own entity id; the others are handed out from `FIRST_ID`.
+pub const PLAYER_ID: MinecraftEntityId = MinecraftEntityId(1);
+const FIRST_ID: i32 = PLAYER_ID.0 + 1;
 /// High half of the UUIDs made up for non-player entities, which Bedrock gives none.
 const UUID_PREFIX: u64 = 0xacac_1a00_0000_0000;
 
