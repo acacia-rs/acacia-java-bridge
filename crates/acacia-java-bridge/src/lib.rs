@@ -1,6 +1,7 @@
 //! Bridge between a Java 26.3 client and a Bedrock server: a localhost Java server in front of an
 //! acacia bot. See docs/DESIGN.md.
 
+mod account;
 mod args;
 mod bedrock;
 mod blocks;
@@ -22,8 +23,12 @@ use anyhow::Context;
 use tokio::net::TcpListener;
 
 pub async fn run(args: Args) -> anyhow::Result<()> {
-    let bot = bedrock::connect(&args).await?;
-    let listener = TcpListener::bind(args.listen).await.context("binding the Java listener")?;
+    let (server, login, listen) = match args {
+        Args::SignIn(account) => return account::sign_in_only(&account).await,
+        Args::Join { server, login, listen } => (server, login, listen),
+    };
+    let bot = bedrock::connect(&server, &login).await?;
+    let listener = TcpListener::bind(listen).await.context("binding the Java listener")?;
     events::listening(listener.local_addr()?.port());
     java::serve(&listener, bot).await
 }

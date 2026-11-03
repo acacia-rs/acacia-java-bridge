@@ -6,6 +6,7 @@ import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.Executor;
 import java.util.function.Consumer;
@@ -28,9 +29,10 @@ public final class BridgeProcess {
 		this.clientThread = clientThread;
 	}
 
-	public static BridgeProcess start(Path binary, String username, String server, BridgeEvents events, Executor clientThread)
-			throws IOException {
-		List<String> command = List.of(binary.toString(), "--offline", username, "--server", server, "--listen", "127.0.0.1:0");
+	public static BridgeProcess start(Path binary, List<String> args, BridgeEvents events, Executor clientThread) throws IOException {
+		List<String> command = new ArrayList<>();
+		command.add(binary.toString());
+		command.addAll(args);
 		AcaciaBridgeClient.LOGGER.info("Starting bridge: {}", String.join(" ", command));
 		Process process = new ProcessBuilder(command).start();
 		BridgeProcess bridge = new BridgeProcess(process, events, clientThread);
@@ -95,6 +97,10 @@ public final class BridgeProcess {
 				String url = string(json, "url");
 				String code = string(json, "code");
 				deliver(() -> events.onDeviceCode(url, code));
+			}
+			case "signed_in" -> {
+				String name = string(json, "name");
+				deliver(() -> events.onSignedIn(name));
 			}
 			case "error" -> {
 				String message = string(json, "message");

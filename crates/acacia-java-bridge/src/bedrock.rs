@@ -11,10 +11,14 @@ use acacia_bot::{
 };
 use anyhow::{Context, anyhow};
 
-use crate::Args;
+use crate::{account, args::Login};
 
-pub async fn connect(args: &Args) -> anyhow::Result<Bot> {
-    let client = Client::builder(&args.server).offline(&args.offline).mouse_input(true).chunk_radius(CHUNK_RADIUS);
+pub async fn connect(server: &str, login: &Login) -> anyhow::Result<Bot> {
+    let client = Client::builder(server).mouse_input(true).chunk_radius(CHUNK_RADIUS);
+    let client = match login {
+        Login::Offline(name) => client.offline(name),
+        Login::Online(account) => account::online(client, account).await?,
+    };
     let trackers = Trackers { entities: true, ..Trackers::default() };
     let config = BotConfig {
         physics: true,
@@ -27,7 +31,7 @@ pub async fn connect(args: &Args) -> anyhow::Result<Bot> {
         subscribe: PacketFilter::none().with(CommandOutput::ID).with(SetEntityMotion::ID),
         ..BotConfig::default()
     };
-    let mut bot = Bot::connect(client, config).await.with_context(|| format!("joining {}", args.server))?;
+    let mut bot = Bot::connect(client, config).await.with_context(|| format!("joining {server}"))?;
     // state fills in from next(): the spawn packets are only applied once the bot ticks
     bot.wait_ticks(SPAWN_TICKS).await.context("waiting for the Bedrock spawn")?;
     Ok(bot)

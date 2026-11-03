@@ -5,15 +5,23 @@ import java.io.Reader;
 import java.io.Writer;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
 import java.util.Properties;
 
 import net.fabricmc.loader.api.FabricLoader;
 
-/** Settings in {@code config/acacia_bridge.properties}; the system property {@code acacia.bridge.path} wins. */
+/**
+ * Settings in {@code config/acacia_bridge.properties}; the system property {@code acacia.bridge.path} wins.
+ * Saved accounts are ids (also their token file names under {@link #tokensDir()}) with the gamertag last seen.
+ */
 public final class BridgeConfig {
 	private static final String PATH_PROPERTY = "acacia.bridge.path";
 	private static final String DEFAULT_ADDRESS = "127.0.0.1:19132";
 	private static final String DEFAULT_USERNAME = "Player";
+
+	public record SavedAccount(String id, String name) {}
 
 	private final Path file;
 	private final Properties props = new Properties();
@@ -23,7 +31,7 @@ public final class BridgeConfig {
 	}
 
 	public static BridgeConfig load() {
-		BridgeConfig config = new BridgeConfig(FabricLoader.getInstance().getConfigDir().resolve("acacia_bridge.properties"));
+		BridgeConfig config = new BridgeConfig(configDir().resolve("acacia_bridge.properties"));
 		if (Files.isRegularFile(config.file)) {
 			try (Reader reader = Files.newBufferedReader(config.file)) {
 				config.props.load(reader);
@@ -46,6 +54,11 @@ public final class BridgeConfig {
 		return FabricLoader.getInstance().getGameDir().resolve("../../target/debug/acacia-java-bridge").normalize();
 	}
 
+	/** Refresh tokens: one file per account, written by the bridge. */
+	public static Path tokensDir() {
+		return configDir().resolve("acacia_bridge").resolve("tokens");
+	}
+
 	public String address() {
 		return props.getProperty("last.address", DEFAULT_ADDRESS);
 	}
@@ -54,9 +67,57 @@ public final class BridgeConfig {
 		return props.getProperty("last.username", DEFAULT_USERNAME);
 	}
 
-	public void saveLastJoin(String address, String username) {
+	/** The account last joined with; empty for offline. */
+	public String lastAccount() {
+		return props.getProperty("last.account", "");
+	}
+
+	public void saveLastJoin(String address, String username, String accountId) {
 		props.setProperty("last.address", address);
 		props.setProperty("last.username", username);
+		props.setProperty("last.account", accountId);
+		save();
+	}
+
+	public List<SavedAccount> accounts() {
+		List<SavedAccount> accounts = new ArrayList<>();
+		for (String id : accountIds()) {
+			accounts.add(new SavedAccount(id, props.getProperty("account." + id + ".name", id)));
+		}
+		return accounts;
+	}
+
+	/** Adds the account, or renames it when it is already saved (gamertags change). */
+	public void putAccount(String id, String name) {
+		List<String> ids = accountIds();
+		if (!ids.contains(id)) {
+			ids.add(id);
+			props.setProperty("accounts", String.join(",", ids));
+		}
+		props.setProperty("account." + id + ".name", name);
+		save();
+	}
+
+	/** Forgets the account and deletes its tokens. */
+	public void removeAccount(String id) {
+		List<String> ids = accountIds();
+		ids.remove(id);
+		props.setProperty("accounts", String.join(",", ids));
+		props.remove("account." + id + ".name");
+		save();
+		try {
+			Files.deleteIfExists(tokensDir().resolve(id + ".json"));
+		} catch (IOException e) {
+			AcaciaBridgeClient.LOGGER.warn("Could not delete the tokens of account {}", id, e);
+		}
+	}
+
+	private List<String> accountIds() {
+		String ids = props.getProperty("accounts", "");
+		return new ArrayList<>(ids.isBlank() ? List.of() : Arrays.asList(ids.split(",")));
+	}
+
+	private void save() {
 		try {
 			Files.createDirectories(file.getParent());
 			try (Writer writer = Files.newBufferedWriter(file)) {
@@ -65,5 +126,9 @@ public final class BridgeConfig {
 		} catch (IOException e) {
 			AcaciaBridgeClient.LOGGER.warn("Could not write {}", file, e);
 		}
+	}
+
+	private static Path configDir() {
+		return FabricLoader.getInstance().getConfigDir();
 	}
 }

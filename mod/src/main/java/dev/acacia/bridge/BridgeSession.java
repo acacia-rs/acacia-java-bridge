@@ -2,6 +2,9 @@ package dev.acacia.bridge;
 
 import java.io.IOException;
 import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.UUID;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.ConnectScreen;
@@ -11,33 +14,56 @@ import net.minecraft.client.multiplayer.ServerData;
 import net.minecraft.client.multiplayer.resolver.ServerAddress;
 import net.minecraft.network.chat.Component;
 
-/** The single bridge run for the current join attempt; drives the status, error and connect screens. */
+/**
+ * The single bridge run: a join (ends in the vanilla connect screen) or a bare sign-in that adds an account (ends
+ * back at {@code parent}). Drives the status, device code and error screens.
+ */
 public final class BridgeSession implements BridgeEvents {
 	private static volatile BridgeSession current;
 
 	private final Minecraft client;
 	private final Screen parent;
 	private final String server;
+	/** The signed-in account; null for an offline join. */
+	private final String accountId;
 	private final BridgeStatusScreen status;
 	private BridgeProcess process;
 	private boolean failed;
 
-	private BridgeSession(Minecraft client, Screen parent, String server) {
+	private BridgeSession(Minecraft client, Screen parent, String server, String accountId, Component title) {
 		this.client = client;
 		this.parent = parent;
 		this.server = server;
-		this.status = new BridgeStatusScreen(parent, server);
+		this.accountId = accountId;
+		this.status = new BridgeStatusScreen(parent, title);
 	}
 
-	/** Kills any running bridge, starts a new one and shows its status screen. */
-	public static void start(Minecraft client, Screen parent, String server, String username) {
+	/** Joins {@code server} as the saved account, or offline as {@code username} when {@code accountId} is null. */
+	public static void join(Minecraft client, Screen parent, String server, String accountId, String username) {
+		List<String> args = new ArrayList<>(List.of("--server", server, "--listen", "127.0.0.1:0"));
+		args.addAll(accountId == null ? List.of("--offline", username) : tokenArgs("--account", accountId));
+		start(new BridgeSession(client, parent, server, accountId, Component.literal(server)), args);
+	}
+
+	/** Signs a new account in; on success it is saved and {@code parent} shown again. */
+	public static void signIn(Minecraft client, Screen parent) {
+		String id = UUID.randomUUID().toString();
+		Component title = Component.translatable(AcaciaBridgeClient.MOD_ID + ".screen.add_account");
+		start(new BridgeSession(client, parent, null, id, title), tokenArgs("--sign-in", id));
+	}
+
+	private static List<String> tokenArgs(String flag, String accountId) {
+		return List.of(flag, accountId, "--tokens", BridgeConfig.tokensDir().toString());
+	}
+
+	/** Kills any running bridge, starts this one and shows its status screen. */
+	private static void start(BridgeSession session, List<String> args) {
 		stop();
-		BridgeSession session = new BridgeSession(client, parent, server);
 		current = session;
-		client.gui.setScreen(session.status);
+		session.client.gui.setScreen(session.status);
 		Path binary = BridgeConfig.load().bridgePath();
 		try {
-			session.process = BridgeProcess.start(binary, username, server, session, client);
+			session.process = BridgeProcess.start(binary, args, session, session.client);
 		} catch (IOException e) {
 			AcaciaBridgeClient.LOGGER.error("Could not start bridge at {}", binary, e);
 			session.fail(Component.translatable(AcaciaBridgeClient.MOD_ID + ".error.spawn", binary.toString(), e.getMessage()));
@@ -59,6 +85,10 @@ public final class BridgeSession implements BridgeEvents {
 		}
 	}
 
+	private boolean isSignInOnly() {
+		return server == null;
+	}
+
 	@Override
 	public void onListening(int port) {
 		if (current != this || failed) {
@@ -74,6 +104,16 @@ public final class BridgeSession implements BridgeEvents {
 	}
 
 	@Override
+	public void onSignedIn(String name) {
+		BridgeConfig.load().putAccount(accountId, name);
+		if (isSignInOnly() && current == this) {
+			client.gui.setScreen(parent);
+		} else {
+			status.showConnecting(name);
+		}
+	}
+
+	@Override
 	public void onError(String message) {
 		AcaciaBridgeClient.LOGGER.error("Bridge error: {}", message);
 		// After "listening" the vanilla connection owns the screen; the bridge closes it and the reason shows there.
@@ -84,7 +124,8 @@ public final class BridgeSession implements BridgeEvents {
 
 	@Override
 	public void onExit(int code, boolean ready) {
-		if (!ready && !failed) {
+		boolean finished = isSignInOnly() ? code == 0 : ready;
+		if (!finished && !failed) {
 			fail(Component.translatable(AcaciaBridgeClient.MOD_ID + ".error.exited", code));
 		}
 		if (current == this) {

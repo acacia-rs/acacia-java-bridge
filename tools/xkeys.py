@@ -5,10 +5,13 @@ Steps run in order:
   <key>=<seconds>     hold a key (X keysym name: w, space, Shift_L, ...)
   mouse<n>=<seconds>  hold mouse button n (1 left: break, 3 right: use/place)
   look=<dx>,<dy>      move the mouse by pixels (turns the camera; +dy looks down)
+  click=<x>,<y>       left-click at a screen pixel (menus; at 1280x720 the GUI scale is 3)
+  shot=<png>          screenshot the display now
   wait=<seconds>      sleep
 Example: `:97 w=3 look=0,300 mouse1=1.5`.
 """
 
+import subprocess
 import sys
 import time
 
@@ -37,6 +40,17 @@ def main() -> None:
                 xtest.fake_input(d, X.MotionNotify, True, x=dx // 10, y=dy // 10)
                 d.sync()
                 time.sleep(0.05)
+        elif name == "click":
+            x, y = (int(v) for v in value.split(","))
+            xtest.fake_input(d, X.MotionNotify, False, x=x, y=y)
+            d.sync()
+            time.sleep(0.1)
+            hold(d, X.ButtonPress, X.ButtonRelease, 1, 0.1)
+        elif name == "shot":
+            screen = d.screen()
+            size = f"{screen.width_in_pixels}x{screen.height_in_pixels}"
+            subprocess.run(["ffmpeg", "-loglevel", "error", "-y", "-f", "x11grab", "-video_size", size, "-i", sys.argv[1],
+                            "-frames:v", "1", value], check=True)
         elif name.startswith("mouse"):
             hold(d, X.ButtonPress, X.ButtonRelease, int(name[5:]), float(value))
         else:

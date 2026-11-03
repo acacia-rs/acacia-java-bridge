@@ -28,10 +28,15 @@ Java 26.3 client ──Java protocol 777 (127.0.0.1:<port>)──► bridge (Rus
 
 ## Bridge process
 
-- Started by the mod: `acacia-java-bridge --account <id> --server <host:port> --listen 127.0.0.1:0`. Prints the
-  bound port as one JSON line on stdout; the mod then connects the client to it. Exits when the Java connection
-  closes. Device-code prompts and errors are JSON lines too (the mod's only interface to it).
-- Tokens live in acacia-auth's `FileTokenCache` under the mod's config dir, one file per account.
+- Started by the mod: `acacia-java-bridge --server <host:port> --account <id> --tokens <dir> --listen
+  127.0.0.1:0` (or `--offline <name>`). Prints the bound port as one JSON line on stdout; the mod then connects
+  the client to it. Exits when the Java connection closes. `--sign-in <id> --tokens <dir>` only signs in (the
+  mod's "Add Account") and exits.
+- stdout events (the mod's only interface): `device_code` {url, code, expires_in}, `signed_in` {name, xuid},
+  `listening` {port}, `error` {message}. A join signs in first when the account's tokens are missing or can no
+  longer be refreshed.
+- Tokens live in acacia-auth's `FileTokenCache` at `config/acacia_bridge/tokens/<id>.json`; account ids are
+  UUIDs, the gamertag is kept in `config/acacia_bridge.properties` and refreshed on each sign-in.
 - One Bedrock connection per bridge process. The Bedrock side connects first; the Java login completes only
   once the Bedrock player has spawned, so `StartGame` data is known before Java's configuration phase.
 - The bot must be polled at all times: acacia stops reading the socket when undelivered events pile up, and
@@ -104,6 +109,8 @@ One module per concern, each Bedrock → Java and Java → Bedrock: `chunks`, `e
   `mod/run/options.txt` must have the first-launch screens off (`onboardAccessibility:false`).
 - `SCENE=1` on either: mobs from `tools/scene.txt` via the BDS console, plus `examples/bedrock_walker` as a
   second player (see `tools/scene.sh`). Both always set peaceful (slimes knock the player around) and give dirt.
+- `tools/ui-shot.sh <wait> <steps>`: the client's menus without a server (`click=x,y`, `shot=png` steps). The
+  854x480 window sits at (213,120) in the 1280x720 display at GUI scale 2: pixel = (213 + 2x, 120 + 2y).
 - `PROBE_ARGS=walk|dig|die|blast` scripts the probe (walk + `/say`; break + place; `/kill` + respawn; TNT
   knockback). It prints `UNDECODED #id` for any frame azalea can't read: a broken hand-written packet. `KEYS="w=3 look=0,500 mouse1=1.5"`
   on `client-shot.sh` drives the real client through XTEST (`tools/xkeys.py`); `RUST_LOG=…movement=trace`
