@@ -98,6 +98,9 @@ One module per concern, each Bedrock → Java and Java → Bedrock: `chunks`, `e
    (a Java click is undone), item components (durability, enchantments, names), Bedrock translation keys in
    chat (Java has no `commands.give.successRecipient`; Bedrock's en_US.lang is Mojang's, not shippable).
 4. **M3 accounts and shipping**: account screen with device code, binary download with SHA-256, release CI.
+   Built: accounts screen and join picker, `BridgeInstaller` (hashes baked into the jar by
+   `.github/workflows/release.yml` on a `v*` tag), `ci.yml`. Open: a first tagged release; downloads need the
+   repo public (private release assets need auth).
 5. Later: inventory and containers, combat, health and hunger, forms (mod screen over the plugin channel),
    sounds and particles, dimensions, client physics patch (mixins) to cut rubber-banding.
 
