@@ -23,6 +23,10 @@ public final class BridgeStatusScreen extends Screen {
 		this.parent = parent;
 	}
 
+	public void showDownloading() {
+		message = Component.translatable(KEY + "downloading");
+	}
+
 	public void showDeviceCode(String url, String code) {
 		this.url = url;
 		this.code = code;

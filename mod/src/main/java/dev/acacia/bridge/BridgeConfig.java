@@ -8,6 +8,7 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Optional;
 import java.util.Properties;
 
 import net.fabricmc.loader.api.FabricLoader;
@@ -42,21 +43,28 @@ public final class BridgeConfig {
 		return config;
 	}
 
-	public Path bridgePath() {
+	/** A bridge binary chosen by the user, if any (see {@link BridgeInstaller} otherwise). */
+	public Optional<Path> configuredPath() {
 		String override = System.getProperty(PATH_PROPERTY);
 		if (override == null || override.isBlank()) {
 			override = props.getProperty("bridge.path");
 		}
-		if (override != null && !override.isBlank()) {
-			return Path.of(override);
-		}
-		// Dev default: the game runs in mod/run, the Rust workspace target dir is at the repo root.
+		return override == null || override.isBlank() ? Optional.empty() : Optional.of(Path.of(override));
+	}
+
+	/** The game runs in mod/run, the Rust workspace target dir is at the repo root. */
+	public Path devPath() {
 		return FabricLoader.getInstance().getGameDir().resolve("../../target/debug/acacia-java-bridge").normalize();
+	}
+
+	/** Downloaded binaries and tokens. */
+	public static Path dataDir() {
+		return configDir().resolve("acacia_bridge");
 	}
 
 	/** Refresh tokens: one file per account, written by the bridge. */
 	public static Path tokensDir() {
-		return configDir().resolve("acacia_bridge").resolve("tokens");
+		return dataDir().resolve("tokens");
 	}
 
 	public String address() {

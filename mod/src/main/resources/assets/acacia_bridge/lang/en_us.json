@@ -11,11 +11,13 @@
 	"acacia_bridge.screen.add_account": "Add Account",
 	"acacia_bridge.screen.remove": "Remove",
 	"acacia_bridge.screen.starting": "Starting bridge...",
+	"acacia_bridge.screen.downloading": "Downloading the bridge (once per version)...",
 	"acacia_bridge.screen.device_code": "Sign in with your Microsoft account at %s and enter:",
 	"acacia_bridge.screen.open_link": "Open Link",
 	"acacia_bridge.screen.copy_code": "Copy Code",
 	"acacia_bridge.screen.connecting": "Signed in as %s, connecting...",
 	"acacia_bridge.screen.error": "Bedrock bridge failed",
 	"acacia_bridge.error.exited": "Bridge exited with code %s before it was ready",
-	"acacia_bridge.error.spawn": "Could not start bridge at %s: %s"
+	"acacia_bridge.error.spawn": "Could not start bridge at %s: %s",
+	"acacia_bridge.error.install": "Could not get the bridge: %s"
 }

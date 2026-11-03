@@ -1,0 +1,64 @@
+# A v* tag builds the bridge per platform, bakes their SHA-256 sums into the mod jar (BridgeInstaller checks
+# downloads against those, not against a file beside the binary), and publishes binaries and jar as one release.
+name: release
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+jobs:
+  bridge:
+    strategy:
+      matrix:
+        include:
+          - os: ubuntu-latest
+            asset: acacia-java-bridge-linux-x86_64
+            bin: target/release/acacia-java-bridge
+          - os: windows-latest
+            asset: acacia-java-bridge-windows-x86_64.exe
+            bin: target/release/acacia-java-bridge.exe
+          - os: macos-latest
+            asset: acacia-java-bridge-macos-aarch64
+            bin: target/release/acacia-java-bridge
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      # the channel comes from rust-toolchain.toml
+      - run: rustup toolchain install
+      - run: cargo build --release --locked -p acacia-java-bridge --bin acacia-java-bridge
+      - shell: bash
+        run: mkdir dist && cp "${{ matrix.bin }}" "dist/${{ matrix.asset }}"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.asset }}
+          path: dist/*
+
+  release:
+    needs: bridge
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+      - name: Bake the bridge hashes into the mod
+        run: |
+          (cd dist && sha256sum acacia-java-bridge-*) > SHA256SUMS
+          cp SHA256SUMS mod/src/main/resources/assets/acacia_bridge/bridge.sha256
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '25'
+      - name: Build the mod
+        working-directory: mod
+        run: ./gradlew build -Pversion="${GITHUB_REF_NAME#v}" --console=plain
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" --generate-notes \
+            dist/* SHA256SUMS "mod/build/libs/acacia-bridge-${GITHUB_REF_NAME#v}.jar"

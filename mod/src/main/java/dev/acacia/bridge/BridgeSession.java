@@ -1,10 +1,11 @@
 package dev.acacia.bridge;
 
 import java.io.IOException;
-import java.nio.file.Path;
+import java.io.UncheckedIOException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.ConnectScreen;
@@ -56,18 +57,35 @@ public final class BridgeSession implements BridgeEvents {
 		return List.of(flag, accountId, "--tokens", BridgeConfig.tokensDir().toString());
 	}
 
-	/** Kills any running bridge, starts this one and shows its status screen. */
+	/** Kills any running bridge, shows this one's status screen, then finds (or downloads) the binary and starts it. */
 	private static void start(BridgeSession session, List<String> args) {
 		stop();
 		current = session;
 		session.client.gui.setScreen(session.status);
-		Path binary = BridgeConfig.load().bridgePath();
-		try {
-			session.process = BridgeProcess.start(binary, args, session, session.client);
-		} catch (IOException e) {
-			AcaciaBridgeClient.LOGGER.error("Could not start bridge at {}", binary, e);
-			session.fail(Component.translatable(AcaciaBridgeClient.MOD_ID + ".error.spawn", binary.toString(), e.getMessage()));
-		}
+		BridgeConfig config = BridgeConfig.load();
+		CompletableFuture.supplyAsync(() -> {
+			try {
+				return BridgeInstaller.resolve(config, () -> session.client.execute(session.status::showDownloading));
+			} catch (IOException e) {
+				throw new UncheckedIOException(e);
+			}
+		}).whenCompleteAsync((binary, error) -> {
+			if (current != session) {
+				return;
+			}
+			if (error != null) {
+				Throwable cause = error.getCause() instanceof UncheckedIOException io ? io.getCause() : error;
+				AcaciaBridgeClient.LOGGER.error("Could not get the bridge", cause);
+				session.fail(Component.translatable(AcaciaBridgeClient.MOD_ID + ".error.install", cause.getMessage()));
+				return;
+			}
+			try {
+				session.process = BridgeProcess.start(binary, args, session, session.client);
+			} catch (IOException e) {
+				AcaciaBridgeClient.LOGGER.error("Could not start bridge at {}", binary, e);
+				session.fail(Component.translatable(AcaciaBridgeClient.MOD_ID + ".error.spawn", binary.toString(), e.getMessage()));
+			}
+		}, session.client);
 	}
 
 	/** Kills the running bridge, if any. Safe from any thread and when nothing runs. */
