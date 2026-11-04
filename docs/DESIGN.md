@@ -124,8 +124,8 @@ channel `acacia_bridge:form`; `forms.rs` is the bridge end. The payload is one U
 
 1. **M0 join**: mod spawns bridge (local path), offline Bedrock to the acacia test BDS, Java client reaches play
    in a void world.
-2. **M1 see**: chunks with light, player list, other players and mobs moving. Working; open: heightmaps, block
-   entities, equipment, villager professions, skins, chunk resend cost (a change resends its 3×3).
+2. **M1 see**: chunks with light, player list, other players and mobs moving. Working; open: equipment, villager
+   professions, skins, skull owner/type data, hanging-sign check, banner patterns unverified live.
    Entity metadata (`entities/metadata.rs`, `variants.rs`): after each spawn and on change the bridge sends
    `SetEntityData` built from Bedrock metadata: flags (fire, sneak, sprint, invisible, glide), pose, custom
    name, dropped-item stacks, baby (ageable mobs), sheep colour/shear, cat and wolf variants (by recorded
@@ -133,6 +133,15 @@ channel `acacia_bridge:form`; `forms.rs` is the bridge end. The payload is one U
    `PROBE_ARGS=mobs`; wolf variant order and horse variant packing are unchecked against live Java.
    Skins: players keep the offline profile without a textures property, so the Java client draws the default
    Steve/Alex by UUID. Real skins need a Mojang-signed textures property, so they stay open.
+   Chunk data (`chunks/`): a changed column is diffed against what the client
+   holds (`diff.rs`) and sent as block update / section blocks update; neighbours get fixup edits as block updates
+   and a `light_update` for the sections whose light hash changed; a full column goes out only when new, or when
+   biomes or over 1024 blocks changed. Heightmaps (all four kinds) come from the column (`heightmap.rs`). Block
+   entities: signs (text, colour, glow, wax) and banner patterns are Java block entity data (chunk and
+   `block_entity_data`; `watch.rs` re-converts a column when one changes); beds, banner base colour, flower pots,
+   skulls (rotation only), shulker facing, lecterns and chests only change block states (acacia-anvil).
+   `JAVA_BRIDGE_RESEND_3X3=1` restores the old resend. Probe: `PROBE_ARGS=edit|bes tools/smoke.sh` prints
+   `TRAFFIC` per step.
 3. **M2 play**: movement via key state and correction, chat and commands, break and place, hotbar. First
    playable milestone. Working: movement, knockback, chat and command output, break, place and use, the
    inventory (clicks, drags, shift, number keys, drops; hotbar selection both ways), chests, barrels, hoppers,

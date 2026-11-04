@@ -8,7 +8,7 @@ use std::{
 };
 
 use acacia_anvil::{
-    blockentity,
+    blockentity as anvil_blockentity,
     column::{Converter, Scratch},
     dimension::java_dimension,
     mapping::JavaState,
@@ -16,12 +16,8 @@ use acacia_anvil::{
 };
 use acacia_bot::Bot;
 use acacia_world::{ChunkChange, World};
-use azalea_block::BlockState;
-use azalea_core::position::BlockPos;
-use azalea_protocol::packets::game::{ClientboundGamePacket, c_block_update::ClientboundBlockUpdate};
 
-use super::{Batch, Epoch, Pos, Update};
-use crate::java::io::Outbox;
+use super::{Batch, Converted, Epoch, Pos, Update, blockentity, watch::Watch};
 
 /// Columns converted per poll: conversion runs on the play loop, which must keep ticking the bot.
 const MAX_COLUMNS_PER_POLL: usize = 4;
@@ -32,14 +28,22 @@ pub struct ChunkFeed {
     scratch: Scratch,
     buf: Box<[JavaState; VOLUME]>,
     dirty: HashSet<Pos>,
+    watch: Watch,
     batches: Sender<Batch>,
-    outbox: Outbox,
     epoch: Epoch,
 }
 
 impl ChunkFeed {
-    pub(super) fn new(batches: Sender<Batch>, outbox: Outbox, epoch: Epoch) -> Self {
-        Self { world: None, scratch: Scratch::default(), buf: Box::new([0; VOLUME]), dirty: HashSet::new(), batches, outbox, epoch }
+    pub(super) fn new(batches: Sender<Batch>, epoch: Epoch) -> Self {
+        Self {
+            world: None,
+            scratch: Scratch::default(),
+            buf: Box::new([0; VOLUME]),
+            dirty: HashSet::new(),
+            watch: Watch::default(),
+            batches,
+            epoch,
+        }
     }
 
     /// Sends every chunk again on the next poll (the client's level was replaced).
@@ -54,6 +58,7 @@ impl ChunkFeed {
         if self.world.as_ref().is_none_or(|(w, ..)| !Arc::ptr_eq(w, &world)) {
             updates.push(Update::Reset);
             self.dirty = world.chunk_positions().into_iter().collect();
+            self.watch = Watch::default();
             let changes = world.subscribe();
             let converter = Converter::new(world.registry());
             self.world = Some((world, changes, converter));
@@ -62,14 +67,10 @@ impl ChunkFeed {
         for change in changes.try_iter() {
             self.dirty.insert(match change {
                 ChunkChange::Column { x, z } | ChunkChange::Section { x, z, .. } => (x, z),
-                ChunkChange::Block { x, y, z } => {
-                    if let Some(packet) = block_update(world, converter, x, y, z) {
-                        let _ = self.outbox.send(packet);
-                    }
-                    (x >> 4, z >> 4)
-                }
+                ChunkChange::Block { x, z, .. } => (x >> 4, z >> 4),
             });
         }
+        self.dirty.extend(self.watch.changed(bot));
 
         let batch: Vec<Pos> = self.dirty.iter().copied().take(MAX_COLUMNS_PER_POLL).collect();
         for pos in batch {
@@ -79,12 +80,14 @@ impl ChunkFeed {
                 let complete = (0..c.section_count()).all(|i| c.section_known(i));
                 (complete && !converter.is_filler(&c, &mut self.scratch)).then(|| converter.convert(&c, &mut self.scratch))
             });
-            let col = col.map(|mut col| {
-                let bes = bot.state().block_entities.iter().filter(|(p, _)| (p[0] >> 4, p[2] >> 4) == pos);
-                blockentity::apply(&mut col, bes.map(|(p, n)| (*p, &n.value)), world.registry(), &converter.map, &mut self.buf);
-                col
+            let converted = col.map(|mut col| {
+                let bes: Vec<_> =
+                    bot.state().block_entities.iter().filter(|(p, _)| (p[0] >> 4, p[2] >> 4) == pos).map(|(p, n)| (*p, &n.value)).collect();
+                anvil_blockentity::apply(&mut col, bes.iter().copied(), world.registry(), &converter.map, &mut self.buf);
+                let entities = blockentity::convert(&col, bes);
+                Converted { col, entities }
             });
-            updates.push(Update::Column(pos, col));
+            updates.push(Update::Column(pos, converted));
         }
         if !updates.is_empty() {
             let has_sky = java_dimension(world.dimension()).has_sky;
@@ -92,12 +95,4 @@ impl ChunkFeed {
             let _ = self.batches.send(Batch { updates, has_sky, epoch: self.epoch.load(Ordering::SeqCst) });
         }
     }
-}
-
-/// The changed block at once, mapped alone: the column resend that follows adds fixups, waterlogging and light.
-fn block_update(world: &World, converter: &Converter, x: i32, y: i32, z: i32) -> Option<ClientboundGamePacket> {
-    let block = world.get(x >> 4, z >> 4)?.read().block(x, y, z);
-    let block_state = BlockState::try_from(converter.map.java(block) as u32).ok()?;
-    tracing::debug!(x, y, z, ?block_state, "block update");
-    Some(ClientboundGamePacket::BlockUpdate(ClientboundBlockUpdate { pos: BlockPos::new(x, y, z), block_state }))
 }

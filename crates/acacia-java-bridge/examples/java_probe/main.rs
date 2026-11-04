@@ -92,6 +92,8 @@ async fn main() -> anyhow::Result<()> {
 
     let mut conn = conn.game();
     let mut play = BTreeMap::<String, u32>::new();
+    let mut sizes = BTreeMap::<String, usize>::new();
+    let mut reported = (play.clone(), sizes.clone());
     let mut chunks = Vec::new();
     let mut loaded = std::collections::HashSet::new();
     let mut spawned = BTreeMap::<String, u32>::new();
@@ -110,6 +112,10 @@ async fn main() -> anyhow::Result<()> {
                 let (at, step) = script.next().unwrap();
                 println!("t={at}s {step:?}");
                 match step {
+                    Step::Report => {
+                        report_traffic(&play, &sizes, &reported);
+                        reported = (play.clone(), sizes.clone());
+                    }
                     Step::Keys(forward) => {
                         let input = ServerboundPlayerInput { forward: *forward, ..Default::default() };
                         conn.write(input).await?;
@@ -184,6 +190,7 @@ async fn main() -> anyhow::Result<()> {
             continue;
         };
         *play.entry(packet.name().to_owned()).or_default() += 1;
+        *sizes.entry(packet.name().to_owned()).or_default() += frame.len();
         match packet {
             ClientboundGamePacket::PlayerPosition(p) => {
                 println!("teleport {} to {:?}", p.id, p.change.pos);
@@ -194,6 +201,11 @@ async fn main() -> anyhow::Result<()> {
             ClientboundGamePacket::KeepAlive(p) => conn.write(ServerboundKeepAlive { id: p.id }).await?,
             ClientboundGamePacket::LevelChunkWithLight(p) => {
                 chunks.push((p.x, p.z));
+                if !p.chunk_data.block_entities.is_empty() || (p.x, p.z) == (0, 0) {
+                    let kinds: Vec<_> = p.chunk_data.block_entities.iter().map(|b| b.kind).collect();
+                    let maps: Vec<_> = p.chunk_data.heightmaps.iter().map(|(k, v)| (*k, v.len())).collect();
+                    println!("chunk ({}, {}): heightmaps {maps:?}, block entities {kinds:?}", p.x, p.z);
+                }
                 loaded.insert((p.x, p.z));
                 if (p.x, p.z) == (0, 0) || (p.x, p.z) == (1, 1) {
                     let l = &p.light_data;
@@ -218,6 +230,8 @@ async fn main() -> anyhow::Result<()> {
             ClientboundGamePacket::RemoveEntities(p) => println!("removed {:?}", p.entity_ids),
             ClientboundGamePacket::PlayerInfoUpdate(p) => listed.extend(p.entries.iter().map(|e| e.profile.name.clone())),
             ClientboundGamePacket::SystemChat(p) => println!("chat: {}", p.content),
+            ClientboundGamePacket::SectionBlocksUpdate(p) => println!("section blocks {:?} x{}", p.section_pos, p.states.len()),
+            ClientboundGamePacket::BlockEntityData(p) => println!("block entity {:?} {:?} {:?}", p.pos, p.block_entity_type, p.tag),
             ClientboundGamePacket::BlockUpdate(p) => println!("block {:?} = {:?}", p.pos, p.block_state),
             ClientboundGamePacket::BlockChangedAck(p) => println!("ack {}", p.seq),
             ClientboundGamePacket::SetHealth(p) => println!("health {} food {}", p.health, p.food),
@@ -268,3 +282,21 @@ async fn main() -> anyhow::Result<()> {
     Ok(())
 }
 
+
+/// Packets and bytes of the chunk-related kinds since the last report.
+fn report_traffic(play: &BTreeMap<String, u32>, sizes: &BTreeMap<String, usize>, last: &(BTreeMap<String, u32>, BTreeMap<String, usize>)) {
+    const KINDS: [&str; 7] =
+        ["level_chunk_with_light", "light_update", "block_update", "section_blocks_update", "block_entity_data", "forget_level_chunk", "chunk_batch_start"];
+    let (mut packets, mut bytes) = (0, 0);
+    let mut parts = Vec::new();
+    for kind in KINDS {
+        let n = play.get(kind).unwrap_or(&0) - last.0.get(kind).unwrap_or(&0);
+        let b = sizes.get(kind).unwrap_or(&0) - last.1.get(kind).unwrap_or(&0);
+        if n > 0 {
+            parts.push(format!("{kind} {n} ({b} B)"));
+            packets += n;
+            bytes += b;
+        }
+    }
+    println!("TRAFFIC {packets} packets {bytes} B: {}", parts.join(", "));
+}

@@ -1,0 +1,121 @@
+//! Bedrock block entity NBT → Java block entity data for the ones that change what is drawn: signs and banners.
+//! Beds, flower pots, skulls, shulker boxes, lecterns and chests only change block states, which acacia-anvil's
+//! `blockentity::apply` already folds into the column; the client makes their (data-less) entities itself.
+
+use acacia_anvil::{column::JavaColumn, mapping};
+use acacia_nbt::Value;
+use azalea_protocol::simdnbt::owned::{NbtCompound, NbtList};
+use azalea_registry::builtin::BlockEntityKind;
+
+use super::banner;
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct JavaBlockEntity {
+    pub pos: [i32; 3],
+    pub kind: BlockEntityKind,
+    pub tag: NbtCompound,
+}
+
+/// Bedrock ids whose data the Java renderer needs.
+pub const WATCHED: [&str; 9] = ["Sign", "HangingSign", "Banner", "Bed", "FlowerPot", "Skull", "ShulkerBox", "Lectern", "Chest"];
+
+/// Java `DyeColor` order and its sign text colour (RGB), for the nearest match to Bedrock's `SignTextColor`.
+pub const DYES: [(&str, u32); 16] = [
+    ("white", 0xF9FFFE),
+    ("orange", 0xF9801D),
+    ("magenta", 0xC74EBD),
+    ("light_blue", 0x3AB3DA),
+    ("yellow", 0xFED83D),
+    ("lime", 0x80C71F),
+    ("pink", 0xF38BAA),
+    ("gray", 0x474F52),
+    ("light_gray", 0x9D9D97),
+    ("cyan", 0x169C9C),
+    ("purple", 0x8932B8),
+    ("blue", 0x3C44AA),
+    ("brown", 0x835432),
+    ("green", 0x5E7C16),
+    ("red", 0xB02E26),
+    ("black", 0x1D1D21),
+];
+
+/// `block_entities` are world positions and Bedrock NBT; the column supplies the Java block each sits in.
+pub fn convert<'a>(col: &JavaColumn, block_entities: impl IntoIterator<Item = ([i32; 3], &'a Value)>) -> Vec<JavaBlockEntity> {
+    let j = mapping::java();
+    let mut out = Vec::new();
+    for (pos, be) in block_entities {
+        let (lx, lz) = (pos[0] - col.x * 16, pos[2] - col.z * 16);
+        if !(0..16).contains(&lx) || !(0..16).contains(&lz) || !(col.min_y()..col.min_y() + col.height()).contains(&pos[1]) {
+            continue;
+        }
+        let name = j.block(col.block(lx as usize, pos[1], lz as usize)).name;
+        let Some(Value::String(id)) = be.get("id") else { continue };
+        let made = match &**id {
+            "Sign" | "HangingSign" if name.ends_with("_sign") => {
+                let kind = if name.contains("hanging") { BlockEntityKind::HangingSign } else { BlockEntityKind::Sign };
+                Some((kind, sign(be)))
+            }
+            "Banner" if name.ends_with("_banner") => Some((BlockEntityKind::Banner, banner::tag(be))),
+            _ => None,
+        };
+        if let Some((kind, tag)) = made {
+            out.push(JavaBlockEntity { pos, kind, tag });
+        }
+    }
+    out
+}
+
+fn sign(be: &Value) -> NbtCompound {
+    let mut tag = NbtCompound::new();
+    tag.insert("front_text", sign_side(be.get("FrontText")));
+    tag.insert("back_text", sign_side(be.get("BackText")));
+    tag.insert("is_waxed", flag(be.get("IsWaxed")));
+    tag
+}
+
+fn sign_side(side: Option<&Value>) -> NbtCompound {
+    let text = match side.and_then(|s| s.get("Text")) {
+        Some(Value::String(t)) => t.to_string(),
+        _ => String::new(),
+    };
+    let mut lines: Vec<String> = text.split('\n').take(4).map(str::to_owned).collect();
+    lines.resize(4, String::new());
+    let rgb = match side.and_then(|s| s.get("SignTextColor")) {
+        Some(Value::Int(c)) => *c as u32 & 0xFFFFFF,
+        _ => 0,
+    };
+    let mut out = NbtCompound::new();
+    out.insert("messages", NbtList::from(lines));
+    out.insert("color", nearest_dye(rgb));
+    out.insert("has_glowing_text", flag(side.and_then(|s| s.get("IgnoreLighting"))));
+    out
+}
+
+fn flag(v: Option<&Value>) -> i8 {
+    matches!(v, Some(Value::Byte(b)) if *b != 0) as i8
+}
+
+fn nearest_dye(rgb: u32) -> &'static str {
+    let dist = |c: u32| (0..3).map(|i| ((rgb >> (8 * i) & 255) as i32 - (c >> (8 * i) & 255) as i32).pow(2)).sum::<i32>();
+    DYES.iter().min_by_key(|(_, c)| dist(*c)).map_or("black", |(name, _)| name)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn black_and_red_text_colours() {
+        assert_eq!(nearest_dye(0), "black");
+        assert_eq!(nearest_dye(0xB02E26), "red");
+    }
+
+    #[test]
+    fn short_text_pads_to_four_lines() {
+        let side = Value::Compound(vec![("Text".into(), Value::String("hi\nthere".into()))]);
+        let tag = sign_side(Some(&side));
+        let Some(messages) = tag.list("messages").and_then(|l| l.strings()) else { panic!("no messages") };
+        assert_eq!(messages.len(), 4);
+        assert_eq!(messages[1].to_string(), "there");
+    }
+}

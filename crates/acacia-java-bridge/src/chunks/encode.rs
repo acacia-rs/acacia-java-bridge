@@ -6,16 +6,16 @@ use acacia_anvil::{
     column::JavaColumn,
     light::SectionLight,
     mapping::{self, JavaState},
+    props::PropsTable,
     section::VOLUME,
 };
 use azalea_buf::AzBufVar;
 use azalea_protocol::{
-    common::bitset::BitSet,
-    packets::game::{
-        c_level_chunk_with_light::{ClientboundLevelChunkPacketData, ClientboundLevelChunkWithLight},
-        c_light_update::ClientboundLightUpdatePacketData,
-    },
+    common::optional_compound_tag::OptionalNbtCompound,
+    packets::game::c_level_chunk_with_light::{BlockEntity, ClientboundLevelChunkPacketData, ClientboundLevelChunkWithLight},
 };
+
+use super::{blockentity::JavaBlockEntity, heightmap::heightmaps, light::light_data};
 
 pub struct Encoder {
     air: [JavaState; 3],
@@ -42,7 +42,9 @@ impl Encoder {
     pub fn packet(
         &self,
         col: &JavaColumn,
+        block_entities: &[JavaBlockEntity],
         light: &[SectionLight],
+        props: &PropsTable,
         has_sky: bool,
         biome_id: impl Fn(u16) -> u32,
     ) -> ClientboundLevelChunkWithLight {
@@ -50,13 +52,11 @@ impl Encoder {
             x: col.x,
             z: col.z,
             chunk_data: ClientboundLevelChunkPacketData {
-                // TODO: heightmaps (rain and snow rendering); the client tolerates none
-                heightmaps: Vec::new(),
+                heightmaps: heightmaps(col, props),
                 buffer: Arc::new(self.sections(col, biome_id).into_boxed_slice()),
-                // TODO: block entities (chests, signs, banners render through them)
-                block_entities: Vec::new(),
+                block_entities: block_entities.iter().map(chunk_entity).collect(),
             },
-            light_data: light_data(light, has_sky),
+            light_data: light_data(light, has_sky, None),
         }
     }
 
@@ -78,6 +78,11 @@ impl Encoder {
         }
         buf
     }
+}
+
+fn chunk_entity(be: &JavaBlockEntity) -> BlockEntity {
+    let [x, y, z] = be.pos;
+    BlockEntity { packed_xz: ((x & 15) << 4 | (z & 15)) as u8, y: y as u16, kind: be.kind, tag: OptionalNbtCompound(Some(be.tag.clone())) }
 }
 
 fn write_container(buf: &mut Vec<u8>, values: &[u32], p: &Palette) {
@@ -112,52 +117,6 @@ fn write_container(buf: &mut Vec<u8>, values: &[u32], p: &Palette) {
         let word = chunk.iter().enumerate().fold(0u64, |w, (i, &e)| w | (e as u64) << (i * bits as usize));
         buf.extend(word.to_be_bytes());
     }
-}
-
-/// Section light for the column, with the padding sections below and above it (bit 0 and the last).
-fn light_data(light: &[SectionLight], has_sky: bool) -> ClientboundLightUpdatePacketData {
-    let (mut sky, mut block) = (Masks::default(), Masks::default());
-    for (i, section) in light.iter().enumerate() {
-        sky.add(i + 1, &section.sky[..]);
-        block.add(i + 1, &section.block[..]);
-    }
-    if has_sky {
-        sky.add(light.len() + 1, &[0xFF; 2048]);
-    }
-    ClientboundLightUpdatePacketData {
-        sky_y_mask: bitset(sky.set),
-        block_y_mask: bitset(block.set),
-        empty_sky_y_mask: bitset(sky.empty),
-        empty_block_y_mask: bitset(block.empty),
-        sky_updates: Arc::new(sky.arrays.into_boxed_slice()),
-        block_updates: Arc::new(block.arrays.into_boxed_slice()),
-    }
-}
-
-/// One long per mask is enough: an overworld column is 24 sections + 2 padding.
-#[derive(Default)]
-struct Masks {
-    set: u64,
-    empty: u64,
-    arrays: Vec<Box<[u8]>>,
-}
-
-impl Masks {
-    fn add(&mut self, bit: usize, data: &[u8]) {
-        if data.iter().all(|&b| b == 0) {
-            self.empty |= 1 << bit;
-        } else {
-            self.set |= 1 << bit;
-            self.arrays.push(data.into());
-        }
-    }
-}
-
-/// 26.3's `BIT_SET` is `BitSet.toByteArray`: little-endian bytes, trailing zero bytes dropped.
-fn bitset(bits: u64) -> BitSet {
-    let bytes = bits.to_le_bytes();
-    let len = 8 - bits.leading_zeros() as usize / 8;
-    BitSet { data: bytes[..len].into() }
 }
 
 fn var(buf: &mut Vec<u8>, v: u32) {
