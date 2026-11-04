@@ -96,6 +96,10 @@ One module per concern, each Bedrock → Java and Java → Bedrock: `chunks`, `e
    playable milestone. Working: movement, knockback, chat and command output, break, place and use, the
    inventory (clicks, drags, shift, number keys, drops; hotbar selection both ways), chests, barrels, hoppers,
    dispensers, droppers and furnaces (`inventory/layout.rs`), health, hunger, XP, death and respawn. Open:
+   combat (`combat.rs`: attack, interact and swing become acacia entity clicks; hurt animation, death event, mob
+   health and other players' swings come back; verified with `PROBE_ARGS=fight`), open: attack cooldown and
+   sweep (Bedrock sends neither), crit only where `Animate` reports it, hit direction on the tilt, mob hurt
+   animation on non-lethal hits unchecked, riding and offhand interact,
    crafting output, furnace progress, other workstations, item components (durability, enchantments, names), Bedrock translation keys in
    chat (Java has no `commands.give.successRecipient`; Bedrock's en_US.lang is Mojang's, not shippable).
 4. **M3 accounts and shipping**: account screen with device code, binary download with SHA-256, release CI.
@@ -115,8 +119,8 @@ One module per concern, each Bedrock → Java and Java → Bedrock: `chunks`, `e
   second player (see `tools/scene.sh`). Both always set peaceful (slimes knock the player around) and give dirt.
 - `tools/ui-shot.sh <wait> <steps>`: the client's menus without a server (`click=x,y`, `shot=png` steps). The
   854x480 window sits at (213,120) in the 1280x720 display at GUI scale 2: pixel = (213 + 2x, 120 + 2y).
-- `PROBE_ARGS=walk|dig|die|blast|inv|chest` scripts the probe (walk + `/say`; break + place; `/kill` +
-  respawn; TNT knockback; inventory clicks; open a chest, shift-click, close). It prints `UNDECODED #id` for any frame azalea can't read: a broken hand-written packet. `KEYS="w=3 look=0,500 mouse1=1.5"`
+- `PROBE_ARGS=walk|dig|die|blast|inv|chest|fight` scripts the probe (walk + `/say`; break + place; `/kill` +
+  respawn; TNT knockback; inventory clicks; open a chest, shift-click, close; hit a summoned chicken). It prints `UNDECODED #id` for any frame azalea can't read: a broken hand-written packet. `KEYS="w=3 look=0,500 mouse1=1.5"`
   on `client-shot.sh` drives the real client through XTEST (`tools/xkeys.py`); `RUST_LOG=…movement=trace`
   logs client vs simulated positions per poll.
 - Movement drift: record corrections per scenario (walk, jump, stairs, water, sneak edge); count must not grow.

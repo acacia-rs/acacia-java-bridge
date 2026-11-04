@@ -76,7 +76,7 @@ pub async fn play(conn: GameConn, profile: GameProfile, mut bot: Bot, registries
                         }
                         Inbound::Handled => {}
                         Inbound::NotMine => {
-                            if !chat::inbound(&packet, &bot) {
+                            if !chat::inbound(&packet, &bot) && !level.combat_inbound(&packet, &mut bot) {
                                 movement.inbound(&packet, &mut bot);
                             }
                         }
@@ -101,7 +101,7 @@ pub async fn play(conn: GameConn, profile: GameProfile, mut bot: Bot, registries
                 }
                 Some(BotEvent::Chat(m)) => send(chat::outbound(&m).into())?,
                 Some(BotEvent::Packet(p)) => {
-                    for packet in chat::command_output(&p).into_iter().chain(movement::knockback(&p, &bot)) {
+                    for packet in chat::command_output(&p).into_iter().chain(movement::knockback(&p, &bot)).chain(level.animation(&p, &bot)) {
                         send(packet.into())?;
                     }
                 }
