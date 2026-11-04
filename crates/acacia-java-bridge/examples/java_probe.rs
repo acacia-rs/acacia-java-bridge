@@ -1,6 +1,6 @@
 //! Headless Java 26.3 client for bridge smoke tests: logs in, confirms the spawn teleport and prints a
 //! summary of the play packets received in the first seconds.
-//! Usage: `cargo run --example java_probe -- <host:port> [seconds] [walk|dig|die|blast|inv|chest]`
+//! Usage: `cargo run --example java_probe -- <host:port> [seconds] [walk|dig|die|blast|inv|chest|fx]`
 //! `walk` holds forward facing +Z for 3 s, then reports the spawn position: the bridge should answer with a
 //! correction teleport to where acacia walked the player.
 
@@ -75,6 +75,21 @@ const CHEST: &[(u64, Step)] = &[
     (9, Step::Close(1)),
 ];
 
+/// Sounds and particles from the server: a block broken by command, a hurt cow, a named sound, two particles
+/// and a TNT blast. Prints each `Sound`, `LevelParticles` and `LevelEvent` the bridge sends.
+const FX: &[(u64, Step)] = &[
+    (4, Step::Command("setblock 0 -61 2 air destroy")),
+    (5, Step::Command("summon cow ~ ~ ~4")),
+    (6, Step::Command("damage @e[type=cow,c=1] 1")),
+    (6, Step::Command("kill @e[type=cow,c=1]")),
+    (6, Step::Command("setblock 1 -61 2 stone")),
+    (7, Step::Command("setblock 1 -61 2 air destroy")),
+    (7, Step::Command("playsound mob.pig.say @a")),
+    (8, Step::Command("particle minecraft:heart_particle ~ ~2 ~")),
+    (8, Step::Command("particle minecraft:villager_happy ~ ~2 ~")),
+    (9, Step::Command("summon tnt ~ ~ ~6")),
+];
+
 /// Primed TNT two blocks south: the blast should push the player (a motion packet for entity 1).
 const BLAST: &[(u64, Step)] = &[(4, Step::Command("summon tnt ~ ~ ~2"))];
 
@@ -99,6 +114,7 @@ async fn main() -> anyhow::Result<()> {
         Some("blast") => BLAST,
         Some("inv") => INV,
         Some("chest") => CHEST,
+        Some("fx") => FX,
         _ => &[],
     };
 
@@ -242,6 +258,12 @@ async fn main() -> anyhow::Result<()> {
             ClientboundGamePacket::ContainerClose(p) => println!("close screen {}", p.container_id),
             ClientboundGamePacket::SetCursorItem(p) => println!("cursor = {:?}", p.contents),
             ClientboundGamePacket::SetEntityMotion(p) if p.id.0 == 1 => println!("pushed {:?}", p.delta.to_vec3()),
+            ClientboundGamePacket::Sound(p) => {
+                let (x, y, z) = (p.x as f32 / 8.0, p.y as f32 / 8.0, p.z as f32 / 8.0);
+                println!("sound {:?} {:?} at ({x:.1}, {y:.1}, {z:.1}) vol {} pitch {}", p.sound, p.source, p.volume, p.pitch)
+            }
+            ClientboundGamePacket::LevelParticles(p) => println!("particle {:?} at {:?} x{}", p.particle, p.pos, p.count),
+            ClientboundGamePacket::LevelEvent(p) => println!("level event {} at {:?} data {}", p.event_type, p.pos, p.data),
             ClientboundGamePacket::Respawn(_) => {
                 println!("respawn after {} chunks", chunks.len());
                 // the client starts a new, empty level

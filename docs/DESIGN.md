@@ -82,7 +82,17 @@ One module per concern, each Bedrock → Java and Java → Bedrock: `chunks`, `e
 - Items: `tools/gen-items.py` inverts GeyserMC/mappings `items.json` (anvil's pinned commit) into
   `data/items.tsv`; a shared Bedrock item maps to the Java item of the same name. Geyser's `bedrock_data` is
   partly legacy, so a metadata miss falls back to the name.
-- Entities, sounds, particles: likewise from GeyserMC/mappings when needed; gaps in a hand table in `data/`.
+- Entities: likewise from GeyserMC/mappings when needed.
+- Sounds and particles (`effects/`): `tools/gen-effects.py` inverts Geyser's `sounds.json` and `particles.json`
+  into `data/effects.tsv`; `data/effects_hand.tsv` loads after it and wins (aliases, sound-only level events,
+  one-particle level events, world sounds). Block sounds are not tabled: `data/block_sounds.tsv` maps a block
+  name to a Java sound group and the sound is `block.<group>.<event>`.
+  Bedrock `LevelSoundEvent` ids are lowercase event names (`hurt`, `explode`), keyed normalised (no underscores).
+  Block breaks go out as Java level event 2001 (particles and sound); its data is the Java state of the same-named
+  block. `LevelEventGeneric` ids are zigzag on the wire but read as plain varints by acacia (9801 shows 19602); they
+  are decoded for the log only and not yet translated.
+  Unmapped events are dropped and counted; `RUST_LOG=effects=debug` prints the counts when the connection ends,
+  `effects=trace` every sound and level event received.
 - Oracle test: diff our tables against ViaBedrock's data and list disagreements; never ship its files.
 
 ## Milestones
@@ -115,8 +125,8 @@ One module per concern, each Bedrock → Java and Java → Bedrock: `chunks`, `e
   second player (see `tools/scene.sh`). Both always set peaceful (slimes knock the player around) and give dirt.
 - `tools/ui-shot.sh <wait> <steps>`: the client's menus without a server (`click=x,y`, `shot=png` steps). The
   854x480 window sits at (213,120) in the 1280x720 display at GUI scale 2: pixel = (213 + 2x, 120 + 2y).
-- `PROBE_ARGS=walk|dig|die|blast|inv|chest` scripts the probe (walk + `/say`; break + place; `/kill` +
-  respawn; TNT knockback; inventory clicks; open a chest, shift-click, close). It prints `UNDECODED #id` for any frame azalea can't read: a broken hand-written packet. `KEYS="w=3 look=0,500 mouse1=1.5"`
+- `PROBE_ARGS=walk|dig|die|blast|inv|chest|fx` scripts the probe (walk + `/say`; break + place; `/kill` +
+  respawn; TNT knockback; sounds and particles (prints each Sound, LevelParticles, LevelEvent); inventory clicks; open a chest, shift-click, close). It prints `UNDECODED #id` for any frame azalea can't read: a broken hand-written packet. `KEYS="w=3 look=0,500 mouse1=1.5"`
   on `client-shot.sh` drives the real client through XTEST (`tools/xkeys.py`); `RUST_LOG=…movement=trace`
   logs client vs simulated positions per poll.
 - Movement drift: record corrections per scenario (walk, jump, stairs, water, sneak edge); count must not grow.

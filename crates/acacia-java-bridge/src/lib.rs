@@ -7,6 +7,7 @@ mod bedrock;
 mod blocks;
 mod chat;
 mod chunks;
+mod effects;
 mod entities;
 mod inventory;
 mod items;

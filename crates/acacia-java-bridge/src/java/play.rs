@@ -23,6 +23,7 @@ use super::{
 use crate::{
     bedrock::CHUNK_RADIUS,
     blocks, chat, chunks,
+    effects::Effects,
     entities::PLAYER_ID,
     inventory::{self, Inbound},
     movement::{self, MovementSync},
@@ -46,6 +47,7 @@ pub async fn play(conn: GameConn, profile: GameProfile, mut bot: Bot, registries
 
     let mut chunks = chunks::spawn(registries, outbox.clone())?;
     let mut players = PlayerListSync::new(&profile);
+    let mut effects = Effects::default();
     let mut sync = tokio::time::interval(SYNC_POLL);
     let mut keep_alive = tokio::time::interval(KEEP_ALIVE);
     let mut backlog = VecDeque::new();
@@ -101,6 +103,9 @@ pub async fn play(conn: GameConn, profile: GameProfile, mut bot: Bot, registries
                 }
                 Some(BotEvent::Chat(m)) => send(chat::outbound(&m).into())?,
                 Some(BotEvent::Packet(p)) => {
+                    if let Some(packet) = effects.translate(&p, &bot) {
+                        send(packet.into())?;
+                    }
                     for packet in chat::command_output(&p).into_iter().chain(movement::knockback(&p, &bot)) {
                         send(packet.into())?;
                     }
