@@ -8,6 +8,7 @@ use std::time::{Duration, Instant};
 use acacia_bot::{
     Bot,
     proto::{Packet, RawPacket, packets::Animate, packets::AnimateActionId},
+    state::{GameState, ITEM_KIND},
 };
 use azalea_core::entity_id::MinecraftEntityId;
 use azalea_entity::{EntityDataItem, EntityDataValue, EntityMetadataItems};
@@ -30,6 +31,11 @@ const HEALTH_FIELD: u8 = 9;
 /// Java sends a swing with every attack; the click already swung on Bedrock.
 const SWING_ECHO: Duration = Duration::from_millis(150);
 
+/// How long after the player's click a hurt counts as the player's hit.
+const OWN_HIT_WINDOW: Duration = Duration::from_millis(1000);
+/// A hurt with no click is blamed on the nearest entity within this many blocks.
+const ATTACKER_RANGE: f32 = 8.0;
+
 #[derive(Default)]
 struct Seen {
     hurts: u32,
@@ -42,6 +48,7 @@ pub struct CombatSync {
     seen: HashMap<u64, Seen>,
     own_hurts: Option<u32>,
     last_click: Option<Instant>,
+    last_target: Option<u64>,
 }
 
 impl CombatSync {
@@ -67,6 +74,7 @@ impl CombatSync {
     fn click(&mut self, bot: &mut Bot, entities: &EntitySync, id: MinecraftEntityId, attack: bool) {
         let Some(runtime_id) = entities.runtime_id(id) else { return };
         self.last_click = Some(Instant::now());
+        self.last_target = Some(runtime_id);
         if let Err(e) = bot.click_entity_aimed(runtime_id, attack) {
             tracing::debug!(error = %e, attack, "entity click refused");
         }
@@ -76,9 +84,11 @@ impl CombatSync {
     pub fn poll(&mut self, bot: &Bot, entities: &EntitySync) -> Vec<ClientboundGamePacket> {
         let state = bot.state();
         let mut out = Vec::new();
+        let clicked = self.last_target.filter(|_| self.last_click.is_some_and(|t| t.elapsed() < OWN_HIT_WINDOW));
         let own = state.hurts.count(state.player.runtime_entity_id);
         if self.own_hurts.is_some_and(|before| own > before) {
-            out.push(hurt(PLAYER_ID));
+            let yaw = hurt_dir(state, state.player.runtime_entity_id, entities, clicked);
+            out.push(hurt(PLAYER_ID, yaw));
         }
         self.own_hurts = Some(own);
         for (runtime_id, id) in entities.tracked() {
@@ -90,7 +100,7 @@ impl CombatSync {
             }
             if hurts > seen.hurts {
                 seen.hurts = hurts;
-                out.push(hurt(id));
+                out.push(hurt(id, hurt_dir(state, runtime_id, entities, clicked)));
             }
             if let Some(health) = state.entities.get(runtime_id).and_then(|e| e.health()) {
                 if seen.health != Some(health) {
@@ -107,6 +117,39 @@ impl CombatSync {
         self.seen.retain(|runtime_id, _| entities.java_id(*runtime_id).is_some());
         out
     }
+}
+
+/// Java's hurt direction: where the attacker is, relative to the victim's facing. Bedrock names no attacker, so it
+/// is the player when the victim was just clicked (`clicked`), else the nearest other entity; 0 if none is near.
+fn hurt_dir(state: &GameState, victim: u64, entities: &EntitySync, clicked: Option<u64>) -> f32 {
+    let me = state.player.runtime_entity_id;
+    let (pos, yaw) = if victim == me {
+        (state.player.position.clone(), state.player.yaw)
+    } else {
+        let Some(e) = state.entities.get(victim) else { return 0.0 };
+        (e.feet(), e.yaw)
+    };
+    let attacker = if clicked == Some(victim) {
+        Some(state.player.position.clone())
+    } else {
+        entities
+            .tracked()
+            .filter(|(id, _)| *id != victim)
+            .filter_map(|(id, _)| state.entities.get(id))
+            .filter(|e| e.kind != ITEM_KIND)
+            .map(|e| e.feet())
+            .chain((victim != me).then(|| state.player.position.clone()))
+            .map(|p| ((p.x - pos.x).powi(2) + (p.z - pos.z).powi(2), p))
+            .filter(|(d, _)| *d <= ATTACKER_RANGE * ATTACKER_RANGE)
+            .min_by(|a, b| a.0.total_cmp(&b.0))
+            .map(|(_, p)| p)
+    };
+    attacker.map_or(0.0, |a| hurt_yaw(a.x - pos.x, a.z - pos.z, yaw))
+}
+
+/// Degrees from the victim's facing to the attacker; the entity's yaw 0 faces +z.
+fn hurt_yaw(dx: f32, dz: f32, victim_yaw: f32) -> f32 {
+    dz.atan2(dx).to_degrees() - victim_yaw
 }
 
 /// Another player's swing or crit.
@@ -129,11 +172,23 @@ pub fn animate(packet: &RawPacket, bot: &Bot, entities: &EntitySync) -> Option<C
     Some(ClientboundGamePacket::Animate(ClientboundAnimate { id, action }))
 }
 
-fn hurt(id: MinecraftEntityId) -> ClientboundGamePacket {
-    ClientboundGamePacket::HurtAnimation(ClientboundHurtAnimation { id, yaw: 0.0 })
+fn hurt(id: MinecraftEntityId, yaw: f32) -> ClientboundGamePacket {
+    ClientboundGamePacket::HurtAnimation(ClientboundHurtAnimation { id, yaw })
 }
 
 fn health_field(id: MinecraftEntityId, health: f32) -> ClientboundGamePacket {
     let item = EntityDataItem { index: HEALTH_FIELD, value: EntityDataValue::Float(health) };
     ClientboundGamePacket::SetEntityData(ClientboundSetEntityData { id, packed_items: EntityMetadataItems(vec![item]) })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::hurt_yaw;
+
+    #[test]
+    fn direction_is_relative_to_facing() {
+        assert_eq!(hurt_yaw(1.0, 0.0, 0.0), 0.0);
+        assert_eq!(hurt_yaw(0.0, 1.0, 0.0), 90.0);
+        assert_eq!(hurt_yaw(0.0, 1.0, 90.0), 0.0);
+    }
 }

@@ -160,7 +160,7 @@ async fn main() -> anyhow::Result<()> {
                     Step::Rename(name) => conn.write(ServerboundRenameItem { name: (*name).into() }).await?,
                     Step::Click(..) | Step::RightClick(..) | Step::Shift(..) => {
                         let (container_id, slot_num, click_type, button_num) = match step {
-                            Step::Click(id, slot, click_type) => (*id, *slot, click_type.clone(), 0),
+                            Step::Click(id, slot, click_type) => (*id, *slot, click_type.clone(), if matches!(click_type, ClickType::Swap) { 2 } else { 0 }),
                             Step::Shift(id, slot) => (*id, *slot, ClickType::QuickMove, 0),
                             Step::RightClick(id, slot) => (*id, *slot, ClickType::Pickup, 1),
                             _ => unreachable!(),
@@ -232,7 +232,7 @@ async fn main() -> anyhow::Result<()> {
                 }
                 *spawned.entry(format!("{:?}", p.entity_type)).or_default() += 1
             }
-            ClientboundGamePacket::HurtAnimation(p) => println!("hurt animation {}", p.id.0),
+            ClientboundGamePacket::HurtAnimation(p) => println!("hurt animation {} yaw {:.1}", p.id.0, p.yaw),
             ClientboundGamePacket::EntityEvent(p) => println!("entity event {} on {}", p.event_id, p.entity_id.0),
             ClientboundGamePacket::Animate(p) => println!("animate {:?} on {}", p.action, p.id.0),
             ClientboundGamePacket::SetEntityData(p) => println!("entity data {} {:?}", p.id.0, p.packed_items.0),

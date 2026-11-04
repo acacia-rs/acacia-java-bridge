@@ -1,6 +1,8 @@
 //! Chat both ways: Java chat and commands → Bedrock `Text`/`CommandRequest`; Bedrock text and command output →
 //! Java system chat.
 
+mod keys;
+
 use acacia_bot::{
     Bot,
     events::{ChatKind, ChatMessage},
@@ -11,6 +13,7 @@ use azalea_chat::{
     style::ChatFormatting,
     translatable_component::{PrimitiveOrComponent, TranslatableComponent},
 };
+use keys::{Plan, java_colours};
 use azalea_protocol::packets::game::{ClientboundGamePacket, ServerboundGamePacket, c_system_chat::ClientboundSystemChat};
 
 /// Sends the client's chat line or command on; false for any other packet.
@@ -27,10 +30,11 @@ pub fn inbound(packet: &ServerboundGamePacket, bot: &Bot) -> bool {
 pub fn outbound(m: &ChatMessage) -> ClientboundGamePacket {
     let sender = m.sender.as_deref().unwrap_or_default();
     let content = match m.kind {
-        ChatKind::Chat => format!("<{sender}> {}", m.message).into(),
-        ChatKind::Whisper => format!("§7§o{sender} whispers to you: {}", m.message).into(),
+        ChatKind::Chat => java_colours(&format!("<{sender}> {}", m.message)).into(),
+        ChatKind::Whisper => java_colours(&format!("§7§o{sender} whispers to you: {}", m.message)).into(),
         ChatKind::Translation => translated(m.message.trim_start_matches('%'), &m.params),
-        _ => m.message.as_str().into(),
+        _ if keys::is_key(&m.message) => translated(&m.message, &m.params),
+        _ => java_colours(&m.message).into(),
     };
     let overlay = matches!(m.kind, ChatKind::Popup | ChatKind::JukeboxPopup | ChatKind::Tip);
     system(content, overlay)
@@ -55,13 +59,20 @@ pub fn command_output(packet: &RawPacket) -> Vec<ClientboundGamePacket> {
         .collect()
 }
 
-/// Many Bedrock keys are Java's too (multiplayer.player.joined, death messages, command errors); for the rest
-/// the client shows the fallback, the key and its arguments.
 fn translated(key: &str, params: &[String]) -> FormattedText {
-    let args = params.iter().map(|p| PrimitiveOrComponent::String(p.clone())).collect();
-    let mut component = TranslatableComponent::new(key.to_owned(), args);
-    component.fallback = Some(key.replace('%', "%%") + &" %s".repeat(params.len()));
-    component.into()
+    component(keys::plan(key, params))
+}
+
+fn component(plan: Plan) -> FormattedText {
+    match plan {
+        Plan::Literal(text) => text.as_str().into(),
+        Plan::Translate { key, args, fallback } => {
+            let args = args.into_iter().map(|a| PrimitiveOrComponent::FormattedText(component(a))).collect();
+            let mut component = TranslatableComponent::new(key, args);
+            component.fallback = Some(fallback.replace('%', "%%"));
+            component.into()
+        }
+    }
 }
 
 fn system(content: FormattedText, overlay: bool) -> ClientboundGamePacket {
