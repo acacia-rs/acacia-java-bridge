@@ -1,7 +1,9 @@
+use std::collections::HashMap;
+
 use azalea_inventory::ItemStack;
 use azalea_protocol::packets::game::{
     ClientboundGamePacket, c_container_set_content::ClientboundContainerSetContent,
-    c_container_set_slot::ClientboundContainerSetSlot,
+    c_container_set_data::ClientboundContainerSetData, c_container_set_slot::ClientboundContainerSetSlot,
 };
 
 use super::layout::Layout;
@@ -12,12 +14,13 @@ pub struct WindowSync {
     pub layout: Layout,
     /// Empty until the first full send, and again after a Java click (which changed the client's copy).
     sent: Vec<ItemStack>,
+    sent_properties: HashMap<u16, u16>,
     state_id: u32,
 }
 
 impl WindowSync {
     pub fn new(id: i32, layout: Layout) -> Self {
-        Self { id, layout, sent: Vec::new(), state_id: 0 }
+        Self { id, layout, sent: Vec::new(), sent_properties: HashMap::new(), state_id: 0 }
     }
 
     pub fn resend(&mut self) {
@@ -46,6 +49,17 @@ impl WindowSync {
             }
         }
         self.sent = slots;
+        out
+    }
+
+    /// Changed window properties (furnace progress) as `(id, value)`.
+    pub fn diff_properties(&mut self, properties: Vec<(u16, u16)>) -> Vec<ClientboundGamePacket> {
+        let mut out = Vec::new();
+        for (id, value) in properties {
+            if self.sent_properties.insert(id, value) != Some(value) {
+                out.push(ClientboundGamePacket::ContainerSetData(ClientboundContainerSetData { container_id: self.id, id, value }));
+            }
+        }
         out
     }
 }

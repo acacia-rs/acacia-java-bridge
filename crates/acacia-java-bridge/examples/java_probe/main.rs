@@ -40,6 +40,7 @@ use azalea_core::{
 };
 use azalea_entity::LookDirection;
 use azalea_buf::{AzBuf, AzBufVar};
+use azalea_inventory::operations::ClickType;
 use azalea_protocol::common::movements::MoveFlags;
 use uuid::Uuid;
 
@@ -142,14 +143,19 @@ async fn main() -> anyhow::Result<()> {
                         conn.write(ServerboundAttack { entity_id: id }).await?
                     }
                     Step::Close(container_id) => conn.write(ServerboundContainerClose { container_id: *container_id }).await?,
-                    Step::Click(container_id, slot_num, click_type) => {
+                    Step::Click(_, _, _) | Step::RightClick(_, _) => {
+                        let (container_id, slot_num, click_type, button_num) = match step {
+                            Step::Click(id, slot, click_type) => (*id, *slot, click_type.clone(), 0),
+                            Step::RightClick(id, slot) => (*id, *slot, ClickType::Pickup, 1),
+                            _ => unreachable!(),
+                        };
                         // the bridge ignores the client's predicted slots and cursor
                         let click = ServerboundContainerClick {
-                            container_id: *container_id,
+                            container_id,
                             state_id: 0,
-                            slot_num: *slot_num,
-                            button_num: 0,
-                            click_type: click_type.clone(),
+                            slot_num,
+                            button_num,
+                            click_type,
                             changed_slots: Default::default(),
                             carried_item: HashedStack(None),
                         };
@@ -221,6 +227,7 @@ async fn main() -> anyhow::Result<()> {
             ClientboundGamePacket::ContainerSetSlot(p) => println!("window {} slot {} = {:?}", p.container_id, p.slot, p.item_stack),
             ClientboundGamePacket::OpenScreen(p) => println!("open screen {} {:?} {}", p.container_id, p.menu_type, p.title),
             ClientboundGamePacket::ContainerClose(p) => println!("close screen {}", p.container_id),
+            ClientboundGamePacket::ContainerSetData(p) if p.id != 2 => println!("window {} property {} = {}", p.container_id, p.id, p.value),
             ClientboundGamePacket::SetCursorItem(p) => println!("cursor = {:?}", p.contents),
             ClientboundGamePacket::SetEntityMotion(p) if p.id.0 == 1 => println!("pushed {:?}", p.delta.to_vec3()),
             ClientboundGamePacket::Sound(p) => {

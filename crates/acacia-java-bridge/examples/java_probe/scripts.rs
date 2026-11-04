@@ -14,6 +14,8 @@ pub enum Step {
     Respawn,
     /// A left click in a window (0 is the player's inventory): window id, slot.
     Click(i32, i16, ClickType),
+    /// A right click (one item off the cursor) in a window: window id, slot.
+    RightClick(i32, i16),
     Close(i32),
     /// Face the newest mob and hit it.
     Attack,
@@ -29,6 +31,8 @@ pub fn script(name: Option<&str>) -> Script {
         Some("blast") => BLAST,
         Some("inv") => INV,
         Some("chest") => CHEST,
+        Some("furnace") => FURNACE,
+        Some("craft") => CRAFT,
         Some("dim") => DIM,
         Some("fight") => FIGHT,
         Some("fx") => FX,
@@ -60,6 +64,24 @@ const CHEST: Script = &[
     (5, Step::Use([0, -60, 2])),
     (7, Step::Click(1, 0, ClickType::QuickMove)),
     (9, Step::Close(1)),
+];
+
+/// Two planks into the 2x2 grid's left column, the four sticks clicked onto the cursor and put in hotbar slot 2.
+const CRAFT: Script = &[
+    (3, Step::Command("give @s oak_planks 2")),
+    (4, Step::Click(0, 37, ClickType::Pickup)),
+    (5, Step::RightClick(0, 1)),
+    (5, Step::RightClick(0, 3)),
+    (7, Step::Click(0, 0, ClickType::Pickup)),
+    (8, Step::Click(0, 38, ClickType::Pickup)),
+];
+
+/// A lit furnace two blocks south smelting iron, open long enough to watch its progress.
+const FURNACE: Script = &[
+    (3, Step::Command("setblock 0 -60 2 furnace")),
+    (4, Step::Command("replaceitem block 0 -60 2 slot.container 0 raw_iron 3")),
+    (4, Step::Command("replaceitem block 0 -60 2 slot.container 1 coal 2")),
+    (5, Step::Use([0, -60, 2])),
 ];
 
 /// A chicken two blocks south, hit with strength: hurt animation, health, death event, then its removal.

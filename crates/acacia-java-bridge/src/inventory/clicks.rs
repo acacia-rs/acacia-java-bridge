@@ -8,7 +8,7 @@ use acacia_bot::{
 use azalea_inventory::operations::ClickType;
 use azalea_protocol::packets::game::s_container_click::ServerboundContainerClick;
 
-use super::layout::Layout;
+use super::layout::{Layout, RESULT};
 
 /// Java's slot number for a click outside the window.
 const OUTSIDE: i16 = -999;
@@ -22,6 +22,8 @@ pub enum Move {
     Throw { slot: SlotRef, all: bool },
     /// The end of a drag: the cursor's stack split over the slots (one each for a right drag).
     Spread { slots: Vec<SlotRef>, one_each: bool },
+    /// A click on the craft result: once onto the cursor, or as often as the grid allows into the inventory.
+    Craft { times: u8, to_cursor: bool },
 }
 
 /// A drag in progress: Java sends its start, each slot, then its end as separate clicks.
@@ -34,6 +36,14 @@ pub struct Drag {
 /// The move a click asks for; `None` when there is none to make (a drag's start, an unsupported click).
 pub fn parse(click: &ServerboundContainerClick, layout: Layout, drag: &mut Drag) -> Option<Move> {
     let target = layout.slot(click.slot_num);
+    if layout.crafts() && click.slot_num == RESULT {
+        return match click.click_type {
+            ClickType::Pickup => Some(Move::Craft { times: 1, to_cursor: true }),
+            ClickType::QuickMove => Some(Move::Craft { times: u8::MAX, to_cursor: false }),
+            // TODO: number keys, drops and drags on the result
+            _ => None,
+        };
+    }
     match click.click_type {
         ClickType::Pickup if click.slot_num == OUTSIDE => Some(Move::DropCursor { one: click.button_num == 1 }),
         ClickType::Pickup => Some(Move::Click(target?, if click.button_num == 1 { Click::Right } else { Click::Left })),
@@ -70,6 +80,7 @@ pub fn parse(click: &ServerboundContainerClick, layout: Layout, drag: &mut Drag)
 pub async fn run(bot: &mut Bot, m: Move) -> Result<(), ActionError> {
     match m {
         Move::Click(slot, click) => bot.click_slot(slot, click).await,
+        Move::Craft { times, to_cursor } => bot.craft_grid(times, to_cursor).await.map(|_| ()),
         Move::DropCursor { one } => bot.drop_cursor(one).await,
         Move::Swap(a, b) => bot.swap_items(a, b).await,
         Move::Throw { slot, all } => {
