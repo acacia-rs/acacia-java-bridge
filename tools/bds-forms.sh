@@ -9,6 +9,7 @@ set -uo pipefail
 shift
 ctl=/srv/agents/work/acacia/acacia/tools/bds-ctl.sh
 export BDS_DIR=$HOME/work/bds-forms-jb BDS_PORT=19186
+cp "$(dirname "$0")/formtest-pack/scripts/main.js" "$BDS_DIR/development_behavior_packs/formtest/scripts/main.js"
 (cd "$BDS_DIR" && bash "$ctl" stop > /dev/null && rm -rf worlds/forms/db worlds/forms/level.dat* && bash "$ctl" start > /dev/null)
 "$@"
 rc=$?

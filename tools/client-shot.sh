@@ -2,7 +2,8 @@
 # Real Java client end to end: lease a pooled BDS, start the bridge, run the modded client under Xvfb with
 # quick-play into the bridge, screenshot after WAIT seconds. Usage: tools/client-shot.sh <out.png> [wait seconds]
 # SCENE=1 adds mobs and a walking second player (see tools/scene.sh). KEYS="w=3 ..." presses keys in the client
-# (tools/xkeys.py), starting KEYS_SECONDS (default 10) before the shot.
+# (tools/xkeys.py), starting KEYS_SECONDS (default 10) before the shot, or with AFTER_JOIN=1 once the world renders
+# (then use shot=<png> steps; CONSOLE_STEPS runs from the same moment; the final shot is still taken).
 # Build the bridge first (tools/smoke.sh builds it). Heavy: takes HEAVY_LOCK for the whole run.
 R=$(cd "$(dirname "$0")/.." && pwd)
 POOL=${POOL:-/srv/agents/work/acacia/acacia/tools/bds-pool.sh}
@@ -25,8 +26,15 @@ exec flock -o "${HEAVY_LOCK:-/tmp/acacia-java-bridge-heavy.lock}" bash "$POOL" r
       --args="--quickPlayMultiplayer 127.0.0.1:$port" > "$out.client" 2>&1 &
     client=$!
     if [ -n "$KEYS" ]; then
-      # key steps (tools/xkeys.py) end just before the shot
-      sleep "$((wait - ${KEYS_SECONDS:-10}))"
+      if [ -n "$AFTER_JOIN" ]; then
+        # keys and CONSOLE_STEPS start once the world renders; shots are the shot= steps
+        wait_for "$repo/mod/run/logs/latest.log" "Resizing Chunk Sections" 150
+        sleep 4
+        console_steps &
+      else
+        # key steps (tools/xkeys.py) end just before the shot
+        sleep "$((wait - ${KEYS_SECONDS:-10}))"
+      fi
       uv run -q --with python-xlib "$repo/tools/xkeys.py" :97 $KEYS
       sleep 1
     else
@@ -40,7 +48,8 @@ exec flock -o "${HEAVY_LOCK:-/tmp/acacia-java-bridge-heavy.lock}" bash "$POOL" r
     grep -E "ERROR|Exception|Disconnect|disconnect|Connecting|kicked|lost connection" "$repo/mod/run/logs/latest.log" | cut -c1-300 | head -20
     tail -n 5 "$out.client" | cut -c1-300
   fi
+  [ -z "$BDS_GREP" ] || { echo "--- bds log"; grep -E "$BDS_GREP" "$BDS_DIR/bds.log" | cut -c1-200 | tail -n 20; }
   scene_stop "$out"
   kill $bridge 2>/dev/null; wait $bridge 2>/dev/null
-  echo "--- bridge stderr (tail)"; tail -n 15 "$out.err" | cut -c1-300
+  echo "--- bridge stderr (tail)"; tail -n "${BRIDGE_LOG_LINES:-15}" "$out.err" | cut -c1-300
 ' _ "$R" "$1" "${2:-90}"

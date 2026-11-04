@@ -99,9 +99,16 @@ channel `acacia_bridge:form`; `forms.rs` is the bridge end. The payload is one U
   over). The bridge types `values` by the form's defaults and answers with `Bot::answer_form_now`: no reading delay,
   the player's own.
 - Forms already open when play starts are sent first. A vanilla client without the mod ignores the channel.
-- Open: button images, a form shown while another is open replaces it (the old one is closed), no scroll bar.
-- Test: `POOL=tools/bds-forms.sh PROBE_ARGS=form tools/smoke.sh` (BDS with acacia's `formtest-pack`; BDS logs
-  `FORMTEST ...` answers); `POOL=tools/bds-forms.sh KEYS="click=x,y shot=png" tools/client-shot.sh` for the screen.
+- A form shown while another is open replaces it (the old one is closed).
+- Button images (`FormImages`): acacia passes on only the image `data`, so the kind comes from the prefix. `http(s)://`
+  is fetched off-thread (PNG, JPEG or GIF, 2 MiB cap, cached per URL) with a grey square until it arrives or if it
+  fails; anything else is a Bedrock texture path mapped to the Java resource of the same name
+  (`textures/items/x` → `textures/item/x.png`, `textures/blocks/` → `textures/block/`), grey square if Java has none.
+  The render thread never waits. Image buttons are 28 px high.
+- Scroll bar (`FormScrollBar`): shown when the form is taller than the screen; wheel, click on the track and drag.
+- Test: `POOL=tools/bds-forms.sh PROBE_ARGS=form tools/smoke.sh` (BDS with a form pack; BDS logs `FORMTEST ...`
+  answers); the real screens: `tools/qa-shots.sh forms`. `tools/bds-forms.sh` copies `tools/formtest-pack/scripts/main.js`
+  over acacia's pack on each start (image and plain buttons, a form to Esc, then a sign and a banner).
 
 ## Mappings
 
@@ -244,4 +251,16 @@ channel `acacia_bridge:form`; `forms.rs` is the bridge end. The payload is one U
   It prints `UNDECODED #id` for any frame azalea can't read: a broken hand-written packet. `KEYS="w=3 look=0,500 mouse1=1.5"`
   on `client-shot.sh` drives the real client through XTEST (`tools/xkeys.py`); `RUST_LOG=…movement=trace`
   logs client vs simulated positions per poll.
+- `tools/qa-shots.sh [world forms dim containers fight sounds]`: the repeatable real-client pass. One client run per
+  check, one `PASS|FAIL <check> <detail> <png>` line per metric (pixel diffs from `tools/qa-img.py`, BDS-side
+  `FORMTEST` answers, a clean client log: no ERROR/Exception, no `Duplicate entity`), shots in `target/qa-shots`.
+  PASS means the metrics held; read the pngs. `AFTER_JOIN=1` on `client-shot.sh` starts `KEYS` once the world renders
+  (not on a timer); `xkeys.py` steps: `cmd=<BDS console command, + for space>`, `rclick`, `drag`, `mouse4/5` (wheel).
+  `BDS_GREP=<regex>` prints matching BDS log lines, `BRIDGE_LOG_LINES=n` more bridge stderr (with `RUST_LOG=debug`).
+- Sounds have no audio device here (OpenAL fails to open, so the client never warns about an unknown id):
+  `tools/qa-sounds.py` checks the Java names in the data tables against azalea's registry, and azalea's order
+  against the client's registration order (ids go out as registry numbers).
+- Client facts: window 854x480 at (213,120) in the 1280x720 display, GUI scale 2; mouse sensitivity 100 px = 15 degrees.
+  The harness starts the BDS commands from the keys, not a timer; BDS drops console lines written back to back
+  (`cmd=` sleeps 0.4 s).
 - Movement drift: record corrections per scenario (walk, jump, stairs, water, sneak edge); count must not grow.
