@@ -13,10 +13,7 @@ mod watch;
 mod worker;
 
 use std::{
-    sync::{
-        Arc,
-        atomic::{AtomicU32, Ordering},
-    },
+    sync::{Arc, Mutex},
     thread,
 };
 
@@ -47,8 +44,9 @@ struct Batch {
 }
 
 /// Bumped on each Java respawn: the worker drops what it built for an earlier level, which would land after the
-/// respawn on the client (another dimension's columns do not fit its height).
-type Epoch = Arc<AtomicU32>;
+/// respawn on the client (another dimension's columns do not fit its height). A mutex, not an atomic: the worker
+/// sends under it, so no old packet slips in between the bump and the `Respawn` the feed sends under it too.
+type Epoch = Arc<Mutex<u32>>;
 
 /// Starts the worker, which writes its packets to `outbox`; it stops when the feed is dropped.
 pub fn spawn(registries: &Registries, outbox: Outbox) -> anyhow::Result<ChunkFeed> {
@@ -70,7 +68,8 @@ pub fn spawn(registries: &Registries, outbox: Outbox) -> anyhow::Result<ChunkFee
             let epoch = batch.epoch;
             let mut closed = false;
             worker.apply(batch, &mut |packet| {
-                if !closed && worker_epoch.load(Ordering::SeqCst) == epoch {
+                let current = worker_epoch.lock().unwrap();
+                if !closed && *current == epoch {
                     closed = outbox.send(packet).is_err();
                 }
             });

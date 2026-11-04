@@ -2,7 +2,6 @@ use std::{
     collections::HashSet,
     sync::{
         Arc,
-        atomic::Ordering,
         mpsc::{Receiver, Sender},
     },
 };
@@ -46,9 +45,12 @@ impl ChunkFeed {
         }
     }
 
-    /// Sends every chunk again on the next poll (the client's level was replaced).
-    pub fn resend(&mut self) {
-        self.epoch.fetch_add(1, Ordering::SeqCst);
+    /// Sends every chunk again on the next poll (the client's level was replaced). `respawn` sends the `Respawn`:
+    /// it runs under the epoch lock, so nothing built for the old level is sent after it.
+    pub fn resend(&mut self, respawn: impl FnOnce()) {
+        let mut epoch = self.epoch.lock().unwrap();
+        respawn();
+        *epoch += 1;
         self.world = None;
     }
 
@@ -92,7 +94,7 @@ impl ChunkFeed {
         if !updates.is_empty() {
             let has_sky = java_dimension(world.dimension()).has_sky;
             // the worker only stops with the bridge
-            let _ = self.batches.send(Batch { updates, has_sky, epoch: self.epoch.load(Ordering::SeqCst) });
+            let _ = self.batches.send(Batch { updates, has_sky, epoch: *self.epoch.lock().unwrap() });
         }
     }
 }

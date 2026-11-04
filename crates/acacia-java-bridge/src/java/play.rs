@@ -103,13 +103,14 @@ pub async fn play(conn: GameConn, profile: GameProfile, mut bot: Bot, registries
                 Some(BotEvent::Respawned) => {
                     level_dimension = bot.state().player.dimension;
                     let opening;
-                    (level, opening) = restart_level(&bot, registries, &mut movement, &mut chunks)?;
+                    (level, opening) = restart_level(&bot, registries, &outbox, &mut movement, &mut chunks)?;
                     for out in opening {
                         send(out)?;
                     }
                 }
                 Some(BotEvent::Chat(m)) => send(chat::outbound(&m).into())?,
                 Some(BotEvent::Form(form)) => send(forms::open(&form).into())?,
+                Some(BotEvent::Packet(_)) if dimension::pending(&bot, level_dimension) => {}
                 Some(BotEvent::Packet(p)) => {
                     if let Some(packet) = effects.translate(&p, &bot) {
                         send(packet.into())?;
@@ -127,14 +128,17 @@ pub async fn play(conn: GameConn, profile: GameProfile, mut bot: Bot, registries
                 if dimension::changed(&bot, level_dimension) {
                     level_dimension = bot.state().player.dimension;
                     let opening;
-                    (level, opening) = restart_level(&bot, registries, &mut movement, &mut chunks)?;
+                    (level, opening) = restart_level(&bot, registries, &outbox, &mut movement, &mut chunks)?;
                     for out in opening {
                         send(out)?;
                     }
                 }
-                let out = movement.poll(&bot).into_iter().chain(players.poll(&bot)).chain(level.poll(&bot, &players));
-                for packet in out {
-                    send(packet.into())?;
+                // nothing for the bot's new dimension goes out before its Respawn
+                if !dimension::pending(&bot, level_dimension) {
+                    let out = movement.poll(&bot).into_iter().chain(players.poll(&bot)).chain(level.poll(&bot, &players));
+                    for packet in out {
+                        send(packet.into())?;
+                    }
                 }
                 poll_chunks(&mut chunks, &bot, level_dimension);
             }
@@ -155,14 +159,18 @@ pub async fn play(conn: GameConn, profile: GameProfile, mut bot: Bot, registries
 fn restart_level(
     bot: &Bot,
     registries: &Registries,
+    outbox: &io::Outbox,
     movement: &mut MovementSync,
     chunks: &mut chunks::ChunkFeed,
 ) -> anyhow::Result<(LevelSync, Vec<Outgoing>)> {
-    let mut out = vec![Outgoing::Frame(Respawn { spawn: spawn_info(bot, registries)?, data_to_keep: 0 }.frame()?)];
-    out.push(movement.teleport(bot).into());
+    let respawn = Outgoing::Frame(Respawn { spawn: spawn_info(bot, registries)?, data_to_keep: 0 }.frame()?);
+    chunks.resend(|| {
+        // a closed connection ends the play loop on its next send
+        let _ = outbox.send(respawn);
+    });
+    let mut out = vec![movement.teleport(bot).into()];
     let (level, opening) = LevelSync::new(bot, registries)?;
     out.extend(opening.into_iter().map(Outgoing::from));
-    chunks.resend();
     Ok((level, out))
 }
 

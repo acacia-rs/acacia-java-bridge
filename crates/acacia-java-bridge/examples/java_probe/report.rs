@@ -41,3 +41,38 @@ pub fn report_traffic(play: &BTreeMap<String, u32>, sizes: &BTreeMap<String, usi
     }
     println!("TRAFFIC {packets} packets {bytes} B: {}", parts.join(", "));
 }
+
+/// Login (50) and Respawn (84) are hand-written frames azalea reads wrongly: print the level they name.
+pub fn spawn_frame(id: u32, frame: &[u8]) -> Option<String> {
+    use azalea_buf::{AzBuf, AzBufVar};
+    use azalea_registry::identifier::Identifier;
+    if id != 50 && id != 84 {
+        return None;
+    }
+    let mut c = std::io::Cursor::new(frame);
+    let _: u32 = AzBufVar::azalea_read_var(&mut c).ok()?;
+    if id == 84 {
+        return Some(spawn_line("respawn", &mut c)?);
+    }
+    let _ = (i32::azalea_read(&mut c).ok()?, bool::azalea_read(&mut c).ok()?);
+    let levels = Vec::<Identifier>::azalea_read(&mut c).ok()?;
+    for _ in 0..3 {
+        let _: u32 = AzBufVar::azalea_read_var(&mut c).ok()?;
+    }
+    let _ = [bool::azalea_read(&mut c).ok()?, bool::azalea_read(&mut c).ok()?, bool::azalea_read(&mut c).ok()?];
+    Some(format!("{} (levels {})", spawn_line("login", &mut c)?, levels.len()))
+}
+
+fn spawn_line(what: &str, c: &mut std::io::Cursor<&[u8]>) -> Option<String> {
+    use azalea_buf::{AzBuf, AzBufVar};
+    let kind: u32 = AzBufVar::azalea_read_var(c).ok()?;
+    let name = azalea_registry::identifier::Identifier::azalea_read(c).ok()?;
+    Some(format!("{what}: dimension type {kind}, level {name}"))
+}
+
+/// The clocks a SetTime updates, by registry id.
+pub fn time_line(p: &azalea_protocol::packets::game::c_set_time::ClientboundSetTime) -> String {
+    let clocks: Vec<_> =
+        p.clock_updates.iter().map(|(k, s)| format!("clock {} ticks {} rate {}", azalea_registry::DataRegistry::protocol_id(k), s.total_ticks, s.rate)).collect();
+    format!("time: game {} {clocks:?}", p.game_time)
+}

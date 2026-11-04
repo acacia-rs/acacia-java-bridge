@@ -2,6 +2,7 @@
 //! summary of the play packets received in the first seconds.
 //! Usage: `cargo run --example java_probe -- <host:port> [seconds] [walk|dig|die|blast|inv|chest|dim|fight|fx|form]`
 //! plus the item and workstation scenarios `items|anvil|enchant|grind|smith|stonecut|loom|cartography`.
+//! `end` goes to the End and back; `PRE_CONSOLE` on tools/smoke.sh moves the bot before the client joins.
 //! `form` answers the forms of a BDS running tools/formtest-pack (see docs/DESIGN.md, Forms).
 //! `walk` holds forward facing +Z for 3 s, then reports the spawn position: the bridge should answer with a
 //! correction teleport to where acacia walked the player.
@@ -41,7 +42,6 @@ use azalea_core::{
     position::{BlockPos, Vec3},
 };
 use azalea_entity::LookDirection;
-use azalea_buf::{AzBuf, AzBufVar};
 use azalea_inventory::operations::ClickType;
 use azalea_protocol::common::movements::MoveFlags;
 use uuid::Uuid;
@@ -185,14 +185,13 @@ async fn main() -> anyhow::Result<()> {
         let mut cursor = Cursor::new(&frame[..]);
         let id: u32 = azalea_buf::AzBufVar::azalea_read_var(&mut cursor)?;
         // azalea misreads some vanilla encodings (light masks), so undecodable frames are counted, not fatal
+        if let Some(line) = report::spawn_frame(id, &frame) {
+            println!("{line}");
+            if id == 84 { loaded.clear() }
+            *play.entry(format!("spawn frame #{id}")).or_default() += 1;
+            continue;
+        }
         let Ok(packet) = ClientboundGamePacket::read(id, &mut cursor) else {
-            // the bridge writes Respawn itself: dimension type, then the level name
-            if id == 84 {
-                let kind = u32::azalea_read_var(&mut cursor)?;
-                let name = azalea_registry::identifier::Identifier::azalea_read(&mut cursor)?;
-                println!("respawn (frame): dimension type {kind}, level {name}");
-                loaded.clear();
-            }
             if !play.contains_key(&format!("undecoded #{id}")) {
                 println!("UNDECODED #{id} ({} B)", frame.len());
             }
@@ -268,11 +267,7 @@ async fn main() -> anyhow::Result<()> {
             }
             ClientboundGamePacket::LevelParticles(p) => println!("particle {:?} at {:?} x{}", p.particle, p.pos, p.count),
             ClientboundGamePacket::LevelEvent(p) => println!("level event {} at {:?} data {}", p.event_type, p.pos, p.data),
-            ClientboundGamePacket::Respawn(_) => {
-                println!("respawn after {} chunks", chunks.len());
-                // the client starts a new, empty level
-                loaded.clear();
-            }
+            ClientboundGamePacket::SetTime(p) => println!("{}", report::time_line(&p)),
             ClientboundGamePacket::CustomPayload(p) if answer_forms && p.identifier.to_string() == "acacia_bridge:form" => {
                 let form: serde_json::Value = serde_json::from_slice(&p.data)?;
                 println!("form payload: {form}");

@@ -1,4 +1,4 @@
-//! Bedrock time of day → Java's overworld world clock.
+//! Bedrock time of day → the Java world clock of the bot's dimension.
 
 use acacia_bot::Bot;
 use azalea_protocol::packets::game::{
@@ -6,18 +6,25 @@ use azalea_protocol::packets::game::{
     c_set_time::{ClientboundSetTime, ClockState},
 };
 use azalea_registry::{DataRegistry, data::WorldClock};
-use indexmap::IndexMap;
+
+use acacia_anvil::dimension::JavaDimension;
 
 use crate::java::recorded::Registries;
 
 pub struct TimeSync {
-    clock: WorldClock,
+    /// The dimension type's default clock: the nether has none and both it and the End have fixed time.
+    clock: Option<WorldClock>,
     sent: Option<(i32, bool)>,
 }
 
 impl TimeSync {
-    pub fn new(registries: &Registries) -> anyhow::Result<Self> {
-        let clock = WorldClock::new_raw(registries.id("minecraft:world_clock", "minecraft:overworld")?);
+    pub fn new(dim: &JavaDimension, registries: &Registries) -> anyhow::Result<Self> {
+        let name = match dim.name {
+            "the_nether" => None,
+            "the_end" => Some("minecraft:the_end"),
+            _ => Some("minecraft:overworld"),
+        };
+        let clock = name.map(|n| registries.id("minecraft:world_clock", n)).transpose()?.map(WorldClock::new_raw);
         Ok(Self { clock, sent: None })
     }
 
@@ -32,7 +39,7 @@ impl TimeSync {
         let state = ClockState { total_ticks: env.time.max(0) as u64, partial_tick: 0.0, rate: if env.time_paused { 0.0 } else { 1.0 } };
         Some(ClientboundGamePacket::SetTime(ClientboundSetTime {
             game_time: env.time.max(0) as u64,
-            clock_updates: IndexMap::from([(self.clock, state)]),
+            clock_updates: self.clock.map(|clock| (clock, state)).into_iter().collect(),
         }))
     }
 }
