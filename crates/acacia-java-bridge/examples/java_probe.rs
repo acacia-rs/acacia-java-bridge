@@ -53,6 +53,8 @@ enum Step {
     Respawn,
     /// A left click in a window (0 is the player's inventory): window id, slot.
     Click(i32, i16, ClickType),
+    /// A right click (one item off the cursor) in a window: window id, slot.
+    RightClick(i32, i16),
     Close(i32),
     /// Face the newest mob and hit it.
     Attack,
@@ -85,6 +87,16 @@ const CHEST: &[(u64, Step)] = &[
 ];
 
 /// A lit furnace two blocks south smelting iron, open long enough to watch its progress.
+/// Two planks into the 2x2 grid's left column, the four sticks clicked onto the cursor and put in hotbar slot 2.
+const CRAFT: &[(u64, Step)] = &[
+    (3, Step::Command("give @s oak_planks 2")),
+    (4, Step::Click(0, 37, ClickType::Pickup)),
+    (5, Step::RightClick(0, 1)),
+    (5, Step::RightClick(0, 3)),
+    (7, Step::Click(0, 0, ClickType::Pickup)),
+    (8, Step::Click(0, 38, ClickType::Pickup)),
+];
+
 const FURNACE: &[(u64, Step)] = &[
     (3, Step::Command("setblock 0 -60 2 furnace")),
     (4, Step::Command("replaceitem block 0 -60 2 slot.container 0 raw_iron 3")),
@@ -127,6 +139,7 @@ async fn main() -> anyhow::Result<()> {
         Some("inv") => INV,
         Some("chest") => CHEST,
         Some("furnace") => FURNACE,
+        Some("craft") => CRAFT,
         Some("dim") => DIM,
         Some("fight") => FIGHT,
         _ => &[],
@@ -219,14 +232,19 @@ async fn main() -> anyhow::Result<()> {
                         conn.write(ServerboundAttack { entity_id: id }).await?
                     }
                     Step::Close(container_id) => conn.write(ServerboundContainerClose { container_id: *container_id }).await?,
-                    Step::Click(container_id, slot_num, click_type) => {
+                    Step::Click(_, _, _) | Step::RightClick(_, _) => {
+                        let (container_id, slot_num, click_type, button_num) = match step {
+                            Step::Click(id, slot, click_type) => (*id, *slot, click_type.clone(), 0),
+                            Step::RightClick(id, slot) => (*id, *slot, ClickType::Pickup, 1),
+                            _ => unreachable!(),
+                        };
                         // the bridge ignores the client's predicted slots and cursor
                         let click = ServerboundContainerClick {
-                            container_id: *container_id,
+                            container_id,
                             state_id: 0,
-                            slot_num: *slot_num,
-                            button_num: 0,
-                            click_type: click_type.clone(),
+                            slot_num,
+                            button_num,
+                            click_type,
                             changed_slots: Default::default(),
                             carried_item: HashedStack(None),
                         };

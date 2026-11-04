@@ -7,7 +7,7 @@ mod window;
 
 use std::collections::HashSet;
 
-use acacia_bot::{Bot, state::ItemStack as BedrockStack};
+use acacia_bot::{Bot, proto::types::WindowType, state::ItemStack as BedrockStack};
 use azalea_chat::{FormattedText, translatable_component::TranslatableComponent};
 use azalea_inventory::{ItemStack, ItemStackData};
 use azalea_protocol::packets::game::{
@@ -98,8 +98,17 @@ impl InventorySync {
             out.extend(open.window.diff_properties(layout::properties(container, &bot.state().containers.data)));
         }
         let cursor = self.stacks.java_at(bot, Some(acacia_bot::items::SlotRef::Cursor));
+        let crafted = bot.grid_recipe().and_then(|r| r.outputs.first()).map(|s| self.stacks.java(bot, s)).unwrap_or(ItemStack::Empty);
+        // the table's grid is the one in use while it is open
+        let crafting = if self.open.as_ref().is_some_and(|o| o.window.layout == Layout::Table) { Layout::Table } else { Layout::Player };
         for window in std::iter::once(&mut self.player).chain(self.open.as_mut().map(|o| &mut o.window)) {
-            let slots = (0..window.layout.len()).map(|i| self.stacks.java_at(bot, window.layout.slot(i))).collect();
+            let layout = window.layout;
+            let slots = (0..layout.len())
+                .map(|i| match layout.slot(i) {
+                    None if i == layout::RESULT && layout == crafting => crafted.clone(),
+                    slot => self.stacks.java_at(bot, slot),
+                })
+                .collect();
             out.extend(window.diff(slots, &cursor));
         }
         if self.sent_cursor.as_ref() != Some(&cursor) {
@@ -124,8 +133,8 @@ impl InventorySync {
     /// Follows the Bedrock window: a newly filled one opens a Java screen, a gone one closes it.
     fn open_or_close(&mut self, bot: &Bot) -> Vec<ClientboundGamePacket> {
         let mut out = Vec::new();
-        // contents follow the open in their own packet; Java's screen needs the slot count
-        let now = bot.open_container().filter(|c| !c.slots.is_empty());
+        // contents follow the open in their own packet; Java's screen needs the slot count (a table has none)
+        let now = bot.open_container().filter(|c| !c.slots.is_empty() || c.window_type == WindowType::Workbench);
         if let Some(open) = self.open.take_if(|o| now.is_none_or(|c| c.window_id != o.bedrock_id)) {
             out.push(ClientboundGamePacket::ContainerClose(ClientboundContainerClose { container_id: open.window.id }));
         }
@@ -137,7 +146,7 @@ impl InventorySync {
             return out;
         }
         self.seen = Some(container.window_id);
-        let Some((menu_type, size, title)) = layout::menu(container) else {
+        let Some((menu_type, layout, title)) = layout::menu(container) else {
             tracing::debug!(window_type = ?container.window_type, slots = container.slots.len(), "container Java can't show");
             return out;
         };
@@ -147,7 +156,7 @@ impl InventorySync {
             None => TranslatableComponent::new(title.to_owned(), Vec::new()).into(),
         };
         out.push(ClientboundGamePacket::OpenScreen(ClientboundOpenScreen { container_id: self.last_java_id, menu_type, title }));
-        let window = WindowSync::new(self.last_java_id, Layout::Container { size });
+        let window = WindowSync::new(self.last_java_id, layout);
         self.open = Some(Open { bedrock_id: container.window_id, window });
         out
     }
