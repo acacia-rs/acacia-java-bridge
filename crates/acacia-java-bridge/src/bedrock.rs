@@ -4,7 +4,7 @@ use acacia_bot::{
         Client, PacketFilter,
         proto::{
             Packet,
-            packets::{Animate, CommandOutput, SetEntityMotion},
+            packets::{Animate, ClientboundCloseForm, CommandOutput, SetEntityMotion},
         },
     },
     state::Trackers,
@@ -25,10 +25,14 @@ pub async fn connect(server: &str, login: &Login) -> anyhow::Result<Bot> {
         mouse_input: true,
         trackers,
         // HEALTH for Respawned; vitals themselves are polled
-        events: Events::CHAT | Events::HEALTH,
+        events: Events::CHAT | Events::HEALTH | Events::FORMS,
         // the Java death screen's button respawns
         auto_respawn: false,
-        subscribe: PacketFilter::none().with(CommandOutput::ID).with(SetEntityMotion::ID).with(Animate::ID),
+        subscribe: PacketFilter::none()
+            .with(CommandOutput::ID)
+            .with(SetEntityMotion::ID)
+            .with(Animate::ID)
+            .with(ClientboundCloseForm::ID),
         ..BotConfig::default()
     };
     let mut bot = Bot::connect(client, config).await.with_context(|| format!("joining {server}"))?;

@@ -79,6 +79,25 @@ Java 26.3 client ──Java protocol 777 (127.0.0.1:<port>)──► bridge (Rus
 One module per concern, each Bedrock → Java and Java → Bedrock: `chunks`, `entities`, `players`, `chat`,
 `blocks` (break/place), `inventory` (hotbar first), `movement`. Each owns its id tables and state.
 
+## Forms
+
+Bedrock server forms (simple, modal, custom) show as a mod screen (`mod/.../forms/FormScreen`) over the plugin
+channel `acacia_bridge:form`; `forms.rs` is the bridge end. The payload is one UTF-8 JSON object, no length prefix.
+
+- Bridge → client: `{"op":"open","id","title","type":"simple"|"modal"|"custom", ...}`, or `{"op":"close"}` when the
+  server withdraws its forms. Text carries `§` codes. `simple`: `content`, `items` in display order, each
+  `button` {index, text, image} or `label`/`header` {text} or `divider`. `modal`: `content`, `yes`, `no`.
+  `custom`: `items` of `label`, `header`, `divider`, `input` {text, placeholder, default}, `toggle` {text, default},
+  `slider` {text, min, max, step, default}, `step_slider` and `dropdown` {text, options, default (index)}.
+- Client → bridge: `{"id", "button": i}`, `{"id", "modal": bool}`, `{"id", "values": [...]}` (one per input
+  element, in order: string, bool, number, option index) or `{"id", "close": true}` (Esc, or another screen taking
+  over). The bridge types `values` by the form's defaults and answers with `Bot::answer_form_now`: no reading delay,
+  the player's own.
+- Forms already open when play starts are sent first. A vanilla client without the mod ignores the channel.
+- Open: button images, a form shown while another is open replaces it (the old one is closed), no scroll bar.
+- Test: `POOL=tools/bds-forms.sh PROBE_ARGS=form tools/smoke.sh` (BDS with acacia's `formtest-pack`; BDS logs
+  `FORMTEST ...` answers); `POOL=tools/bds-forms.sh KEYS="click=x,y shot=png" tools/client-shot.sh` for the screen.
+
 ## Mappings
 
 - Blocks and biomes: acacia-anvil's `mapping` (Bedrock runtime id → Java state) and its light engine; chunk

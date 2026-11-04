@@ -1,5 +1,6 @@
 package dev.acacia.bridge;
 
+import dev.acacia.bridge.forms.FormPayload;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientConfigurationConnectionEvents;
@@ -20,6 +21,7 @@ public final class AcaciaBridgeClient implements ClientModInitializer {
 
 	@Override
 	public void onInitializeClient() {
+		FormPayload.register();
 		ScreenEvents.AFTER_INIT.register((client, screen, width, height) -> {
 			if (screen instanceof JoinMultiplayerScreen) {
 				Screens.getWidgets(screen).add(Button.builder(Component.translatable(MOD_ID + ".button.bedrock"),

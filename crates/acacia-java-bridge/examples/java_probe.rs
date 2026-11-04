@@ -1,6 +1,7 @@
 //! Headless Java 26.3 client for bridge smoke tests: logs in, confirms the spawn teleport and prints a
 //! summary of the play packets received in the first seconds.
-//! Usage: `cargo run --example java_probe -- <host:port> [seconds] [walk|dig|die|blast|inv|chest]`
+//! Usage: `cargo run --example java_probe -- <host:port> [seconds] [walk|dig|die|blast|inv|chest|form]`
+//! `form` answers the forms of a BDS running tools/formtest-pack (see docs/DESIGN.md, Forms).
 //! `walk` holds forward facing +Z for 3 s, then reports the spawn position: the bridge should answer with a
 //! correction teleport to where acacia walked the player.
 
@@ -22,7 +23,8 @@ use azalea_protocol::{
             s_client_command::{Action as ClientCommand, ServerboundClientCommand},
             s_container_click::{HashedStack, ServerboundContainerClick},
             s_container_close::ServerboundContainerClose,
-            s_attack::ServerboundAttack, s_interact::InteractionHand,
+            s_attack::ServerboundAttack, s_custom_payload::ServerboundCustomPayload,
+            s_interact::InteractionHand,
             s_player_action::{Action, ServerboundPlayerAction},
             s_use_item_on::{BlockHit, ServerboundUseItemOn},
             s_player_input::ServerboundPlayerInput,
@@ -31,6 +33,7 @@ use azalea_protocol::{
         login::{ClientboundLoginPacket, s_hello::ServerboundHello, s_login_acknowledged::ServerboundLoginAcknowledged},
     },
 };
+use azalea_buf::UnsizedByteArray;
 use azalea_core::{
     direction::Direction,
     position::{BlockPos, Vec3},
@@ -106,12 +109,29 @@ const WALK: &[(u64, Step)] =
     &[(4, Step::Keys(true)), (7, Step::Keys(false)), (8, Step::ReportSpawn), (9, Step::Command("say hello from java"))];
 // TODO: a plain chat line too (ServerboundChat needs the last-seen bookkeeping)
 
+/// Scripted answers for tools/formtest-pack: pick the second button, say yes, fill in the custom form, close the last.
+fn form_reply(form: &serde_json::Value) -> Option<serde_json::Value> {
+    use serde_json::json;
+    let id = &form["id"];
+    if form["op"] != "open" {
+        return None;
+    }
+    Some(match form["type"].as_str()? {
+        "simple" if form["title"] == "Close me" => json!({ "id": id, "close": true }),
+        "simple" => json!({ "id": id, "button": 1 }),
+        "modal" => json!({ "id": id, "modal": true }),
+        _ => json!({ "id": id, "values": ["bob", false, 12, 0] }),
+    })
+}
+
 #[tokio::main(flavor = "current_thread")]
 async fn main() -> anyhow::Result<()> {
     let mut args = std::env::args().skip(1);
     let addr: SocketAddr = args.next().context("bridge address")?.parse()?;
     let seconds: u64 = args.next().map_or(Ok(5), |s| s.parse())?;
-    let script: &[(u64, Step)] = match args.next().as_deref() {
+    let scenario = args.next();
+    let answer_forms = scenario.as_deref() == Some("form");
+    let script: &[(u64, Step)] = match scenario.as_deref() {
         Some("walk") => WALK,
         Some("dig") => DIG,
         Some("die") => DIE,
@@ -295,6 +315,15 @@ async fn main() -> anyhow::Result<()> {
                 println!("respawn after {} chunks", chunks.len());
                 // the client starts a new, empty level
                 loaded.clear();
+            }
+            ClientboundGamePacket::CustomPayload(p) if answer_forms && p.identifier.to_string() == "acacia_bridge:form" => {
+                let form: serde_json::Value = serde_json::from_slice(&p.data)?;
+                println!("form payload: {form}");
+                if let Some(reply) = form_reply(&form) {
+                    println!("form reply: {reply}");
+                    let identifier = p.identifier.clone();
+                    conn.write(ServerboundCustomPayload { identifier, data: UnsizedByteArray(reply.to_string().into_bytes()) }).await?;
+                }
             }
             ClientboundGamePacket::Disconnect(p) => bail!("disconnected: {}", p.reason),
             _ => {}
