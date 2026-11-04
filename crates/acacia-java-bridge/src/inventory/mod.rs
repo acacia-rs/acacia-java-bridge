@@ -94,6 +94,9 @@ impl InventorySync {
 
     pub fn poll(&mut self, bot: &Bot) -> Vec<ClientboundGamePacket> {
         let mut out = self.open_or_close(bot);
+        if let (Some(open), Some(container)) = (self.open.as_mut(), bot.open_container()) {
+            out.extend(open.window.diff_properties(layout::properties(container, &bot.state().containers.data)));
+        }
         let cursor = self.stacks.java_at(bot, Some(acacia_bot::items::SlotRef::Cursor));
         for window in std::iter::once(&mut self.player).chain(self.open.as_mut().map(|o| &mut o.window)) {
             let slots = (0..window.layout.len()).map(|i| self.stacks.java_at(bot, window.layout.slot(i))).collect();

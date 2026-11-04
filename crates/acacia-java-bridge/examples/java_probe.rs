@@ -84,6 +84,14 @@ const CHEST: &[(u64, Step)] = &[
     (9, Step::Close(1)),
 ];
 
+/// A lit furnace two blocks south smelting iron, open long enough to watch its progress.
+const FURNACE: &[(u64, Step)] = &[
+    (3, Step::Command("setblock 0 -60 2 furnace")),
+    (4, Step::Command("replaceitem block 0 -60 2 slot.container 0 raw_iron 3")),
+    (4, Step::Command("replaceitem block 0 -60 2 slot.container 1 coal 2")),
+    (5, Step::Use([0, -60, 2])),
+];
+
 /// A chicken two blocks south, hit with strength: hurt animation, health, death event, then its removal.
 const FIGHT: &[(u64, Step)] = &[
     (3, Step::Command("effect @s strength 60 5 true")),
@@ -118,6 +126,7 @@ async fn main() -> anyhow::Result<()> {
         Some("blast") => BLAST,
         Some("inv") => INV,
         Some("chest") => CHEST,
+        Some("furnace") => FURNACE,
         Some("dim") => DIM,
         Some("fight") => FIGHT,
         _ => &[],
@@ -289,6 +298,7 @@ async fn main() -> anyhow::Result<()> {
             ClientboundGamePacket::ContainerSetSlot(p) => println!("window {} slot {} = {:?}", p.container_id, p.slot, p.item_stack),
             ClientboundGamePacket::OpenScreen(p) => println!("open screen {} {:?} {}", p.container_id, p.menu_type, p.title),
             ClientboundGamePacket::ContainerClose(p) => println!("close screen {}", p.container_id),
+            ClientboundGamePacket::ContainerSetData(p) if p.id != 2 => println!("window {} property {} = {}", p.container_id, p.id, p.value),
             ClientboundGamePacket::SetCursorItem(p) => println!("cursor = {:?}", p.contents),
             ClientboundGamePacket::SetEntityMotion(p) if p.id.0 == 1 => println!("pushed {:?}", p.delta.to_vec3()),
             ClientboundGamePacket::Respawn(_) => {

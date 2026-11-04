@@ -1,5 +1,7 @@
 //! Java window slot numbers ↔ acacia slots, and which Bedrock windows Java can show.
 
+use std::collections::HashMap;
+
 use acacia_bot::{
     items::{SlotRef, ui},
     proto::types::WindowType,
@@ -63,6 +65,19 @@ pub fn menu(container: &Container) -> Option<(MenuKind, u8, &'static str)> {
         WindowType::Smoker => (MenuKind::Smoker, 3, "container.smoker"),
         _ => return None,
     })
+}
+
+/// Java's furnace properties (fuel left, fuel total, cook progress, cook total) from Bedrock's, which a BDS
+/// sends as 0 cook progress, 1 fuel left, 2 fuel total; empty for other windows.
+// TODO: blast furnace and smoker cook totals are assumed to be Java's 100, not measured
+pub fn properties(container: &Container, data: &HashMap<i32, i32>) -> Vec<(u16, u16)> {
+    let cook_total = match container.window_type {
+        WindowType::Furnace => 200,
+        WindowType::BlastFurnace | WindowType::Smoker => 100,
+        _ => return Vec::new(),
+    };
+    let get = |key| data.get(&key).map_or(0, |&v| v.clamp(0, i32::from(u16::MAX)) as u16);
+    vec![(0, get(1)), (1, get(2)), (2, get(0)), (3, cook_total)]
 }
 
 #[cfg(test)]
