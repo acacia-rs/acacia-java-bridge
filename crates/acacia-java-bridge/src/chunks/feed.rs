@@ -1,6 +1,10 @@
 use std::{
     collections::HashSet,
-    sync::{Arc, mpsc::{Receiver, Sender}},
+    sync::{
+        Arc,
+        atomic::Ordering,
+        mpsc::{Receiver, Sender},
+    },
 };
 
 use acacia_anvil::{
@@ -16,7 +20,7 @@ use azalea_block::BlockState;
 use azalea_core::position::BlockPos;
 use azalea_protocol::packets::game::{ClientboundGamePacket, c_block_update::ClientboundBlockUpdate};
 
-use super::{Batch, Pos, Update};
+use super::{Batch, Epoch, Pos, Update};
 use crate::java::io::Outbox;
 
 /// Columns converted per poll: conversion runs on the play loop, which must keep ticking the bot.
@@ -30,15 +34,17 @@ pub struct ChunkFeed {
     dirty: HashSet<Pos>,
     batches: Sender<Batch>,
     outbox: Outbox,
+    epoch: Epoch,
 }
 
 impl ChunkFeed {
-    pub(super) fn new(batches: Sender<Batch>, outbox: Outbox) -> Self {
-        Self { world: None, scratch: Scratch::default(), buf: Box::new([0; VOLUME]), dirty: HashSet::new(), batches, outbox }
+    pub(super) fn new(batches: Sender<Batch>, outbox: Outbox, epoch: Epoch) -> Self {
+        Self { world: None, scratch: Scratch::default(), buf: Box::new([0; VOLUME]), dirty: HashSet::new(), batches, outbox, epoch }
     }
 
     /// Sends every chunk again on the next poll (the client's level was replaced).
     pub fn resend(&mut self) {
+        self.epoch.fetch_add(1, Ordering::SeqCst);
         self.world = None;
     }
 
@@ -46,7 +52,6 @@ impl ChunkFeed {
         let Some(world) = bot.world().and_then(|w| w.view()).map(|v| v.world().clone()) else { return };
         let mut updates = Vec::new();
         if self.world.as_ref().is_none_or(|(w, ..)| !Arc::ptr_eq(w, &world)) {
-            // TODO: dimension changes need a Java respawn first; for now the new world replaces the old
             updates.push(Update::Reset);
             self.dirty = world.chunk_positions().into_iter().collect();
             let changes = world.subscribe();
@@ -84,7 +89,7 @@ impl ChunkFeed {
         if !updates.is_empty() {
             let has_sky = java_dimension(world.dimension()).has_sky;
             // the worker only stops with the bridge
-            let _ = self.batches.send(Batch { updates, has_sky });
+            let _ = self.batches.send(Batch { updates, has_sky, epoch: self.epoch.load(Ordering::SeqCst) });
         }
     }
 }

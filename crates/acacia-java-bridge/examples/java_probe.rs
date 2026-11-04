@@ -37,6 +37,7 @@ use azalea_core::{
 };
 use azalea_entity::LookDirection;
 use azalea_inventory::operations::ClickType;
+use azalea_buf::{AzBuf, AzBufVar};
 use azalea_protocol::common::movements::MoveFlags;
 use uuid::Uuid;
 
@@ -58,6 +59,12 @@ enum Step {
 /// Dies, then respawns: the bridge should answer with a Java respawn (undecodable #84 for azalea), a teleport
 /// and the chunks again.
 const DIE: &[(u64, Step)] = &[(4, Step::Command("kill")), (7, Step::Respawn)];
+
+/// To the Nether and back: a Java respawn into the nether (type, short column), then the overworld again.
+const DIM: &[(u64, Step)] = &[
+    (4, Step::Command("execute in nether run tp @s 30 70 30")),
+    (14, Step::Command("execute in overworld run tp @s 0 -60 0")),
+];
 
 /// Moves the scene's dirt from hotbar slot 0 (Java 36) into the main inventory (Java 9), then shift-clicks it back.
 const INV: &[(u64, Step)] = &[
@@ -99,6 +106,7 @@ async fn main() -> anyhow::Result<()> {
         Some("blast") => BLAST,
         Some("inv") => INV,
         Some("chest") => CHEST,
+        Some("dim") => DIM,
         _ => &[],
     };
 
@@ -200,6 +208,13 @@ async fn main() -> anyhow::Result<()> {
         let id: u32 = azalea_buf::AzBufVar::azalea_read_var(&mut cursor)?;
         // azalea misreads some vanilla encodings (light masks), so undecodable frames are counted, not fatal
         let Ok(packet) = ClientboundGamePacket::read(id, &mut cursor) else {
+            // the bridge writes Respawn itself: dimension type, then the level name
+            if id == 84 {
+                let kind = u32::azalea_read_var(&mut cursor)?;
+                let name = azalea_registry::identifier::Identifier::azalea_read(&mut cursor)?;
+                println!("respawn (frame): dimension type {kind}, level {name}");
+                loaded.clear();
+            }
             if !play.contains_key(&format!("undecoded #{id}")) {
                 println!("UNDECODED #{id} ({} B)", frame.len());
             }
@@ -218,7 +233,7 @@ async fn main() -> anyhow::Result<()> {
             ClientboundGamePacket::LevelChunkWithLight(p) => {
                 chunks.push((p.x, p.z));
                 loaded.insert((p.x, p.z));
-                if (p.x, p.z) == (0, 0) {
+                if (p.x, p.z) == (0, 0) || (p.x, p.z) == (1, 1) {
                     let l = &p.light_data;
                     let lit = l.sky_updates.iter().map(|s| s.iter().filter(|&&b| b != 0).count()).sum::<usize>();
                     println!("chunk (0,0): sky mask {:?}, {} sky sections, {lit} lit bytes", l.sky_y_mask, l.sky_updates.len());
