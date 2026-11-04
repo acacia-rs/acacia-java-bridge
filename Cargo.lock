@@ -93,6 +93,7 @@ version = "0.1.0"
 dependencies = [
  "acacia-anvil",
  "acacia-bot",
+ "acacia-nbt",
  "acacia-world",
  "anyhow",
  "azalea-auth",

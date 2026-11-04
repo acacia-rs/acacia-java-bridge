@@ -5,6 +5,8 @@ use azalea_inventory::operations::ClickType;
 #[derive(Debug)]
 pub enum Step {
     Keys(bool),
+    /// Prints the chunk traffic since the previous report.
+    Report,
     ReportSpawn,
     Command(&'static str),
     Break([i32; 3]),
@@ -27,6 +29,8 @@ pub fn script(name: Option<&str>) -> Script {
     match name {
         Some("walk") => WALK,
         Some("dig") => DIG,
+        Some("edit") => EDIT,
+        Some("bes") => BES,
         Some("die") => DIE,
         Some("blast") => BLAST,
         Some("inv") => INV,
@@ -134,3 +138,25 @@ pub fn form_reply(form: &serde_json::Value) -> Option<serde_json::Value> {
         _ => json!({ "id": id, "values": ["bob", false, 12, 0] }),
     })
 }
+
+/// Break and place with traffic reports around each: a single change must not resend its 3x3 columns.
+const EDIT: Script = &[
+    (4, Step::Report),
+    (5, Step::Break([0, -61, 2])),
+    (7, Step::Report),
+    (8, Step::Use([1, -61, 2])),
+    (10, Step::Report),
+    (11, Step::Command("fill 15 -61 0 16 -61 1 stone")),
+    (13, Step::Report),
+];
+
+/// Block entities placed by command: the chunk (or an update) should carry them.
+const BES: Script = &[
+    (4, Step::Report),
+    (5, Step::Command("setblock 3 -60 3 standing_sign")),
+    (5, Step::Command("setblock 5 -60 3 standing_banner")),
+    (5, Step::Command("setblock 7 -60 3 bed")),
+    (5, Step::Command("setblock 9 -60 3 flower_pot")),
+    (5, Step::Command("setblock 11 -60 3 skull")),
+    (8, Step::Report),
+];

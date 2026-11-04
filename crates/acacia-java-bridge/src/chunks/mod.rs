@@ -2,8 +2,14 @@
 //! Two halves: [`ChunkFeed`] converts changed columns on the play loop (it needs the bot), and a worker thread
 //! fixes up, lights and encodes them, since a column depends on its 3×3 and that work takes seconds in bulk.
 
+mod banner;
+mod blockentity;
+mod diff;
 mod encode;
 mod feed;
+mod heightmap;
+mod light;
+mod watch;
 mod worker;
 
 use std::{
@@ -26,7 +32,12 @@ enum Update {
     /// The client's level was replaced (a Java respawn): every held column is gone.
     Reset,
     /// A column converted anew, or `None` once unloaded.
-    Column(Pos, Option<JavaColumn>),
+    Column(Pos, Option<Converted>),
+}
+
+struct Converted {
+    col: JavaColumn,
+    entities: Vec<blockentity::JavaBlockEntity>,
 }
 
 struct Batch {
@@ -42,7 +53,6 @@ type Epoch = Arc<AtomicU32>;
 /// Starts the worker, which writes its packets to `outbox`; it stops when the feed is dropped.
 pub fn spawn(registries: &Registries, outbox: Outbox) -> anyhow::Result<ChunkFeed> {
     let mut worker = worker::Worker::new(registries)?;
-    let feed_outbox = outbox.clone();
     let epoch = Epoch::default();
     let worker_epoch = epoch.clone();
     let (batches, jobs) = std::sync::mpsc::channel::<Batch>();
@@ -58,15 +68,16 @@ pub fn spawn(registries: &Registries, outbox: Outbox) -> anyhow::Result<ChunkFee
                 batch.has_sky = more.has_sky;
             }
             let epoch = batch.epoch;
-            for packet in worker.apply(batch) {
-                if worker_epoch.load(Ordering::SeqCst) != epoch {
-                    break;
+            let mut closed = false;
+            worker.apply(batch, &mut |packet| {
+                if !closed && worker_epoch.load(Ordering::SeqCst) == epoch {
+                    closed = outbox.send(packet).is_err();
                 }
-                if outbox.send(packet).is_err() {
-                    return;
-                }
+            });
+            if closed {
+                return;
             }
         }
     })?;
-    Ok(ChunkFeed::new(batches, feed_outbox, epoch))
+    Ok(ChunkFeed::new(batches, epoch))
 }
