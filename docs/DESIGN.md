@@ -125,8 +125,14 @@ channel `acacia_bridge:form`; `forms.rs` is the bridge end. The payload is one U
 1. **M0 join**: mod spawns bridge (local path), offline Bedrock to the acacia test BDS, Java client reaches play
    in a void world.
 2. **M1 see**: chunks with light, player list, other players and mobs moving. Working; open: heightmaps, block
-   entities, entity metadata (items, variants, babies), skins, chunk resend cost (a change
-   resends its 3×3).
+   entities, equipment, villager professions, skins, chunk resend cost (a change resends its 3×3).
+   Entity metadata (`entities/metadata.rs`, `variants.rs`): after each spawn and on change the bridge sends
+   `SetEntityData` built from Bedrock metadata: flags (fire, sneak, sprint, invisible, glide), pose, custom
+   name, dropped-item stacks, baby (ageable mobs), sheep colour/shear, cat and wolf variants (by recorded
+   registry id), horse, rabbit, villager biome type. Indices are Java 26.3's per type chain. Verified with
+   `PROBE_ARGS=mobs`; wolf variant order and horse variant packing are unchecked against live Java.
+   Skins: players keep the offline profile without a textures property, so the Java client draws the default
+   Steve/Alex by UUID. Real skins need a Mojang-signed textures property, so they stay open.
 3. **M2 play**: movement via key state and correction, chat and commands, break and place, hotbar. First
    playable milestone. Working: movement, knockback, chat and command output, break, place and use, the
    inventory (clicks, drags, shift, number keys, drops; hotbar selection both ways), chests, barrels, hoppers,
