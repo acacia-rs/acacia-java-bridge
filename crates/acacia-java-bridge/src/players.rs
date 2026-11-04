@@ -1,9 +1,9 @@
-//! The Bedrock player list → the Java tab list.
+//! The Bedrock player list → the Java tab list, with each player's skin as an unsigned `textures` property.
 
-use std::collections::HashMap;
+use std::{collections::HashMap, sync::Arc};
 
 use acacia_bot::{Bot, proto::manual::Uuid as BedrockUuid};
-use azalea_auth::game_profile::GameProfile;
+use azalea_auth::game_profile::{GameProfile, GameProfileProperties};
 use azalea_protocol::packets::game::{
     ClientboundGamePacket,
     c_player_info_remove::ClientboundPlayerInfoRemove,
@@ -11,18 +11,28 @@ use azalea_protocol::packets::game::{
 };
 use uuid::Uuid;
 
+use crate::skins::SkinHost;
+
 /// Vanilla's `PLAYER_NAME` codec rejects longer names.
 const MAX_NAME: usize = 16;
+
+/// What was last sent for a listed player; a change of either field re-sends the entry.
+#[derive(PartialEq)]
+struct Listed {
+    name: String,
+    skin: Option<u64>,
+}
 
 pub struct PlayerListSync {
     /// The Java client's own profile: its Bedrock entry is listed under this UUID so the client sees itself.
     me: Uuid,
-    listed: HashMap<Uuid, String>,
+    listed: HashMap<Uuid, Listed>,
+    skins: SkinHost,
 }
 
 impl PlayerListSync {
-    pub fn new(me: &GameProfile) -> Self {
-        Self { me: me.uuid, listed: HashMap::new() }
+    pub fn new(me: &GameProfile, skins: SkinHost) -> Self {
+        Self { me: me.uuid, listed: HashMap::new(), skins }
     }
 
     pub fn is_listed(&self, uuid: &Uuid) -> bool {
@@ -32,12 +42,12 @@ impl PlayerListSync {
     pub fn poll(&mut self, bot: &Bot) -> Vec<ClientboundGamePacket> {
         let state = bot.state();
         let my_unique_id = state.player.unique_entity_id;
-        let current: HashMap<Uuid, String> = state
+        let current: HashMap<Uuid, (String, &BedrockUuid)> = state
             .player_list
             .iter()
             .map(|p| {
                 let uuid = if p.entity_unique_id == my_unique_id { self.me } else { java_uuid(&p.uuid) };
-                (uuid, p.username.chars().take(MAX_NAME).collect())
+                (uuid, (p.username.chars().take(MAX_NAME).collect(), &p.uuid))
             })
             .collect();
 
@@ -48,11 +58,16 @@ impl PlayerListSync {
             out.push(ClientboundGamePacket::PlayerInfoRemove(ClientboundPlayerInfoRemove { profile_ids: gone }));
         }
         let mut added = Vec::new();
-        for (uuid, name) in current {
-            if self.listed.get(&uuid) != Some(&name) {
-                self.listed.insert(uuid, name.clone());
-                // TODO: skins (Bedrock skin images → a textures property needs a signed upload; offline default for now)
-                added.push(PlayerInfoEntry { profile: GameProfile::new(uuid, name), listed: true, ..PlayerInfoEntry::default() });
+        for (uuid, (name, bedrock_uuid)) in current {
+            let mut profile = GameProfile::new(uuid, name.clone());
+            let textures = state.skins.get(bedrock_uuid).and_then(|skin| self.skins.property(uuid, &name, skin));
+            let listed = Listed { name, skin: textures.as_ref().map(|(key, _)| *key) };
+            if let Some((_, property)) = textures {
+                profile.properties = Arc::new(GameProfileProperties { map: [("textures".to_owned(), property)].into_iter().collect() });
+            }
+            if self.listed.get(&uuid) != Some(&listed) {
+                self.listed.insert(uuid, listed);
+                added.push(PlayerInfoEntry { profile, listed: true, ..PlayerInfoEntry::default() });
             }
         }
         if !added.is_empty() {

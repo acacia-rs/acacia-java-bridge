@@ -17,6 +17,7 @@ pub mod events;
 pub mod java;
 mod movement;
 mod players;
+mod skins;
 mod time;
 mod vitals;
 

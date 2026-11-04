@@ -1,12 +1,19 @@
 //! Bedrock entities and other players → Java entities: spawns, moves and removals by diffing the bot's state.
 
+mod equipment;
+mod falling;
 mod kinds;
 mod metadata;
 mod variants;
+mod villagers;
 
 use std::collections::HashMap;
 
-use acacia_bot::{Bot, proto::types::Vec3f, state::Entity};
+use acacia_bot::{
+    Bot,
+    proto::types::{MetadataDictionaryItemKey as Key, Vec3f},
+    state::Entity,
+};
 use azalea_core::{delta::LpVec3, entity_id::MinecraftEntityId, position::Vec3};
 use azalea_entity::{EntityDataItem, EntityMetadataItems, LookDirection};
 use azalea_protocol::packets::game::{
@@ -19,7 +26,7 @@ use azalea_protocol::packets::game::{
 };
 use uuid::Uuid;
 
-use self::variants::Variants;
+use self::{falling::FallingBlocks, variants::Variants};
 use crate::{
     java::recorded::Registries,
     players::{PlayerListSync, java_uuid},
@@ -38,17 +45,19 @@ struct Sent {
     pitch: f32,
     head_yaw: f32,
     data: Vec<EntityDataItem>,
+    equipment: equipment::Slots,
 }
 
 pub struct EntitySync {
     sent: HashMap<u64, Sent>,
     next_id: i32,
     variants: Variants,
+    falling: FallingBlocks,
 }
 
 impl EntitySync {
     pub fn new(registries: &Registries) -> Self {
-        Self { sent: HashMap::new(), next_id: FIRST_ID, variants: Variants::new(registries) }
+        Self { sent: HashMap::new(), next_id: FIRST_ID, variants: Variants::new(registries), falling: FallingBlocks::default() }
     }
 
     pub fn tracked(&self) -> impl Iterator<Item = (u64, MinecraftEntityId)> + '_ {
@@ -81,15 +90,17 @@ impl EntitySync {
                     let update = metadata::changed(&sent.data, &data);
                     sent.data = data;
                     out.extend(data_packet(sent.id, update));
+                    sync_equipment(sent, e, bot, &mut out);
                 }
                 None => {
-                    if let Some(add) = self.spawn(e, players) {
+                    if let Some(add) = self.spawn(e, bot, players) {
                         let id = add.id;
                         out.push(ClientboundGamePacket::AddEntity(add));
                         let data = metadata::of(e, bot, &self.variants);
                         out.extend(data_packet(id, data.clone()));
                         if let Some(sent) = self.sent.get_mut(&e.runtime_id) {
                             sent.data = data;
+                            sync_equipment(sent, e, bot, &mut out);
                         }
                     }
                 }
@@ -98,8 +109,8 @@ impl EntitySync {
         out
     }
 
-    fn spawn(&mut self, e: &Entity, players: &PlayerListSync) -> Option<ClientboundAddEntity> {
-        let entity_type = kinds::java(&e.kind)?;
+    fn spawn(&mut self, e: &Entity, bot: &Bot, players: &PlayerListSync) -> Option<ClientboundAddEntity> {
+        let entity_type = kinds::java(&e.kind, e.metadata.int(Key::Variant))?;
         let uuid = match &e.uuid {
             Some(u) if e.is_player() => Some(java_uuid(u)).filter(|u| players.is_listed(u))?,
             _ => Uuid::from_u64_pair(UUID_PREFIX, e.unique_id as u64),
@@ -107,8 +118,8 @@ impl EntitySync {
         let id = MinecraftEntityId(self.next_id);
         self.next_id += 1;
         let pos = e.feet();
-        self.sent.insert(e.runtime_id, Sent { id, pos: pos.clone(), yaw: e.yaw, pitch: e.pitch, head_yaw: e.head_yaw, data: Vec::new() });
-        // TODO: falling block states, boat woods, villager professions and equipment
+        self.sent.insert(e.runtime_id, Sent { id, pos: pos.clone(), yaw: e.yaw, pitch: e.pitch, head_yaw: e.head_yaw, data: Vec::new(), equipment: Vec::new() });
+        let data = if e.kind == "minecraft:falling_block" { self.falling.state(bot, e) } else { 0 };
         Some(ClientboundAddEntity {
             id,
             uuid,
@@ -118,7 +129,7 @@ impl EntitySync {
             x_rot: angle(e.pitch),
             y_rot: angle(e.yaw),
             y_head_rot: angle(e.head_yaw),
-            data: 0,
+            data,
         })
     }
 }
@@ -138,6 +149,12 @@ fn moved(sent: &mut Sent, e: &Entity, out: &mut Vec<ClientboundGamePacket>) {
         out.push(ClientboundGamePacket::RotateHead(ClientboundRotateHead { entity_id: sent.id, y_head_rot: angle(e.head_yaw) }));
         sent.head_yaw = e.head_yaw;
     }
+}
+
+fn sync_equipment(sent: &mut Sent, e: &Entity, bot: &Bot, out: &mut Vec<ClientboundGamePacket>) {
+    let now = equipment::of(e, bot);
+    out.extend(equipment::changed(sent.id, &sent.equipment, &now));
+    sent.equipment = now;
 }
 
 fn data_packet(id: MinecraftEntityId, items: Vec<EntityDataItem>) -> Option<ClientboundGamePacket> {

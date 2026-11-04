@@ -1,19 +1,16 @@
 //! Bedrock entity metadata → Java entity data: flags, names, item stacks, babies and variants.
 //! Indices are Java 26.3's, counted down each type's superclass chain (azalea's generated `metadata.rs`).
 
-use std::str::FromStr;
-
 use acacia_bot::{
     Bot,
     proto::types::{MetadataDictionaryItemKey as Key, MetadataFlags1 as Flag},
     state::Entity,
 };
 use azalea_chat::FormattedText;
-use azalea_entity::{EntityDataItem, EntityDataValue, Pose, VillagerData};
+use azalea_entity::{EntityDataItem, EntityDataValue, Pose};
 use azalea_inventory::{ItemStack, ItemStackData};
-use azalea_registry::builtin::{VillagerKind, VillagerProfession};
 
-use super::variants::Variants;
+use super::{variants::Variants, villagers};
 use crate::items;
 
 const FLAGS: u8 = 0;
@@ -35,6 +32,7 @@ const AGEABLE: &[&str] = &[
 /// The Java data for `e` as it stands now: the full set this module knows, to diff against what was sent.
 pub fn of(e: &Entity, bot: &Bot, variants: &Variants) -> Vec<EntityDataItem> {
     let name = e.kind.strip_prefix("minecraft:").unwrap_or(&e.kind);
+    let name = name.strip_suffix("_v2").unwrap_or(name);
     let flags = e.metadata.flags();
     let mut out = vec![item(FLAGS, EntityDataValue::Byte(base_flags(flags)))];
     if !e.is_player() {
@@ -87,13 +85,8 @@ fn mob(name: &str, e: &Entity, flags: Flag, variants: &Variants) -> Vec<EntityDa
         }
         "horse" => out.push(item(19, EntityDataValue::Int(bedrock_variant & 0xff | (m.int(Key::MarkVariant) & 0xff) << 8))),
         "rabbit" => out.push(item(18, EntityDataValue::Int(bedrock_variant))),
-        "villager" | "villager_v2" => {
-            let kind = ["plains", "desert", "jungle", "savanna", "snow", "swamp", "taiga"].get(bedrock_variant as usize);
-            let kind = kind.and_then(|k| VillagerKind::from_str(k).ok());
-            if let (Some(kind), Ok(profession)) = (kind, VillagerProfession::from_str("none")) {
-                out.push(item(19, EntityDataValue::VillagerData(VillagerData { kind, profession, level: 1 })));
-            }
-        }
+        "villager" => out.extend(villagers::data(e).map(|d| item(19, EntityDataValue::VillagerData(d)))),
+        "zombie_villager" => out.extend(villagers::data(e).map(|d| item(20, EntityDataValue::VillagerData(d)))),
         _ => {}
     }
     out
@@ -117,10 +110,10 @@ fn pose(e: &Entity, f: Flag) -> Option<Pose> {
     }
 }
 
-fn stack(bot: &Bot, s: &acacia_bot::state::ItemStack) -> ItemStack {
+pub(super) fn stack(bot: &Bot, s: &acacia_bot::state::ItemStack) -> ItemStack {
     let name = bot.state().items.name(s.network_id).unwrap_or("?");
     match items::java(name, s.metadata) {
-        Some(kind) if !s.is_empty() => ItemStack::Present(ItemStackData::new(kind, s.count.into())),
+        Some(kind) if !s.is_empty() => items::components::apply(ItemStack::Present(ItemStackData::new(kind, s.count.into())), s),
         _ => ItemStack::Empty,
     }
 }

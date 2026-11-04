@@ -30,6 +30,7 @@ use crate::{
     inventory::{self, Inbound},
     movement::{self, MovementSync},
     players::PlayerListSync,
+    skins::SkinHost,
 };
 
 const KEEP_ALIVE: Duration = Duration::from_secs(10);
@@ -53,7 +54,7 @@ pub async fn play(conn: GameConn, profile: GameProfile, mut bot: Bot, registries
 
     let mut level_dimension = bot.state().player.dimension;
     let mut chunks = chunks::spawn(registries, outbox.clone())?;
-    let mut players = PlayerListSync::new(&profile);
+    let mut players = PlayerListSync::new(&profile, SkinHost::start().await.context("starting the skin server")?);
     let mut effects = Effects::default();
     let mut sync = tokio::time::interval(SYNC_POLL);
     let mut keep_alive = tokio::time::interval(KEEP_ALIVE);
