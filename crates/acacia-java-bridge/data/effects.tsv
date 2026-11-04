@@ -1,0 +1,2354 @@
+blockid	place	minecraft:amethyst_block	minecraft:block.amethyst_block.place
+blockid	place	minecraft:amethyst_cluster	minecraft:block.amethyst_cluster.place
+blockid	place	minecraft:ancient_debris	minecraft:block.ancient_debris.place
+blockid	place	minecraft:anvil	minecraft:block.anvil.place
+blockid	place	minecraft:azalea	minecraft:block.azalea.place
+blockid	place	minecraft:azalea_leaves	minecraft:block.azalea_leaves.place
+blockid	place	minecraft:bamboo	minecraft:block.bamboo.place
+blockid	place	minecraft:bamboo_hanging_sign	minecraft:block.bamboo_wood_hanging_sign.place
+blockid	place	minecraft:basalt	minecraft:block.basalt.place
+blockid	place	minecraft:big_dripleaf	minecraft:block.big_dripleaf.place
+blockid	place	minecraft:bone_block	minecraft:block.bone_block.place
+blockid	place	minecraft:cactus_flower	minecraft:block.cactus_flower.place
+blockid	place	minecraft:calcite	minecraft:block.calcite.place
+blockid	place	minecraft:candle	minecraft:block.candle.place
+blockid	place	minecraft:cave_vines	minecraft:block.cave_vines.place
+blockid	place	minecraft:chain	minecraft:block.chain.place
+blockid	place	minecraft:cherry_leaves	minecraft:block.cherry_leaves.place
+blockid	place	minecraft:cherry_sapling	minecraft:block.cherry_sapling.place
+blockid	place	minecraft:cherry_wood	minecraft:block.cherry_wood.place
+blockid	place	minecraft:cherry_hanging_sign	minecraft:block.cherry_wood_hanging_sign.place
+blockid	place	minecraft:chiseled_bookshelf	minecraft:block.chiseled_bookshelf.place
+blockid	place	minecraft:cobweb	minecraft:block.cobweb.place
+blockid	place	minecraft:copper_block	minecraft:block.copper.place
+blockid	place	minecraft:copper_bulb	minecraft:block.copper_bulb.place
+blockid	place	minecraft:copper_grate	minecraft:block.copper_grate.place
+blockid	place	minecraft:tube_coral	minecraft:block.coral_block.place
+blockid	place	minecraft:decorated_pot	minecraft:block.decorated_pot.place
+blockid	place	minecraft:deepslate	minecraft:block.deepslate.place
+blockid	place	minecraft:deepslate_bricks	minecraft:block.deepslate_bricks.place
+blockid	place	minecraft:deepslate_tiles	minecraft:block.deepslate_tiles.place
+blockid	place	minecraft:dried_ghast	minecraft:block.dried_ghast.place
+blockid	place	minecraft:dripstone_block	minecraft:block.dripstone_block.place
+blockid	place	minecraft:flowering_azalea	minecraft:block.flowering_azalea.place
+blockid	place	minecraft:ochre_froglight	minecraft:block.froglight.place
+blockid	place	minecraft:frogspawn	minecraft:block.frogspawn.place
+blockid	place	minecraft:crimson_fungus	minecraft:block.fungus.place
+blockid	place	minecraft:gilded_blackstone	minecraft:block.gilded_blackstone.place
+blockid	place	minecraft:glass	minecraft:block.glass.place
+blockid	place	minecraft:grass_block	minecraft:block.grass.place
+blockid	place	minecraft:gravel	minecraft:block.gravel.place
+blockid	place	minecraft:hanging_roots	minecraft:block.hanging_roots.place
+blockid	place	minecraft:oak_hanging_sign	minecraft:block.hanging_sign.place
+blockid	place	minecraft:heavy_core	minecraft:block.heavy_core.place
+blockid	place	minecraft:honey_block	minecraft:block.honey_block.place
+blockid	place	minecraft:ladder	minecraft:block.ladder.place
+blockid	place	minecraft:lantern	minecraft:block.lantern.place
+blockid	place	minecraft:large_amethyst_bud	minecraft:block.large_amethyst_bud.place
+blockid	place	minecraft:leaf_litter	minecraft:block.leaf_litter.place
+blockid	place	minecraft:lily_pad	minecraft:block.lily_pad.place
+blockid	place	minecraft:lodestone	minecraft:block.lodestone.place
+blockid	place	minecraft:mangrove_roots	minecraft:block.mangrove_roots.place
+blockid	place	minecraft:medium_amethyst_bud	minecraft:block.medium_amethyst_bud.place
+blockid	place	minecraft:iron_block	minecraft:block.metal.place
+blockid	place	minecraft:moss_block	minecraft:block.moss.place
+blockid	place	minecraft:moss_carpet	minecraft:block.moss_carpet.place
+blockid	place	minecraft:mud	minecraft:block.mud.place
+blockid	place	minecraft:mud_bricks	minecraft:block.mud_bricks.place
+blockid	place	minecraft:muddy_mangrove_roots	minecraft:block.muddy_mangrove_roots.place
+blockid	place	minecraft:nether_bricks	minecraft:block.nether_bricks.place
+blockid	place	minecraft:nether_gold_ore	minecraft:block.nether_gold_ore.place
+blockid	place	minecraft:nether_gold_ore	minecraft:block.nether_ore.place
+blockid	place	minecraft:nether_sprouts	minecraft:block.nether_sprouts.place
+blockid	place	minecraft:crimson_hanging_sign	minecraft:block.nether_wood_hanging_sign.place
+blockid	place	minecraft:netherite_block	minecraft:block.netherite_block.place
+blockid	place	minecraft:netherrack	minecraft:block.netherrack.place
+blockid	place	minecraft:warped_nylium	minecraft:block.nylium.place
+blockid	place	minecraft:packed_mud	minecraft:block.packed_mud.place
+blockid	place	minecraft:pink_petals	minecraft:block.pink_petals.place
+blockid	place	minecraft:pointed_dripstone	minecraft:block.pointed_dripstone.place
+blockid	place	minecraft:polished_deepslate	minecraft:block.polished_deepslate.place
+blockid	place	minecraft:polished_tuff	minecraft:block.polished_tuff.place
+blockid	place	minecraft:powder_snow	minecraft:block.powder_snow.place
+blockid	place	minecraft:resin_bricks	minecraft:block.resin_bricks.place
+blockid	place	minecraft:rooted_dirt	minecraft:block.rooted_dirt.place
+blockid	place	minecraft:crimson_roots	minecraft:block.roots.place
+blockid	place	minecraft:sand	minecraft:block.sand.place
+blockid	place	minecraft:scaffolding	minecraft:block.scaffolding.place
+blockid	place	minecraft:sculk	minecraft:block.sculk.place
+blockid	place	minecraft:sculk_catalyst	minecraft:block.sculk_catalyst.place
+blockid	place	minecraft:sculk_sensor	minecraft:block.sculk_sensor.place
+blockid	place	minecraft:sculk_shrieker	minecraft:block.sculk_shrieker.place
+blockid	place	minecraft:sculk_vein	minecraft:block.sculk_vein.place
+blockid	place	MANUALMAP	minecraft:block.shelf.place
+blockid	place	minecraft:shroomlight	minecraft:block.shroomlight.place
+blockid	place	minecraft:slime_block	minecraft:block.slime_block.place
+blockid	place	minecraft:small_amethyst_bud	minecraft:block.small_amethyst_bud.place
+blockid	place	minecraft:small_dripleaf	minecraft:block.small_dripleaf.place
+blockid	place	minecraft:soul_sand	minecraft:block.soul_sand.place
+blockid	place	minecraft:soul_soil	minecraft:block.soul_soil.place
+blockid	place	minecraft:spawner	minecraft:block.spawner.place
+blockid	place	minecraft:sponge	minecraft:block.sponge.place
+blockid	place	minecraft:spore_blossom	minecraft:block.spore_blossom.place
+blockid	place	minecraft:attached_pumpkin_stem	minecraft:block.stem.place
+blockid	place	minecraft:stone	minecraft:block.stone.place
+blockid	place	minecraft:sulfur_spike	minecraft:block.sulfur_spike.place
+blockid	place	minecraft:suspicious_gravel	minecraft:block.suspicious_gravel.place
+blockid	place	minecraft:suspicious_sand	minecraft:block.suspicious_sand.place
+blockid	place	minecraft:sweet_berry_bush	minecraft:block.sweet_berry_bush.place
+blockid	place	minecraft:trial_spawner	minecraft:block.trial_spawner.place
+blockid	place	minecraft:tuff	minecraft:block.tuff.place
+blockid	place	minecraft:tuff_bricks	minecraft:block.tuff_bricks.place
+blockid	place	minecraft:vault	minecraft:block.vault.place
+blockid	place	minecraft:vine	minecraft:block.vine.place
+blockid	place	minecraft:warped_wart_block	minecraft:block.wart_block.place
+blockid	place	minecraft:weeping_vines	minecraft:block.weeping_vines.place
+blockid	place	minecraft:kelp	minecraft:block.wet_grass.place
+blockid	place	minecraft:wet_sponge	minecraft:block.wet_sponge.place
+blockid	place	minecraft:oak_planks	minecraft:block.wood.place
+blockid	place	minecraft:white_wool	minecraft:block.wool.place
+entity	addchest	minecraft:donkey	minecraft:entity.donkey.chest
+entity	addchest	minecraft:llama	minecraft:entity.llama.chest
+entity	addchest	minecraft:mule	minecraft:entity.mule.chest
+entity	admire	minecraft:strider	minecraft:entity.strider.happy
+entity	ambient	minecraft:allay	minecraft:entity.allay.ambient_without_item
+entity	ambient	minecraft:bat	minecraft:entity.bat.ambient
+entity	ambient	minecraft:bee	minecraft:entity.bee.loop
+entity	ambient	minecraft:blaze	minecraft:entity.blaze.ambient
+entity	ambient	minecraft:cat	minecraft:entity.cat.ambient
+entity	ambient	minecraft:chicken	minecraft:entity.chicken.ambient
+entity	ambient	minecraft:cod	minecraft:entity.cod.ambient
+entity	ambient	minecraft:cow	minecraft:entity.cow.ambient
+entity	ambient	minecraft:dolphin	minecraft:entity.dolphin.ambient
+entity	ambient	minecraft:donkey	minecraft:entity.donkey.ambient
+entity	ambient	minecraft:drowned	minecraft:entity.drowned.ambient
+entity	ambient	minecraft:elder_guardian	minecraft:entity.elder_guardian.ambient
+entity	ambient	minecraft:ender_dragon	minecraft:entity.ender_dragon.ambient
+entity	ambient	minecraft:enderman	minecraft:entity.enderman.ambient
+entity	ambient	minecraft:endermite	minecraft:entity.endermite.ambient
+entity	ambient	minecraft:evoker	minecraft:entity.evoker.ambient
+entity	ambient	minecraft:fox	minecraft:entity.fox.ambient
+entity	ambient	minecraft:frog	minecraft:entity.frog.ambient
+entity	ambient	minecraft:ghast	minecraft:entity.ghast.ambient
+entity	ambient	minecraft:ghastling	minecraft:entity.ghastling.ambient
+entity	ambient	minecraft:guardian	minecraft:entity.guardian.ambient
+entity	ambient	minecraft:happy_ghast	minecraft:entity.happy_ghast.ambient
+entity	ambient	minecraft:horse	minecraft:entity.horse.ambient
+entity	ambient	minecraft:husk	minecraft:entity.husk.ambient
+entity	ambient	minecraft:illusioner	minecraft:entity.illusioner.ambient
+entity	ambient	minecraft:llama	minecraft:entity.llama.ambient
+entity	ambient	minecraft:mule	minecraft:entity.mule.ambient
+entity	ambient	minecraft:ocelot	minecraft:entity.ocelot.ambient
+entity	ambient	minecraft:panda	minecraft:entity.panda.ambient
+entity	ambient	minecraft:parrot	minecraft:entity.parrot.ambient
+entity	ambient	minecraft:phantom	minecraft:entity.phantom.ambient
+entity	ambient	minecraft:pig	minecraft:entity.pig.ambient
+entity	ambient	minecraft:pillager	minecraft:entity.pillager.ambient
+entity	ambient	minecraft:polar_bear	minecraft:entity.polar_bear.ambient
+entity	ambient	minecraft:rabbit	minecraft:entity.rabbit.ambient
+entity	ambient	minecraft:ravager	minecraft:entity.ravager.ambient
+entity	ambient	minecraft:salmon	minecraft:entity.salmon.ambient
+entity	ambient	minecraft:sheep	minecraft:entity.sheep.ambient
+entity	ambient	minecraft:shulker	minecraft:entity.shulker.ambient
+entity	ambient	minecraft:silverfish	minecraft:entity.silverfish.ambient
+entity	ambient	minecraft:skeleton	minecraft:entity.skeleton.ambient
+entity	ambient	minecraft:skeleton_horse	minecraft:entity.skeleton_horse.ambient
+entity	ambient	minecraft:snow_golem	minecraft:entity.snow_golem.ambient
+entity	ambient	minecraft:spider	minecraft:entity.spider.ambient
+entity	ambient	minecraft:squid	minecraft:entity.squid.ambient
+entity	ambient	minecraft:stray	minecraft:entity.stray.ambient
+entity	ambient	minecraft:strider	minecraft:entity.strider.ambient
+entity	ambient	minecraft:tropical_fish	minecraft:entity.tropical_fish.ambient
+entity	ambient	minecraft:turtle	minecraft:entity.turtle.ambient_land
+entity	ambient	minecraft:vex	minecraft:entity.vex.ambient
+entity	ambient	minecraft:vindicator	minecraft:entity.vindicator.ambient
+entity	ambient	minecraft:wandering_trader	minecraft:entity.wandering_trader.ambient
+entity	ambient	minecraft:warden	minecraft:entity.warden.ambient
+entity	ambient	minecraft:witch	minecraft:entity.witch.ambient
+entity	ambient	minecraft:wither	minecraft:entity.wither.ambient
+entity	ambient	minecraft:wither_skeleton	minecraft:entity.wither_skeleton.ambient
+entity	ambient	minecraft:wolf	minecraft:entity.wolf.ambient
+entity	ambient	minecraft:zoglin	minecraft:entity.zoglin.ambient
+entity	ambient	minecraft:zombie	minecraft:entity.zombie.ambient
+entity	ambient	minecraft:zombie_horse	minecraft:entity.zombie_horse.ambient
+entity	ambient	minecraft:zombie_villager	minecraft:entity.zombie_villager.ambient
+entity	ambient	minecraft:zombified_piglin	minecraft:entity.zombified_piglin.ambient
+entity	ambientaggressive	minecraft:bee	minecraft:entity.bee.loop_aggressive
+entity	ambientaggressive	minecraft:panda	minecraft:entity.panda.aggressive_ambient
+entity	ambientbaby	minecraft:cat	minecraft:entity.baby_cat.ambient
+entity	ambientbaby	minecraft:chicken	minecraft:entity.baby_chicken.ambient
+entity	ambientbaby	minecraft:horse	minecraft:entity.baby_horse.ambient
+entity	ambientbaby	minecraft:pig	minecraft:entity.baby_pig.ambient
+entity	ambientbaby	minecraft:polar_bear	minecraft:entity.polar_bear.ambient_baby
+entity	ambientbaby	minecraft:wolf	minecraft:entity.baby_wolf.ambient
+entity	ambientinwater	minecraft:dolphin	minecraft:entity.dolphin.ambient_water
+entity	ambientinwater	minecraft:drowned	minecraft:entity.drowned.ambient_water
+entity	ambientinwater	minecraft:skeleton_horse	minecraft:entity.skeleton_horse.ambient_water
+entity	ambienttame	minecraft:allay	minecraft:entity.allay.ambient_with_item
+entity	ambientworried	minecraft:panda	minecraft:entity.panda.worried_ambient
+entity	angry	minecraft:warden	minecraft:entity.warden.angry
+entity	angry	minecraft:zombified_piglin	minecraft:entity.zombified_piglin.angry
+entity	armor	minecraft:horse	minecraft:entity.horse.armor
+entity	attack	minecraft:dolphin	minecraft:entity.dolphin.attack
+entity	attack	minecraft:guardian	minecraft:entity.guardian.attack
+entity	attack	minecraft:iron_golem	minecraft:entity.iron_golem.attack
+entity	attack	minecraft:player	minecraft:entity.player.attack.knockback
+entity	attack	minecraft:rabbit	minecraft:entity.rabbit.attack
+entity	attack	minecraft:ravager	minecraft:entity.ravager.attack
+entity	attack	minecraft:slime	minecraft:entity.slime.attack
+entity	attack	minecraft:warden	minecraft:entity.warden.attack_impact
+entity	attack	minecraft:zoglin	minecraft:entity.zoglin.attack
+entity	attack	minecraft:zombie	minecraft:entity.zombie.attack_iron_door
+entity	attackcritical	minecraft:player	minecraft:entity.player.attack.crit
+entity	attacknodamage	minecraft:player	minecraft:entity.player.attack.nodamage
+entity	attackstrong	minecraft:player	minecraft:entity.player.attack.strong
+entity	babydeath	minecraft:cat	minecraft:entity.baby_cat.death
+entity	babydeath	minecraft:chicken	minecraft:entity.baby_chicken.death
+entity	babydeath	minecraft:pig	minecraft:entity.baby_pig.death
+entity	babydeath	minecraft:turtle	minecraft:entity.turtle.death_baby
+entity	babydeath	minecraft:wolf	minecraft:entity.baby_wolf.death
+entity	babyhurt	minecraft:cat	minecraft:entity.baby_cat.hurt
+entity	babyhurt	minecraft:chicken	minecraft:entity.baby_chicken.hurt
+entity	babyhurt	minecraft:horse	minecraft:entity.baby_horse.hurt
+entity	babyhurt	minecraft:pig	minecraft:entity.baby_pig.hurt
+entity	babyhurt	minecraft:turtle	minecraft:entity.turtle.hurt_baby
+entity	babyhurt	minecraft:wolf	minecraft:entity.baby_wolf.hurt
+entity	babystep	minecraft:chicken	minecraft:entity.baby_chicken.step
+entity	babystep	minecraft:horse	minecraft:entity.baby_horse.step
+entity	babystep	minecraft:pig	minecraft:entity.baby_pig.step
+entity	babystep	minecraft:turtle	minecraft:entity.turtle.shamble_baby
+entity	babystep	minecraft:wolf	minecraft:entity.baby_wolf.step
+entity	beehivework	minecraft:bee	minecraft:entity.bee.pollinate
+entity	blast	minecraft:firework_rocket	minecraft:entity.firework_rocket.blast
+entity	blockturtleeggbreak	minecraft:turtle	minecraft:entity.turtle.egg_break
+entity	blockturtleeggbreak	minecraft:zombie	minecraft:entity.zombie.destroy_egg
+entity	blockturtleeggcrack	minecraft:turtle	minecraft:entity.turtle.egg_crack
+entity	blockturtleegghatch	minecraft:turtle	minecraft:entity.turtle.egg_hatch
+entity	bow	minecraft:arrow	minecraft:entity.arrow.shoot
+entity	bowhit	minecraft:arrow	minecraft:entity.arrow.hit
+entity	break	minecraft:item	minecraft:entity.item.break
+entity	break	minecraft:splash_potion	minecraft:entity.splash_potion.break
+entity	breakblock	minecraft:wither	minecraft:entity.wither.break_block
+entity	breakblock	minecraft:zombie	minecraft:entity.zombie.break_wooden_door
+entity	breathe	minecraft:horse	minecraft:entity.horse.breathe
+entity	breathe	minecraft:player	minecraft:entity.player.breath
+entity	bullethit	minecraft:shulker_bullet	minecraft:entity.shulker_bullet.hit
+entity	burp	minecraft:player	minecraft:entity.player.burp
+entity	cantbreed	minecraft:panda	minecraft:entity.panda.cant_breed
+entity	castspell	minecraft:evoker	minecraft:entity.evoker.cast_spell
+entity	castspell	minecraft:illusioner	minecraft:entity.illusioner.cast_spell
+entity	celebrate	minecraft:evoker	minecraft:entity.evoker.celebrate
+entity	celebrate	minecraft:pillager	minecraft:entity.pillager.celebrate
+entity	celebrate	minecraft:ravager	minecraft:entity.ravager.celebrate
+entity	celebrate	minecraft:villager	minecraft:entity.villager.celebrate
+entity	celebrate	minecraft:vindicator	minecraft:entity.vindicator.celebrate
+entity	celebrate	minecraft:witch	minecraft:entity.witch.celebrate
+entity	charge	minecraft:vex	minecraft:entity.vex.charge
+entity	converthusktozombie	minecraft:husk	minecraft:entity.husk.converted_to_zombie
+entity	converttodrowned	minecraft:zombie	minecraft:entity.zombie.converted_to_drowned
+entity	death	minecraft:bat	minecraft:entity.bat.death
+entity	death	minecraft:bee	minecraft:entity.bee.death
+entity	death	minecraft:blaze	minecraft:entity.blaze.death
+entity	death	minecraft:cat	minecraft:entity.cat.death
+entity	death	minecraft:chicken	minecraft:entity.chicken.death
+entity	death	minecraft:cod	minecraft:entity.cod.death
+entity	death	minecraft:cow	minecraft:entity.cow.death
+entity	death	minecraft:creeper	minecraft:entity.creeper.death
+entity	death	minecraft:dolphin	minecraft:entity.dolphin.death
+entity	death	minecraft:donkey	minecraft:entity.donkey.death
+entity	death	minecraft:drowned	minecraft:entity.drowned.death
+entity	death	minecraft:elder_guardian	minecraft:entity.elder_guardian.death
+entity	death	minecraft:ender_dragon	minecraft:entity.ender_dragon.death
+entity	death	minecraft:ender_eye	minecraft:entity.ender_eye.death
+entity	death	minecraft:enderman	minecraft:entity.enderman.death
+entity	death	minecraft:endermite	minecraft:entity.endermite.death
+entity	death	minecraft:evoker	minecraft:entity.evoker.death
+entity	death	minecraft:fox	minecraft:entity.fox.death
+entity	death	minecraft:generic	minecraft:entity.generic.death
+entity	death	minecraft:ghast	minecraft:entity.ghast.death
+entity	death	minecraft:ghastling	minecraft:entity.ghastling.death
+entity	death	minecraft:guardian	minecraft:entity.guardian.death
+entity	death	minecraft:happy_ghast	minecraft:entity.happy_ghast.death
+entity	death	minecraft:hoglin	minecraft:entity.hoglin.death
+entity	death	minecraft:horse	minecraft:entity.horse.death
+entity	death	minecraft:hostile	minecraft:entity.hostile.death
+entity	death	minecraft:husk	minecraft:entity.husk.death
+entity	death	minecraft:illusioner	minecraft:entity.illusioner.death
+entity	death	minecraft:iron_golem	minecraft:entity.iron_golem.death
+entity	death	minecraft:llama	minecraft:entity.llama.death
+entity	death	minecraft:magma_cube	minecraft:entity.magma_cube.death
+entity	death	minecraft:mule	minecraft:entity.mule.death
+entity	death	minecraft:ocelot	minecraft:entity.ocelot.death
+entity	death	minecraft:panda	minecraft:entity.panda.death
+entity	death	minecraft:parrot	minecraft:entity.parrot.death
+entity	death	minecraft:phantom	minecraft:entity.phantom.death
+entity	death	minecraft:pillager	minecraft:entity.pillager.death
+entity	death	minecraft:player	minecraft:entity.player.death
+entity	death	minecraft:polar_bear	minecraft:entity.polar_bear.death
+entity	death	minecraft:puffer_fish	minecraft:entity.puffer_fish.death
+entity	death	minecraft:rabbit	minecraft:entity.rabbit.death
+entity	death	minecraft:ravager	minecraft:entity.ravager.death
+entity	death	minecraft:salmon	minecraft:entity.salmon.death
+entity	death	minecraft:sheep	minecraft:entity.sheep.death
+entity	death	minecraft:shulker	minecraft:entity.shulker.death
+entity	death	minecraft:silverfish	minecraft:entity.silverfish.death
+entity	death	minecraft:skeleton	minecraft:entity.skeleton.death
+entity	death	minecraft:skeleton_horse	minecraft:entity.skeleton_horse.death
+entity	death	minecraft:slime	minecraft:entity.slime.death
+entity	death	minecraft:snow_golem	minecraft:entity.snow_golem.death
+entity	death	minecraft:spider	minecraft:entity.spider.death
+entity	death	minecraft:squid	minecraft:entity.squid.death
+entity	death	minecraft:stray	minecraft:entity.stray.death
+entity	death	minecraft:strider	minecraft:entity.strider.death
+entity	death	minecraft:tropical_fish	minecraft:entity.tropical_fish.death
+entity	death	minecraft:turtle	minecraft:entity.turtle.death
+entity	death	minecraft:vex	minecraft:entity.vex.death
+entity	death	minecraft:villager	minecraft:entity.villager.death
+entity	death	minecraft:vindicator	minecraft:entity.vindicator.death
+entity	death	minecraft:wandering_trader	minecraft:entity.wandering_trader.death
+entity	death	minecraft:witch	minecraft:entity.witch.death
+entity	death	minecraft:wither	minecraft:entity.wither.death
+entity	death	minecraft:wither_skeleton	minecraft:entity.wither_skeleton.death
+entity	death	minecraft:wolf	minecraft:entity.wolf.death
+entity	death	minecraft:zoglin	minecraft:entity.zoglin.death
+entity	death	minecraft:zombie	minecraft:entity.zombie.death
+entity	death	minecraft:zombie_horse	minecraft:entity.zombie_horse.death
+entity	death	minecraft:zombie_villager	minecraft:entity.zombie_villager.death
+entity	death	minecraft:zombified_piglin	minecraft:entity.zombified_piglin.death
+entity	deathinwater	minecraft:drowned	minecraft:entity.drowned.death_water
+entity	deathminvolume	minecraft:magma_cube	minecraft:entity.magma_cube.death_small
+entity	deathminvolume	minecraft:slime	minecraft:entity.slime.death_small
+entity	drink	minecraft:generic	minecraft:entity.generic.drink
+entity	drink	minecraft:wandering_trader	minecraft:entity.wandering_trader.drink_milk
+entity	drink	minecraft:witch	minecraft:entity.witch.drink
+entity	eat	minecraft:cat	minecraft:entity.cat.eat
+entity	eat	minecraft:dolphin	minecraft:entity.dolphin.eat
+entity	eat	minecraft:fox	minecraft:entity.fox.eat
+entity	eat	minecraft:frog	minecraft:entity.frog.eat
+entity	eat	minecraft:generic	minecraft:entity.generic.eat
+entity	eat	minecraft:horse	minecraft:entity.horse.eat
+entity	eat	minecraft:llama	minecraft:entity.llama.eat
+entity	eat	minecraft:mooshroom	minecraft:entity.mooshroom.eat
+entity	eat	minecraft:panda	minecraft:entity.panda.eat
+entity	eat	minecraft:parrot	minecraft:entity.parrot.eat
+entity	eat	minecraft:strider	minecraft:entity.strider.eat
+entity	elderguardiancurse	minecraft:elder_guardian	minecraft:entity.elder_guardian.curse
+entity	explode	minecraft:dragon_fireball	minecraft:entity.dragon_fireball.explode
+entity	explode	minecraft:lightning_bolt	minecraft:entity.lightning_bolt.impact
+entity	explode	minecraft:primed_tnt	minecraft:entity.generic.explode
+entity	extinguishfire	minecraft:generic	minecraft:entity.generic.extinguish_fire
+entity	fallbig	minecraft:generic	minecraft:entity.generic.big_fall
+entity	fallbig	minecraft:hostile	minecraft:entity.hostile.big_fall
+entity	fallbig	minecraft:player	minecraft:entity.player.big_fall
+entity	fallsmall	minecraft:generic	minecraft:entity.generic.small_fall
+entity	fallsmall	minecraft:hostile	minecraft:entity.hostile.small_fall
+entity	fallsmall	minecraft:player	minecraft:entity.player.small_fall
+entity	fang	minecraft:evoker_fangs	minecraft:entity.evoker_fangs.attack
+entity	fire	minecraft:blaze	minecraft:entity.blaze.burn
+entity	flap	minecraft:ender_dragon	minecraft:entity.ender_dragon.flap
+entity	flap	minecraft:phantom	minecraft:entity.phantom.flap
+entity	flop	minecraft:cod	minecraft:entity.cod.flop
+entity	flop	minecraft:elder_guardian	minecraft:entity.elder_guardian.flop
+entity	flop	minecraft:guardian	minecraft:entity.guardian.flop
+entity	flop	minecraft:puffer_fish	minecraft:entity.puffer_fish.flop
+entity	flop	minecraft:salmon	minecraft:entity.salmon.flop
+entity	flop	minecraft:tropical_fish	minecraft:entity.tropical_fish.flop
+entity	fly	minecraft:parrot	minecraft:entity.parrot.fly
+entity	fuse	minecraft:creeper	minecraft:entity.creeper.primed
+entity	gallop	minecraft:horse	minecraft:entity.horse.gallop
+entity	gallop	minecraft:skeleton_horse	minecraft:entity.skeleton_horse.gallop_water
+entity	growl	minecraft:ender_dragon	minecraft:entity.ender_dragon.growl
+entity	growl	minecraft:wolf	minecraft:entity.wolf.growl
+entity	haggle	minecraft:villager	minecraft:entity.villager.ambient
+entity	haggle	minecraft:wandering_trader	minecraft:entity.wandering_trader.trade
+entity	haggleidle	minecraft:wandering_trader	minecraft:entity.wandering_trader.disappeared
+entity	haggleno	minecraft:villager	minecraft:entity.villager.no
+entity	haggleno	minecraft:wandering_trader	minecraft:entity.wandering_trader.no
+entity	haggleyes	minecraft:villager	minecraft:entity.villager.yes
+entity	haggleyes	minecraft:wandering_trader	minecraft:entity.wandering_trader.yes
+entity	heartbeat	minecraft:warden	minecraft:entity.warden.heartbeat
+entity	hoglinconverttozombie	minecraft:hoglin	minecraft:entity.hoglin.converted_to_zombified
+entity	hurt	minecraft:bat	minecraft:entity.bat.hurt
+entity	hurt	minecraft:bee	minecraft:entity.bee.hurt
+entity	hurt	minecraft:blaze	minecraft:entity.blaze.hurt
+entity	hurt	minecraft:cat	minecraft:entity.cat.hurt
+entity	hurt	minecraft:chicken	minecraft:entity.chicken.hurt
+entity	hurt	minecraft:cod	minecraft:entity.cod.hurt
+entity	hurt	minecraft:cow	minecraft:entity.cow.hurt
+entity	hurt	minecraft:creeper	minecraft:entity.creeper.hurt
+entity	hurt	minecraft:dolphin	minecraft:entity.dolphin.hurt
+entity	hurt	minecraft:donkey	minecraft:entity.donkey.hurt
+entity	hurt	minecraft:drowned	minecraft:entity.drowned.hurt
+entity	hurt	minecraft:elder_guardian	minecraft:entity.elder_guardian.hurt
+entity	hurt	minecraft:ender_dragon	minecraft:entity.ender_dragon.hurt
+entity	hurt	minecraft:enderman	minecraft:entity.enderman.hurt
+entity	hurt	minecraft:endermite	minecraft:entity.endermite.hurt
+entity	hurt	minecraft:evoker	minecraft:entity.evoker.hurt
+entity	hurt	minecraft:fox	minecraft:entity.fox.hurt
+entity	hurt	minecraft:generic	minecraft:entity.generic.hurt
+entity	hurt	minecraft:ghast	minecraft:entity.ghast.hurt
+entity	hurt	minecraft:ghastling	minecraft:entity.ghastling.hurt
+entity	hurt	minecraft:guardian	minecraft:entity.guardian.hurt
+entity	hurt	minecraft:happy_ghast	minecraft:entity.happy_ghast.hurt
+entity	hurt	minecraft:hoglin	minecraft:entity.hoglin.hurt
+entity	hurt	minecraft:horse	minecraft:entity.horse.hurt
+entity	hurt	minecraft:hostile	minecraft:entity.hostile.hurt
+entity	hurt	minecraft:husk	minecraft:entity.husk.hurt
+entity	hurt	minecraft:illusioner	minecraft:entity.illusioner.hurt
+entity	hurt	minecraft:iron_golem	minecraft:entity.iron_golem.hurt
+entity	hurt	minecraft:llama	minecraft:entity.llama.hurt
+entity	hurt	minecraft:magma_cube	minecraft:entity.magma_cube.hurt
+entity	hurt	minecraft:mule	minecraft:entity.mule.hurt
+entity	hurt	minecraft:ocelot	minecraft:entity.ocelot.hurt
+entity	hurt	minecraft:panda	minecraft:entity.panda.hurt
+entity	hurt	minecraft:parrot	minecraft:entity.parrot.hurt
+entity	hurt	minecraft:phantom	minecraft:entity.phantom.hurt
+entity	hurt	minecraft:pig	minecraft:entity.pig.hurt
+entity	hurt	minecraft:pillager	minecraft:entity.pillager.hurt
+entity	hurt	minecraft:player	minecraft:entity.player.hurt
+entity	hurt	minecraft:polar_bear	minecraft:entity.polar_bear.hurt
+entity	hurt	minecraft:puffer_fish	minecraft:entity.puffer_fish.hurt
+entity	hurt	minecraft:rabbit	minecraft:entity.rabbit.hurt
+entity	hurt	minecraft:ravager	minecraft:entity.ravager.hurt
+entity	hurt	minecraft:salmon	minecraft:entity.salmon.hurt
+entity	hurt	minecraft:sheep	minecraft:entity.sheep.hurt
+entity	hurt	minecraft:shulker	minecraft:entity.shulker.hurt
+entity	hurt	minecraft:shulker_bullet	minecraft:entity.shulker_bullet.hurt
+entity	hurt	minecraft:silverfish	minecraft:entity.silverfish.hurt
+entity	hurt	minecraft:skeleton	minecraft:entity.skeleton.hurt
+entity	hurt	minecraft:skeleton_horse	minecraft:entity.skeleton_horse.hurt
+entity	hurt	minecraft:slime	minecraft:entity.slime.hurt
+entity	hurt	minecraft:snow_golem	minecraft:entity.snow_golem.hurt
+entity	hurt	minecraft:spider	minecraft:entity.spider.hurt
+entity	hurt	minecraft:squid	minecraft:entity.squid.hurt
+entity	hurt	minecraft:stray	minecraft:entity.stray.hurt
+entity	hurt	minecraft:strider	minecraft:entity.strider.hurt
+entity	hurt	minecraft:tropical_fish	minecraft:entity.tropical_fish.hurt
+entity	hurt	minecraft:turtle	minecraft:entity.turtle.hurt
+entity	hurt	minecraft:vex	minecraft:entity.vex.hurt
+entity	hurt	minecraft:villager	minecraft:entity.villager.hurt
+entity	hurt	minecraft:vindicator	minecraft:entity.vindicator.hurt
+entity	hurt	minecraft:wandering_trader	minecraft:entity.wandering_trader.hurt
+entity	hurt	minecraft:witch	minecraft:entity.witch.hurt
+entity	hurt	minecraft:wither	minecraft:entity.wither.hurt
+entity	hurt	minecraft:wither_skeleton	minecraft:entity.wither_skeleton.hurt
+entity	hurt	minecraft:wolf	minecraft:entity.wolf.hurt
+entity	hurt	minecraft:zoglin	minecraft:entity.zoglin.hurt
+entity	hurt	minecraft:zombie	minecraft:entity.zombie.hurt
+entity	hurt	minecraft:zombie_horse	minecraft:entity.zombie_horse.hurt
+entity	hurt	minecraft:zombie_villager	minecraft:entity.zombie_villager.hurt
+entity	hurt	minecraft:zombified_piglin	minecraft:entity.zombified_piglin.hurt
+entity	hurtinwater	minecraft:drowned	minecraft:entity.drowned.hurt_water
+entity	hurtinwater	minecraft:player	minecraft:entity.player.hurt_drown
+entity	imitateblaze	minecraft:parrot	minecraft:entity.parrot.imitate.blaze
+entity	imitatebogged	minecraft:parrot	minecraft:entity.parrot.imitate.bogged
+entity	imitatebreeze	minecraft:parrot	minecraft:entity.parrot.imitate.breeze
+entity	imitatecreaking	minecraft:parrot	minecraft:entity.parrot.imitate.creaking
+entity	imitatecreeper	minecraft:parrot	minecraft:entity.parrot.imitate.creeper
+entity	imitatedrowned	minecraft:parrot	minecraft:entity.parrot.imitate.drowned
+entity	imitateelderguardian	minecraft:parrot	minecraft:entity.parrot.imitate.elder_guardian
+entity	imitateenderdragon	minecraft:parrot	minecraft:entity.parrot.imitate.ender_dragon
+entity	imitateendermite	minecraft:parrot	minecraft:entity.parrot.imitate.endermite
+entity	imitateevocationillager	minecraft:parrot	minecraft:entity.parrot.imitate.evoker
+entity	imitateghast	minecraft:parrot	minecraft:entity.parrot.imitate.ghast
+entity	imitatehusk	minecraft:parrot	minecraft:entity.parrot.imitate.husk
+entity	imitateillusionillager	minecraft:parrot	minecraft:entity.parrot.imitate.illusioner
+entity	imitatemagmacube	minecraft:parrot	minecraft:entity.parrot.imitate.magma_cube
+entity	imitateshulker	minecraft:parrot	minecraft:entity.parrot.imitate.shulker
+entity	imitatesilverfish	minecraft:parrot	minecraft:entity.parrot.imitate.silverfish
+entity	imitateskeleton	minecraft:parrot	minecraft:entity.parrot.imitate.skeleton
+entity	imitateslime	minecraft:parrot	minecraft:entity.parrot.imitate.slime
+entity	imitatespider	minecraft:parrot	minecraft:entity.parrot.imitate.spider
+entity	imitatestray	minecraft:parrot	minecraft:entity.parrot.imitate.stray
+entity	imitatevex	minecraft:parrot	minecraft:entity.parrot.imitate.vex
+entity	imitatevindicationillager	minecraft:parrot	minecraft:entity.parrot.imitate.vindicator
+entity	imitatewitch	minecraft:parrot	minecraft:entity.parrot.imitate.witch
+entity	imitatewither	minecraft:parrot	minecraft:entity.parrot.imitate.wither
+entity	imitatewitherskeleton	minecraft:parrot	minecraft:entity.parrot.imitate.wither_skeleton
+entity	imitatezombie	minecraft:parrot	minecraft:entity.parrot.imitate.zombie
+entity	imitatezombievillager	minecraft:parrot	minecraft:entity.parrot.imitate.zombie_villager
+entity	itemgiven	minecraft:allay	minecraft:entity.allay.item_given
+entity	itemtaken	minecraft:allay	minecraft:entity.allay.item_taken
+entity	itemthrown	minecraft:allay	minecraft:entity.allay.item_thrown
+entity	jump	minecraft:dolphin	minecraft:entity.dolphin.jump
+entity	jump	minecraft:donkey	minecraft:entity.donkey.jump
+entity	jump	minecraft:horse	minecraft:entity.horse.jump
+entity	jump	minecraft:magma_cube	minecraft:entity.magma_cube.jump
+entity	jump	minecraft:rabbit	minecraft:entity.rabbit.jump
+entity	jump	minecraft:skeleton_horse	minecraft:entity.skeleton_horse.jump_water
+entity	jump	minecraft:slime	minecraft:entity.slime.jump
+entity	jumptoblock	minecraft:frog	minecraft:entity.frog.long_jump
+entity	land	minecraft:horse	minecraft:entity.horse.land
+entity	largeblast	minecraft:firework_rocket	minecraft:entity.firework_rocket.large_blast
+entity	launch	minecraft:ender_eye	minecraft:entity.ender_eye.launch
+entity	launch	minecraft:firework_rocket	minecraft:entity.firework_rocket.launch
+entity	layspawn	minecraft:frog	minecraft:entity.frog.lay_spawn
+entity	levelup	minecraft:player	minecraft:entity.player.levelup
+entity	listening	minecraft:warden	minecraft:entity.warden.listening
+entity	listeningangry	minecraft:warden	minecraft:entity.warden.listening_angry
+entity	mad	minecraft:donkey	minecraft:entity.donkey.angry
+entity	mad	minecraft:horse	minecraft:entity.horse.angry
+entity	mad	minecraft:llama	minecraft:entity.llama.angry
+entity	milk	minecraft:cow	minecraft:entity.cow.milk
+entity	milk	minecraft:mooshroom	minecraft:entity.mooshroom.milk
+entity	milksuspiciously	minecraft:mooshroom	minecraft:entity.mooshroom.suspicious_milk
+entity	mobarmorstandplace	minecraft:armor_stand	minecraft:entity.armor_stand.place
+entity	mobwarning	minecraft:ghast	minecraft:entity.ghast.warn
+entity	mobwarning	minecraft:polar_bear	minecraft:entity.polar_bear.warning
+entity	mooshroomconvert	minecraft:mooshroom	minecraft:entity.mooshroom.convert
+entity	panic	minecraft:strider	minecraft:entity.strider.retreat
+entity	pant	minecraft:wolf	minecraft:entity.wolf.pant
+entity	pigdeath	minecraft:pig	minecraft:entity.pig.death
+entity	pop	minecraft:chicken	minecraft:entity.chicken.egg
+entity	prepareattack	minecraft:evoker	minecraft:entity.evoker.prepare_attack
+entity	preparesummon	minecraft:evoker	minecraft:entity.evoker.prepare_summon
+entity	preparewololo	minecraft:evoker	minecraft:entity.evoker.prepare_wololo
+entity	presneeze	minecraft:panda	minecraft:entity.panda.pre_sneeze
+entity	purr	minecraft:cat	minecraft:entity.baby_cat.purr
+entity	purreow	minecraft:cat	minecraft:entity.baby_cat.purreow
+entity	remedy	minecraft:zombie_villager	minecraft:entity.zombie_villager.converted
+entity	retreat	minecraft:hoglin	minecraft:entity.hoglin.retreat
+entity	roar	minecraft:ravager	minecraft:entity.ravager.roar
+entity	saddle	minecraft:horse	minecraft:entity.horse.saddle
+entity	saddle	minecraft:pig	minecraft:entity.pig.saddle
+entity	saddle	minecraft:strider	minecraft:entity.strider.saddle
+entity	screech	minecraft:enderman	minecraft:entity.enderman.scream
+entity	screech	minecraft:fox	minecraft:entity.fox.screech
+entity	screech	minecraft:ghast	minecraft:entity.ghast.scream
+entity	shake	minecraft:wolf	minecraft:entity.wolf.shake
+entity	shear	minecraft:mooshroom	minecraft:entity.mooshroom.shear
+entity	shear	minecraft:sheep	minecraft:entity.sheep.shear
+entity	shoot	minecraft:blaze	minecraft:entity.blaze.shoot
+entity	shoot	minecraft:drowned	minecraft:entity.drowned.shoot
+entity	shoot	minecraft:ender_dragon	minecraft:entity.ender_dragon.shoot
+entity	shoot	minecraft:firework_rocket	minecraft:entity.firework_rocket.shoot
+entity	shoot	minecraft:ghast	minecraft:entity.ghast.shoot
+entity	shoot	minecraft:llama	minecraft:entity.llama.spit
+entity	shoot	minecraft:shulker	minecraft:entity.shulker.shoot
+entity	shoot	minecraft:skeleton	minecraft:entity.skeleton.shoot
+entity	shoot	minecraft:snow_golem	minecraft:entity.snow_golem.shoot
+entity	shoot	minecraft:wither	minecraft:entity.wither.shoot
+entity	shulkerclose	minecraft:shulker	minecraft:entity.shulker.close
+entity	shulkeropen	minecraft:shulker	minecraft:entity.shulker.open
+entity	sleep	minecraft:fox	minecraft:entity.fox.sleep
+entity	sneeze	minecraft:panda	minecraft:entity.panda.sneeze
+entity	sonicboom	minecraft:warden	minecraft:entity.warden.sonic_boom
+entity	soniccharge	minecraft:warden	minecraft:entity.warden.sonic_charge
+entity	spawn	minecraft:ghastling	minecraft:entity.ghastling.spawn
+entity	spawn	minecraft:wither	minecraft:entity.wither.spawn
+entity	splash	minecraft:dolphin	minecraft:entity.dolphin.splash
+entity	splash	minecraft:fishing_hook	minecraft:entity.fishing_bobber.splash
+entity	splash	minecraft:generic	minecraft:entity.generic.splash
+entity	splash	minecraft:hostile	minecraft:entity.hostile.splash
+entity	splash	minecraft:player	minecraft:entity.player.splash
+entity	squishbig	minecraft:magma_cube	minecraft:entity.magma_cube.squish
+entity	squishbig	minecraft:slime	minecraft:entity.slime.squish
+entity	squishsmall	minecraft:magma_cube	minecraft:entity.magma_cube.squish_small
+entity	squishsmall	minecraft:slime	minecraft:entity.slime.squish_small
+entity	stare	minecraft:enderman	minecraft:entity.enderman.stare
+entity	step	minecraft:chicken	minecraft:entity.chicken.step
+entity	step	minecraft:cow	minecraft:entity.cow.step
+entity	step	minecraft:drowned	minecraft:entity.drowned.step
+entity	step	minecraft:endermite	minecraft:entity.endermite.step
+entity	step	minecraft:frog	minecraft:entity.frog.step
+entity	step	minecraft:hoglin	minecraft:entity.hoglin.step
+entity	step	minecraft:horse	minecraft:entity.horse.step
+entity	step	minecraft:husk	minecraft:entity.husk.step
+entity	step	minecraft:iron_golem	minecraft:entity.iron_golem.step
+entity	step	minecraft:llama	minecraft:entity.llama.step
+entity	step	minecraft:panda	minecraft:entity.panda.step
+entity	step	minecraft:parrot	minecraft:entity.parrot.step
+entity	step	minecraft:pig	minecraft:entity.pig.step
+entity	step	minecraft:polar_bear	minecraft:entity.polar_bear.step
+entity	step	minecraft:ravager	minecraft:entity.ravager.step
+entity	step	minecraft:sheep	minecraft:entity.sheep.step
+entity	step	minecraft:silverfish	minecraft:entity.silverfish.step
+entity	step	minecraft:skeleton	minecraft:entity.skeleton.step
+entity	step	minecraft:skeleton_horse	minecraft:entity.skeleton_horse.step_water
+entity	step	minecraft:spider	minecraft:entity.spider.step
+entity	step	minecraft:stray	minecraft:entity.stray.step
+entity	step	minecraft:strider	minecraft:entity.strider.step
+entity	step	minecraft:turtle	minecraft:entity.turtle.shamble
+entity	step	minecraft:wither_skeleton	minecraft:entity.wither_skeleton.step
+entity	step	minecraft:wolf	minecraft:entity.wolf.step
+entity	step	minecraft:zoglin	minecraft:entity.zoglin.step
+entity	step	minecraft:zombie	minecraft:entity.zombie.step
+entity	step	minecraft:zombie_villager	minecraft:entity.zombie_villager.step
+entity	steplava	minecraft:strider	minecraft:entity.strider.step_lava
+entity	stun	minecraft:ravager	minecraft:entity.ravager.stunned
+entity	sweetberrybushhurt	minecraft:player	minecraft:entity.player.hurt_sweet_berry_bush
+entity	swim	minecraft:dolphin	minecraft:entity.dolphin.swim
+entity	swim	minecraft:drowned	minecraft:entity.drowned.swim
+entity	swim	minecraft:fish	minecraft:entity.fish.swim
+entity	swim	minecraft:generic	minecraft:entity.generic.swim
+entity	swim	minecraft:hostile	minecraft:entity.hostile.swim
+entity	swim	minecraft:nautilus	minecraft:entity.nautilus.swim
+entity	swim	minecraft:player	minecraft:entity.player.swim
+entity	swim	minecraft:skeleton_horse	minecraft:entity.skeleton_horse.swim
+entity	swim	minecraft:turtle	minecraft:entity.turtle.swim
+entity	swoop	minecraft:phantom	minecraft:entity.phantom.swoop
+entity	takeoff	minecraft:bat	minecraft:entity.bat.takeoff
+entity	teleport	minecraft:shulker	minecraft:entity.shulker.teleport
+entity	throw	minecraft:experience_bottle	minecraft:entity.experience_bottle.throw
+entity	throw	minecraft:fishing_bobber	minecraft:entity.fishing_bobber.throw
+entity	throw	minecraft:lingering_potion	minecraft:entity.lingering_potion.throw
+entity	throw	minecraft:player	minecraft:entity.egg.throw
+entity	throw	minecraft:splash_potion	minecraft:entity.splash_potion.throw
+entity	throw	minecraft:witch	minecraft:entity.witch.throw
+entity	thunder	minecraft:lightning_bolt	minecraft:entity.lightning_bolt.thunder
+entity	tongue	minecraft:frog	minecraft:entity.frog.tongue
+entity	twinkle	minecraft:firework_rocket	minecraft:entity.firework_rocket.twinkle
+entity	unfect	minecraft:zombie_villager	minecraft:entity.zombie_villager.cure
+entity	wardennearbyclose	minecraft:warden	minecraft:entity.warden.nearby_close
+entity	wardennearbycloser	minecraft:warden	minecraft:entity.warden.nearby_closer
+entity	wardennearbyclosest	minecraft:warden	minecraft:entity.warden.nearby_closest
+entity	whine	minecraft:wolf	minecraft:entity.wolf.whine
+named	ambient.basalt_deltas.additions		minecraft:ambient.basalt_deltas.additions
+named	ambient.basalt_deltas.loop		minecraft:ambient.basalt_deltas.loop
+named	ambient.basalt_deltas.mood		minecraft:ambient.basalt_deltas.mood
+named	ambient.candle		minecraft:block.candle.ambient
+named	ambient.cave		minecraft:ambient.cave
+named	ambient.crimson_forest.additions		minecraft:ambient.crimson_forest.additions
+named	ambient.crimson_forest.loop		minecraft:ambient.crimson_forest.loop
+named	ambient.crimson_forest.mood		minecraft:ambient.crimson_forest.mood
+named	ambient.nether_wastes.additions		minecraft:ambient.nether_wastes.additions
+named	ambient.nether_wastes.loop		minecraft:ambient.nether_wastes.loop
+named	ambient.nether_wastes.mood		minecraft:ambient.nether_wastes.mood
+named	ambient.soulsand_valley.additions		minecraft:ambient.soul_sand_valley.additions
+named	ambient.soulsand_valley.loop		minecraft:ambient.soul_sand_valley.loop
+named	ambient.soulsand_valley.mood		minecraft:ambient.soul_sand_valley.mood
+named	ambient.underwater.enter		minecraft:ambient.underwater.enter
+named	ambient.underwater.exit		minecraft:ambient.underwater.exit
+named	ambient.underwater.loop		minecraft:ambient.underwater.loop
+named	ambient.warped_forest.additions		minecraft:ambient.warped_forest.additions
+named	ambient.warped_forest.loop		minecraft:ambient.warped_forest.loop
+named	ambient.warped_forest.mood		minecraft:ambient.warped_forest.mood
+named	ambient.weather.lightning.impact		minecraft:entity.lightning_bolt.impact
+named	ambient.weather.rain		minecraft:weather.rain
+named	ambient.weather.the_end_light_flash		minecraft:weather.end_flash
+named	ambient.weather.thunder		minecraft:entity.lightning_bolt.thunder
+named	apply_effect.bad_omen		minecraft:event.mob_effect.bad_omen
+named	apply_effect.raid_omen		minecraft:event.mob_effect.raid_omen
+named	apply_effect.trial_omen		minecraft:event.mob_effect.trial_omen
+named	armor.break_wolf		minecraft:item.wolf_armor.break
+named	armor.crack_wolf		minecraft:item.wolf_armor.crack
+named	armor.damage_wolf		minecraft:item.wolf_armor.damage
+named	armor.equip_chain		minecraft:item.armor.equip_chain
+named	armor.equip_copper		minecraft:item.armor.equip_copper
+named	armor.equip_diamond		minecraft:item.armor.equip_diamond
+named	armor.equip_elytra		minecraft:item.armor.equip_elytra
+named	armor.equip_generic		minecraft:item.armor.equip_generic
+named	armor.equip_gold		minecraft:item.armor.equip_gold
+named	armor.equip_iron		minecraft:item.armor.equip_iron
+named	armor.equip_leather		minecraft:item.armor.equip_leather
+named	armor.equip_netherite		minecraft:item.armor.equip_netherite
+named	armor.equip_wolf		minecraft:item.armor.equip_wolf
+named	armor.repair_wolf		minecraft:item.wolf_armor.repair
+named	armor.unequip_wolf		minecraft:item.armor.unequip_wolf
+named	beacon.activate		minecraft:block.beacon.activate
+named	beacon.ambient		minecraft:block.beacon.ambient
+named	beacon.deactivate		minecraft:block.beacon.deactivate
+named	beacon.power		minecraft:block.beacon.power_select
+named	block.bamboo.break		minecraft:block.bamboo.break
+named	block.bamboo.fall		minecraft:block.bamboo.fall
+named	block.bamboo.hit		minecraft:block.bamboo.hit
+named	block.bamboo.place		minecraft:block.bamboo.place
+named	block.bamboo.step		minecraft:block.bamboo.step
+named	block.bamboo_sapling.break		minecraft:block.bamboo_sapling.break
+named	block.bamboo_sapling.place		minecraft:block.bamboo_sapling.place
+named	block.barrel.close		minecraft:block.barrel.close
+named	block.barrel.open		minecraft:block.barrel.open
+named	block.beehive.drip		minecraft:block.beehive.drip
+named	block.beehive.enter		minecraft:block.beehive.enter
+named	block.beehive.exit		minecraft:block.beehive.exit
+named	block.beehive.shear		minecraft:block.beehive.shear
+named	block.beehive.work		minecraft:block.beehive.work
+named	block.bell.hit		minecraft:block.bell.resonate
+named	block.blastfurnace.fire_crackle		minecraft:block.blastfurnace.fire_crackle
+named	block.cactus_flower.break		minecraft:block.cactus_flower.break
+named	block.cactus_flower.place		minecraft:block.cactus_flower.place
+named	block.campfire.crackle		minecraft:block.campfire.crackle
+named	block.cartography_table.use		minecraft:entity.villager.work_cartographer
+named	block.cave_vines.place		minecraft:block.cave_vines.place
+named	block.chorusflower.death		minecraft:block.chorus_flower.death
+named	block.chorusflower.grow		minecraft:block.chorus_flower.grow
+named	block.cinnabar.break		minecraft:block.cinnabar.break
+named	block.cinnabar.fall		minecraft:block.cinnabar.fall
+named	block.cinnabar.hit		minecraft:block.cinnabar.hit
+named	block.cinnabar.place		minecraft:block.cinnabar.place
+named	block.cinnabar.step		minecraft:block.cinnabar.step
+named	block.composter.empty		minecraft:block.composter.empty
+named	block.composter.fill		minecraft:block.composter.fill
+named	block.composter.fill_success		minecraft:block.composter.fill_success
+named	block.composter.ready		minecraft:block.composter.ready
+named	block.copper_bulb.turn_off		minecraft:block.copper_bulb.turn_off
+named	block.copper_bulb.turn_on		minecraft:block.copper_bulb.turn_on
+named	block.copper_chest.closed		minecraft:block.copper_chest.close
+named	block.copper_chest.open		minecraft:block.copper_chest.open
+named	block.copper_chest.oxidized.closed		minecraft:block.copper_chest_oxidized.close
+named	block.copper_chest.oxidized.open		minecraft:block.copper_chest_oxidized.open
+named	block.copper_chest.weathered.closed		minecraft:block.copper_chest_weathered.close
+named	block.copper_chest.weathered.open		minecraft:block.copper_chest_weathered.open
+named	block.copper_golem_statue.break		minecraft:block.copper_golem_statue.break
+named	block.copper_golem_statue.fall		minecraft:block.copper_golem_statue.fall
+named	block.copper_golem_statue.hit		minecraft:block.copper_golem_statue.hit
+named	block.copper_golem_statue.place		minecraft:block.copper_golem_statue.place
+named	block.copper_golem_statue.step		minecraft:block.copper_golem_statue.step
+named	block.creaking_heart.ambient		minecraft:block.creaking_heart.idle
+named	block.creaking_heart.break		minecraft:block.creaking_heart.break
+named	block.creaking_heart.fall		minecraft:block.creaking_heart.fall
+named	block.creaking_heart.hit		minecraft:block.creaking_heart.hit
+named	block.creaking_heart.place		minecraft:block.creaking_heart.place
+named	block.creaking_heart.spawn_mob		minecraft:block.creaking_heart.spawn
+named	block.creaking_heart.step		minecraft:block.creaking_heart.step
+named	block.creaking_heart.trail		minecraft:block.creaking_heart.hurt
+named	block.deadbush.ambient		minecraft:block.deadbush.idle
+named	block.decorated_pot.insert		minecraft:block.decorated_pot.insert
+named	block.decorated_pot.insert_fail		minecraft:block.decorated_pot.insert_fail
+named	block.dried_ghast.ambient		minecraft:block.dried_ghast.ambient
+named	block.dried_ghast.ambient_water		minecraft:block.dried_ghast.ambient_water
+named	block.dried_ghast.break		minecraft:block.dried_ghast.break
+named	block.dried_ghast.fall		minecraft:block.dried_ghast.fall
+named	block.dried_ghast.place		minecraft:block.dried_ghast.place
+named	block.dried_ghast.place_in_water		minecraft:block.dried_ghast.place_in_water
+named	block.dried_ghast.state_change		minecraft:block.dried_ghast.transition
+named	block.dried_ghast.step		minecraft:block.dried_ghast.step
+named	block.dry_grass.ambient.attached		minecraft:block.dry_grass.ambient
+named	block.enchanting_table.use		minecraft:block.enchantment_table.use
+named	block.end_portal.spawn		minecraft:block.end_portal.spawn
+named	block.end_portal_frame.fill		minecraft:block.end_portal_frame.fill
+named	block.eyeblossom.ambient		minecraft:block.eyeblossom.idle
+named	block.eyeblossom.close		minecraft:block.eyeblossom.close
+named	block.eyeblossom.close_long		minecraft:block.eyeblossom.close_long
+named	block.eyeblossom.open		minecraft:block.eyeblossom.open
+named	block.eyeblossom.open_long		minecraft:block.eyeblossom.open_long
+named	block.firefly_bush.ambient		minecraft:block.firefly_bush.idle
+named	block.furnace.lit		minecraft:block.furnace.fire_crackle
+named	block.grindstone.use		minecraft:block.grindstone.use
+named	block.lantern.break		minecraft:block.lantern.break
+named	block.lantern.fall		minecraft:block.lantern.fall
+named	block.lantern.hit		minecraft:block.lantern.hit
+named	block.lantern.place		minecraft:block.lantern.place
+named	block.lantern.step		minecraft:block.lantern.step
+named	block.leaf_litter.break		minecraft:block.leaf_litter.break
+named	block.leaf_litter.place		minecraft:block.leaf_litter.place
+named	block.leaf_litter.step		minecraft:block.leaf_litter.step
+named	block.loom.use		minecraft:entity.villager.work_shepherd
+named	block.mangrove_roots.break		minecraft:block.mangrove_roots.break
+named	block.mangrove_roots.fall		minecraft:block.mangrove_roots.fall
+named	block.mangrove_roots.hit		minecraft:block.mangrove_roots.hit
+named	block.mangrove_roots.place		minecraft:block.mangrove_roots.place
+named	block.mangrove_roots.step		minecraft:block.mangrove_roots.step
+named	block.mob_spawner.break		minecraft:block.spawner.break
+named	block.mob_spawner.step		minecraft:block.spawner.step
+named	block.mud.break		minecraft:block.mud.break
+named	block.mud.fall		minecraft:block.mud.fall
+named	block.mud.hit		minecraft:block.mud.hit
+named	block.mud.place		minecraft:block.mud.place
+named	block.mud.step		minecraft:block.mud.step
+named	block.mud_bricks.break		minecraft:block.mud_bricks.break
+named	block.mud_bricks.fall		minecraft:block.mud_bricks.fall
+named	block.mud_bricks.hit		minecraft:block.mud_bricks.hit
+named	block.mud_bricks.place		minecraft:block.mud_bricks.place
+named	block.mud_bricks.step		minecraft:block.mud_bricks.step
+named	block.muddy_mangrove_roots.break		minecraft:block.muddy_mangrove_roots.break
+named	block.muddy_mangrove_roots.fall		minecraft:block.muddy_mangrove_roots.fall
+named	block.muddy_mangrove_roots.hit		minecraft:block.muddy_mangrove_roots.hit
+named	block.muddy_mangrove_roots.place		minecraft:block.muddy_mangrove_roots.place
+named	block.muddy_mangrove_roots.step		minecraft:block.muddy_mangrove_roots.step
+named	block.packed_mud.break		minecraft:block.packed_mud.break
+named	block.packed_mud.fall		minecraft:block.packed_mud.fall
+named	block.packed_mud.hit		minecraft:block.packed_mud.hit
+named	block.packed_mud.place		minecraft:block.packed_mud.place
+named	block.packed_mud.step		minecraft:block.packed_mud.step
+named	block.pale_hanging_moss.ambient		minecraft:block.pale_hanging_moss.idle
+named	block.poplar_leaves.ambient		minecraft:block.poplar_leaves.ambient
+named	block.poplar_leaves.break		minecraft:block.poplar_leaves.break
+named	block.poplar_leaves.fall		minecraft:block.poplar_leaves.fall
+named	block.poplar_leaves.hit		minecraft:block.poplar_leaves.hit
+named	block.poplar_leaves.place		minecraft:block.poplar_leaves.place
+named	block.poplar_leaves.step		minecraft:block.poplar_leaves.step
+named	block.potent_sulfur.ambient		minecraft:block.potent_sulfur.noxious_gas
+named	block.potent_sulfur.break		minecraft:block.potent_sulfur.break
+named	block.potent_sulfur.fall		minecraft:block.potent_sulfur.fall
+named	block.potent_sulfur.geyser_continuous_eruption_active		minecraft:block.potent_sulfur.geyser_continuous_eruption_active
+named	block.potent_sulfur.geyser_continuous_eruption_start		minecraft:block.potent_sulfur.geyser_continuous_eruption
+named	block.potent_sulfur.geyser_eruption_active		minecraft:block.potent_sulfur.geyser_eruption_active
+named	block.potent_sulfur.geyser_eruption_start		minecraft:block.potent_sulfur.geyser_eruption
+named	block.potent_sulfur.hit		minecraft:block.potent_sulfur.hit
+named	block.potent_sulfur.place		minecraft:block.potent_sulfur.place
+named	block.potent_sulfur.step		minecraft:block.potent_sulfur.step
+named	block.red_shrub.break		minecraft:block.red_shrub.break
+named	block.red_shrub.place		minecraft:block.red_shrub.place
+named	block.resin.break		minecraft:block.resin.break
+named	block.resin.fall		minecraft:block.resin.fall
+named	block.resin.place		minecraft:block.resin.place
+named	block.resin.step		minecraft:block.resin.step
+named	block.resin_brick.break		minecraft:block.resin_bricks.break
+named	block.resin_brick.fall		minecraft:block.resin_bricks.fall
+named	block.resin_brick.hit		minecraft:block.resin_bricks.hit
+named	block.resin_brick.place		minecraft:block.resin_bricks.place
+named	block.resin_brick.step		minecraft:block.resin_bricks.step
+named	block.sand.ambient		minecraft:block.sand.idle
+named	block.scaffolding.break		minecraft:block.scaffolding.break
+named	block.scaffolding.fall		minecraft:block.scaffolding.fall
+named	block.scaffolding.hit		minecraft:block.scaffolding.hit
+named	block.scaffolding.place		minecraft:block.scaffolding.place
+named	block.scaffolding.step		minecraft:block.scaffolding.step
+named	block.shelf.activate		minecraft:block.shelf.activate
+named	block.shelf.break		minecraft:block.shelf.break
+named	block.shelf.deactivate		minecraft:block.shelf.deactivate
+named	block.shelf.multi_swap		minecraft:block.shelf.multi_swap
+named	block.shelf.place_item		minecraft:block.shelf.place_item
+named	block.shelf.single_swap		minecraft:block.shelf.single_swap
+named	block.shelf_mushroom.break		minecraft:block.shelf_mushroom.break
+named	block.shelf_mushroom.fall		minecraft:block.shelf_mushroom.fall
+named	block.shelf_mushroom.place		minecraft:block.shelf_mushroom.place
+named	block.shelf_mushroom.step		minecraft:block.shelf_mushroom.step
+named	block.sign.waxed_interact_fail		minecraft:block.hanging_sign.waxed_interact_fail
+named	block.smoker.smoke		minecraft:block.smoker.smoke
+named	block.sniffer_egg.crack		minecraft:block.sniffer_egg.crack
+named	block.sniffer_egg.hatch		minecraft:block.sniffer_egg.hatch
+named	block.stonecutter.use		minecraft:entity.villager.work_mason
+named	block.straw_bed.break		minecraft:block.straw_bed.break
+named	block.straw_bed.break_leave		minecraft:block.straw_bed.break_leave
+named	block.straw_bed.fall		minecraft:block.straw_bed.fall
+named	block.straw_bed.hit		minecraft:block.straw_bed.hit
+named	block.straw_bed.place		minecraft:block.straw_bed.place
+named	block.straw_bed.step		minecraft:block.straw_bed.step
+named	block.sulfur.break		minecraft:block.sulfur.break
+named	block.sulfur.fall		minecraft:block.sulfur.fall
+named	block.sulfur.hit		minecraft:block.sulfur.hit
+named	block.sulfur.place		minecraft:block.sulfur.place
+named	block.sulfur.step		minecraft:block.sulfur.step
+named	block.sulfur_spike.break		minecraft:block.sulfur_spike.break
+named	block.sulfur_spike.fall		minecraft:block.sulfur_spike.fall
+named	block.sulfur_spike.hit		minecraft:block.sulfur_spike.hit
+named	block.sulfur_spike.land		minecraft:block.sulfur_spike.land
+named	block.sulfur_spike.place		minecraft:block.sulfur_spike.place
+named	block.sulfur_spike.step		minecraft:block.sulfur_spike.step
+named	block.sweet_berry_bush.break		minecraft:block.sweet_berry_bush.break
+named	block.sweet_berry_bush.hurt		minecraft:entity.player.hurt_sweet_berry_bush
+named	block.sweet_berry_bush.place		minecraft:block.sweet_berry_bush.place
+named	block.turtle_egg.break		minecraft:entity.turtle.egg_break
+named	block.turtle_egg.crack		minecraft:entity.turtle.egg_crack
+named	block.turtle_egg.drop		minecraft:entity.turtle.lay_egg
+named	block.weeping_vines.break		minecraft:block.weeping_vines.break
+named	block.weeping_vines.fall		minecraft:block.weeping_vines.fall
+named	block.weeping_vines.hit		minecraft:block.weeping_vines.hit
+named	block.weeping_vines.place		minecraft:block.weeping_vines.place
+named	block.weeping_vines.step		minecraft:block.weeping_vines.step
+named	bloom.sculk_catalyst		minecraft:block.sculk_catalyst.bloom
+named	bottle.dragonbreath		minecraft:item.bottle.fill_dragonbreath
+named	bottle.empty		minecraft:item.bottle.empty
+named	bottle.fill		minecraft:item.bottle.fill
+named	break.amethyst_block		minecraft:block.amethyst_block.break
+named	break.amethyst_cluster		minecraft:block.amethyst_cluster.break
+named	break.azalea		minecraft:block.azalea.break
+named	break.bamboo_wood		minecraft:block.bamboo_wood.break
+named	break.bamboo_wood_hanging_sign		minecraft:block.bamboo_wood_hanging_sign.break
+named	break.big_dripleaf		minecraft:block.big_dripleaf.break
+named	break.calcite		minecraft:block.calcite.break
+named	break.cherry_leaves		minecraft:block.cherry_leaves.break
+named	break.cherry_wood		minecraft:block.cherry_wood.break
+named	break.cherry_wood_hanging_sign		minecraft:block.cherry_wood_hanging_sign.break
+named	break.chiseled_bookshelf		minecraft:block.chiseled_bookshelf.break
+named	break.copper_bulb		minecraft:block.copper_bulb.break
+named	break.copper_grate		minecraft:block.copper_grate.break
+named	break.decorated_pot		minecraft:block.decorated_pot.break
+named	break.dirt_with_roots		minecraft:block.rooted_dirt.break
+named	break.dripstone_block		minecraft:block.dripstone_block.break
+named	break.frog_spawn		minecraft:block.frogspawn.break
+named	break.froglight		minecraft:block.froglight.break
+named	break.hanging_roots		minecraft:block.hanging_roots.break
+named	break.hanging_sign		minecraft:block.hanging_sign.break
+named	break.heavy_core		minecraft:block.heavy_core.break
+named	break.iron		minecraft:block.iron.break
+named	break.large_amethyst_bud		minecraft:block.large_amethyst_bud.break
+named	break.medium_amethyst_bud		minecraft:block.medium_amethyst_bud.break
+named	break.nether_wood		minecraft:block.nether_wood.break
+named	break.nether_wood_hanging_sign		minecraft:block.nether_wood_hanging_sign.break
+named	break.pink_petals		minecraft:block.pink_petals.break
+named	break.pointed_dripstone		minecraft:block.pointed_dripstone.break
+named	break.sculk		minecraft:block.sculk.break
+named	break.sculk_catalyst		minecraft:block.sculk_catalyst.break
+named	break.sculk_sensor		minecraft:block.sculk_sensor.break
+named	break.sculk_shrieker		minecraft:block.sculk_shrieker.break
+named	break.sculk_vein		minecraft:block.sculk_vein.break
+named	break.small_amethyst_bud		minecraft:block.small_amethyst_bud.break
+named	break.sponge		minecraft:block.sponge.break
+named	break.spore_blossom		minecraft:block.spore_blossom.break
+named	break.suspicious_gravel		minecraft:block.suspicious_gravel.break
+named	break.suspicious_sand		minecraft:block.suspicious_sand.break
+named	break.tuff		minecraft:block.polished_tuff.break
+named	break.web		minecraft:block.cobweb.break
+named	break.wet_sponge		minecraft:block.wet_sponge.break
+named	breeze_wind_charge.burst		minecraft:entity.breeze.wind_burst
+named	brush.generic		minecraft:item.brush.brushing.generic
+named	brush.suspicious_gravel		minecraft:item.brush.brushing.gravel
+named	brush.suspicious_sand		minecraft:item.brush.brushing.sand
+named	bubble.down		minecraft:block.bubble_column.whirlpool_ambient
+named	bubble.downinside		minecraft:block.bubble_column.whirlpool_inside
+named	bubble.pop		minecraft:block.bubble_column.bubble_pop
+named	bubble.up		minecraft:block.bubble_column.upwards_ambient
+named	bubble.upinside		minecraft:block.bubble_column.upwards_inside
+named	bucket.empty_fish		minecraft:item.bucket.empty_fish
+named	bucket.empty_lava		minecraft:item.bucket.empty_lava
+named	bucket.empty_powder_snow		minecraft:item.bucket.empty_powder_snow
+named	bucket.empty_water		minecraft:item.bucket.empty
+named	bucket.fill_fish		minecraft:item.bucket.fill_fish
+named	bucket.fill_lava		minecraft:item.bucket.fill_lava
+named	bucket.fill_powder_snow		minecraft:item.bucket.fill_powder_snow
+named	bucket.fill_water		minecraft:item.bucket.fill
+named	bundle.drop_contents		minecraft:item.bundle.drop_contents
+named	bundle.insert		minecraft:item.bundle.insert
+named	bundle.insert_fail		minecraft:item.bundle.insert_fail
+named	bundle.remove_one		minecraft:item.bundle.remove_one
+named	cake.add_candle		minecraft:block.cake.add_candle
+named	cauldron_drip.lava.pointed_dripstone		minecraft:block.pointed_dripstone.drip_lava_into_cauldron
+named	cauldron_drip.water.pointed_dripstone		minecraft:block.pointed_dripstone.drip_water_into_cauldron
+named	charge.sculk		minecraft:block.sculk.charge
+named	chime.amethyst_block		minecraft:block.amethyst_block.chime
+named	click_off.bamboo_wood_button		minecraft:block.bamboo_wood_button.click_off
+named	click_off.bamboo_wood_pressure_plate		minecraft:block.bamboo_wood_pressure_plate.click_off
+named	click_off.cherry_wood_button		minecraft:block.cherry_wood_button.click_off
+named	click_off.cherry_wood_pressure_plate		minecraft:block.cherry_wood_pressure_plate.click_off
+named	click_off.metal_pressure_plate		minecraft:block.metal_pressure_plate.click_off
+named	click_off.nether_wood_button		minecraft:block.nether_wood_button.click_off
+named	click_off.nether_wood_pressure_plate		minecraft:block.nether_wood_pressure_plate.click_off
+named	click_off.stone_pressure_plate		minecraft:block.stone_pressure_plate.click_off
+named	click_off.wooden_pressure_plate		minecraft:block.wooden_pressure_plate.click_off
+named	click_on.bamboo_wood_button		minecraft:block.bamboo_wood_button.click_on
+named	click_on.bamboo_wood_pressure_plate		minecraft:block.bamboo_wood_pressure_plate.click_on
+named	click_on.cherry_wood_button		minecraft:block.cherry_wood_button.click_on
+named	click_on.cherry_wood_pressure_plate		minecraft:block.cherry_wood_pressure_plate.click_on
+named	click_on.metal_pressure_plate		minecraft:block.metal_pressure_plate.click_on
+named	click_on.nether_wood_button		minecraft:block.nether_wood_button.click_on
+named	click_on.nether_wood_pressure_plate		minecraft:block.nether_wood_pressure_plate.click_on
+named	click_on.stone_pressure_plate		minecraft:block.stone_pressure_plate.click_on
+named	click_on.wooden_pressure_plate		minecraft:block.wooden_pressure_plate.click_on
+named	close.bamboo_wood_door		minecraft:block.bamboo_wood_door.close
+named	close.bamboo_wood_fence_gate		minecraft:block.bamboo_wood_fence_gate.close
+named	close.bamboo_wood_trapdoor		minecraft:block.bamboo_wood_trapdoor.close
+named	close.cherry_wood_door		minecraft:block.cherry_wood_door.close
+named	close.cherry_wood_fence_gate		minecraft:block.cherry_wood_fence_gate.close
+named	close.cherry_wood_trapdoor		minecraft:block.cherry_wood_trapdoor.close
+named	close.fence_gate		minecraft:block.fence_gate.close
+named	close.iron_door		minecraft:block.iron_door.close
+named	close.iron_trapdoor		minecraft:block.iron_trapdoor.close
+named	close.nether_wood_door		minecraft:block.nether_wood_door.close
+named	close.nether_wood_fence_gate		minecraft:block.nether_wood_fence_gate.close
+named	close.nether_wood_trapdoor		minecraft:block.nether_wood_trapdoor.close
+named	close.wooden_door		minecraft:block.wooden_door.close
+named	close.wooden_trapdoor		minecraft:block.wooden_trapdoor.close
+named	close_door.copper		minecraft:block.copper_door.close
+named	component.jump_to_block		minecraft:entity.goat.long_jump
+named	conduit.activate		minecraft:block.conduit.activate
+named	conduit.ambient		minecraft:block.conduit.ambient
+named	conduit.attack		minecraft:block.conduit.attack.target
+named	conduit.deactivate		minecraft:block.conduit.deactivate
+named	conduit.short		minecraft:block.conduit.ambient.short
+named	copper.wax.off		minecraft:item.axe.wax_off
+named	copper.wax.on		minecraft:item.honeycomb.wax_on
+named	crafter.craft		minecraft:block.crafter.craft
+named	crafter.fail		minecraft:block.crafter.fail
+named	crossbow.loading.end		minecraft:item.crossbow.loading_end
+named	crossbow.loading.middle		minecraft:item.crossbow.loading_middle
+named	crossbow.loading.start		minecraft:item.crossbow.loading_start
+named	crossbow.quick_charge.end		minecraft:item.crossbow.quick_charge_3
+named	crossbow.quick_charge.middle		minecraft:item.crossbow.quick_charge_2
+named	crossbow.quick_charge.start		minecraft:item.crossbow.quick_charge_1
+named	crossbow.shoot		minecraft:item.crossbow.shoot
+named	damage.fallbig		minecraft:entity.generic.big_fall
+named	damage.fallsmall		minecraft:entity.generic.small_fall
+named	damage.thorns		minecraft:enchant.thorns.hit
+named	dig.ancient_debris		minecraft:block.ancient_debris.break
+named	dig.azalea_leaves		minecraft:block.azalea_leaves.break
+named	dig.basalt		minecraft:block.basalt.break
+named	dig.bone_block		minecraft:block.bone_block.break
+named	dig.candle		minecraft:block.candle.break
+named	dig.cave_vines		minecraft:block.cave_vines.break
+named	dig.chain		minecraft:block.chain.break
+named	dig.cloth		minecraft:block.wool.break
+named	dig.copper		minecraft:block.copper.break
+named	dig.coral		minecraft:block.coral_block.break
+named	dig.deepslate		minecraft:block.deepslate.break
+named	dig.deepslate_bricks		minecraft:block.deepslate_bricks.break
+named	dig.fungus		minecraft:block.fungus.break
+named	dig.grass		minecraft:block.wet_grass.break
+named	dig.gravel		minecraft:block.gravel.break
+named	dig.honey_block		minecraft:block.honey_block.break
+named	dig.lodestone		minecraft:block.lodestone.break
+named	dig.moss		minecraft:block.moss.break
+named	dig.nether_brick		minecraft:block.nether_bricks.break
+named	dig.nether_gold_ore		minecraft:block.nether_gold_ore.break
+named	dig.nether_sprouts		minecraft:block.nether_sprouts.break
+named	dig.nether_wart		minecraft:block.nether_wart.break
+named	dig.netherite		minecraft:block.netherite_block.break
+named	dig.netherrack		minecraft:block.netherrack.break
+named	dig.nylium		minecraft:block.nylium.break
+named	dig.powder_snow		minecraft:block.powder_snow.break
+named	dig.roots		minecraft:block.roots.break
+named	dig.sand		minecraft:block.sand.break
+named	dig.shroomlight		minecraft:block.shroomlight.break
+named	dig.snow		minecraft:block.snow.break
+named	dig.soul_sand		minecraft:block.soul_sand.break
+named	dig.soul_soil		minecraft:block.soul_soil.break
+named	dig.stem		minecraft:block.stem.break
+named	dig.stone		minecraft:block.stone.break
+named	dig.vines		minecraft:block.vine.break
+named	dig.wood		minecraft:block.wood.break
+named	drip.lava.pointed_dripstone		minecraft:block.pointed_dripstone.drip_lava
+named	drip.water.pointed_dripstone		minecraft:block.pointed_dripstone.drip_water
+named	elytra.loop		minecraft:item.elytra.flying
+named	entity.cushion.break		minecraft:entity.cushion.break
+named	entity.cushion.get_up		minecraft:entity.cushion.get_up
+named	entity.cushion.place		minecraft:entity.cushion.place
+named	entity.cushion.sit		minecraft:entity.cushion.sit
+named	entity.fox.teleport		minecraft:entity.fox.teleport
+named	entity.generic.splash		minecraft:entity.generic.splash
+named	entity.player.teleport		minecraft:entity.player.teleport
+named	entity.wither_skeleton.ambient		minecraft:entity.wither_skeleton.ambient
+named	entity.wither_skeleton.death		minecraft:entity.wither_skeleton.death
+named	entity.wither_skeleton.hurt		minecraft:entity.wither_skeleton.hurt
+named	entity.wither_skeleton.step		minecraft:entity.wither_skeleton.step
+named	entity.zombie.converted_to_drowned		minecraft:entity.zombie.converted_to_drowned
+named	extinguish.candle		minecraft:block.candle.extinguish
+named	fall.amethyst_block		minecraft:block.amethyst_block.fall
+named	fall.amethyst_cluster		minecraft:block.amethyst_cluster.fall
+named	fall.ancient_debris		minecraft:block.ancient_debris.fall
+named	fall.azalea		minecraft:block.azalea.fall
+named	fall.azalea_leaves		minecraft:block.azalea_leaves.fall
+named	fall.bamboo_wood		minecraft:block.bamboo_wood.fall
+named	fall.basalt		minecraft:block.basalt.fall
+named	fall.big_dripleaf		minecraft:block.big_dripleaf.fall
+named	fall.bone_block		minecraft:block.bone_block.fall
+named	fall.calcite		minecraft:block.calcite.fall
+named	fall.cave_vines		minecraft:block.cave_vines.fall
+named	fall.chain		minecraft:block.chain.fall
+named	fall.cherry_leaves		minecraft:block.cherry_leaves.fall
+named	fall.cherry_wood		minecraft:block.cherry_wood.fall
+named	fall.cloth		minecraft:block.wool.fall
+named	fall.copper		minecraft:block.copper.fall
+named	fall.copper_bulb		minecraft:block.copper_bulb.fall
+named	fall.coral		minecraft:block.coral_block.fall
+named	fall.deepslate		minecraft:block.deepslate.fall
+named	fall.deepslate_bricks		minecraft:block.deepslate_bricks.fall
+named	fall.dirt_with_roots		minecraft:block.rooted_dirt.fall
+named	fall.dripstone_block		minecraft:block.dripstone_block.fall
+named	fall.egg		minecraft:entity.zombie.destroy_egg
+named	fall.grass		minecraft:block.grass.fall
+named	fall.gravel		minecraft:block.gravel.fall
+named	fall.hanging_roots		minecraft:block.hanging_roots.fall
+named	fall.honey_block		minecraft:block.honey_block.fall
+named	fall.ladder		minecraft:block.ladder.fall
+named	fall.moss		minecraft:block.moss.fall
+named	fall.nether_brick		minecraft:block.nether_bricks.fall
+named	fall.nether_gold_ore		minecraft:block.nether_gold_ore.fall
+named	fall.nether_sprouts		minecraft:block.nether_sprouts.fall
+named	fall.nether_wart		minecraft:block.wart_block.fall
+named	fall.nether_wood		minecraft:block.nether_wood.fall
+named	fall.netherite		minecraft:block.netherite_block.fall
+named	fall.netherrack		minecraft:block.netherrack.fall
+named	fall.nylium		minecraft:block.nylium.fall
+named	fall.pink_petals		minecraft:block.pink_petals.fall
+named	fall.pointed_dripstone		minecraft:block.pointed_dripstone.fall
+named	fall.powder_snow		minecraft:block.powder_snow.fall
+named	fall.roots		minecraft:block.roots.fall
+named	fall.sand		minecraft:block.sand.fall
+named	fall.sculk_sensor		minecraft:block.sculk_sensor.fall
+named	fall.sculk_shrieker		minecraft:block.sculk_shrieker.fall
+named	fall.shroomlight		minecraft:block.shroomlight.fall
+named	fall.slime		minecraft:block.slime_block.fall
+named	fall.snow		minecraft:block.snow.fall
+named	fall.soul_sand		minecraft:block.soul_sand.fall
+named	fall.soul_soil		minecraft:block.soul_soil.fall
+named	fall.spore_blossom		minecraft:block.spore_blossom.fall
+named	fall.stem		minecraft:block.stem.fall
+named	fall.stone		minecraft:block.stone.fall
+named	fall.tuff		minecraft:block.tuff.fall
+named	fall.vines		minecraft:block.vine.fall
+named	fall.wood		minecraft:block.wood.fall
+named	fire.fire		minecraft:block.fire.ambient
+named	fire.ignite		minecraft:item.flintandsteel.use
+named	firework.blast		minecraft:entity.firework_rocket.blast
+named	firework.large_blast		minecraft:entity.firework_rocket.large_blast
+named	firework.launch		minecraft:entity.firework_rocket.launch
+named	firework.shoot		minecraft:entity.firework_rocket.shoot
+named	firework.twinkle		minecraft:entity.firework_rocket.twinkle
+named	game.player.attack.critical		minecraft:entity.player.attack.crit
+named	game.player.attack.nodamage		minecraft:entity.player.attack.nodamage
+named	game.player.attack.strong		minecraft:entity.player.attack.strong
+named	game.player.die		minecraft:entity.player.death
+named	game.player.hurt		minecraft:entity.player.hurt
+named	hatch.frog_spawn		minecraft:block.frogspawn.hatch
+named	hit.amethyst_block		minecraft:block.amethyst_block.hit
+named	hit.amethyst_cluster		minecraft:block.amethyst_cluster.hit
+named	hit.ancient_debris		minecraft:block.ancient_debris.hit
+named	hit.anvil		minecraft:block.anvil.hit
+named	hit.azalea		minecraft:block.azalea.hit
+named	hit.azalea_leaves		minecraft:block.azalea_leaves.hit
+named	hit.bamboo_wood		minecraft:block.bamboo_wood.hit
+named	hit.basalt		minecraft:block.basalt.hit
+named	hit.big_dripleaf		minecraft:block.big_dripleaf.hit
+named	hit.bone_block		minecraft:block.bone_block.hit
+named	hit.calcite		minecraft:block.calcite.hit
+named	hit.candle		minecraft:block.candle.hit
+named	hit.cave_vines		minecraft:block.cave_vines.hit
+named	hit.chain		minecraft:block.chain.hit
+named	hit.cherry_leaves		minecraft:block.cherry_leaves.hit
+named	hit.cherry_wood		minecraft:block.cherry_wood.hit
+named	hit.chiseled_bookshelf		minecraft:block.chiseled_bookshelf.hit
+named	hit.cloth		minecraft:block.wool.hit
+named	hit.copper		minecraft:block.copper.hit
+named	hit.copper_bulb		minecraft:block.copper_bulb.hit
+named	hit.deepslate		minecraft:block.deepslate.hit
+named	hit.deepslate_bricks		minecraft:block.deepslate_bricks.hit
+named	hit.dirt_with_roots		minecraft:block.rooted_dirt.hit
+named	hit.dripstone_block		minecraft:block.dripstone_block.hit
+named	hit.grass		minecraft:block.grass.hit
+named	hit.gravel		minecraft:block.gravel.hit
+named	hit.hanging_roots		minecraft:block.hanging_roots.hit
+named	hit.honey_block		minecraft:block.honey_block.hit
+named	hit.iron		minecraft:block.iron.hit
+named	hit.ladder		minecraft:block.ladder.hit
+named	hit.moss		minecraft:block.moss.hit
+named	hit.nether_brick		minecraft:block.nether_bricks.hit
+named	hit.nether_gold_ore		minecraft:block.nether_gold_ore.hit
+named	hit.nether_sprouts		minecraft:block.nether_sprouts.hit
+named	hit.nether_wart		minecraft:block.wart_block.hit
+named	hit.nether_wood		minecraft:block.nether_wood.hit
+named	hit.netherite		minecraft:block.netherite_block.hit
+named	hit.netherrack		minecraft:block.netherrack.hit
+named	hit.nylium		minecraft:block.nylium.hit
+named	hit.pink_petals		minecraft:block.pink_petals.hit
+named	hit.pointed_dripstone		minecraft:block.pointed_dripstone.hit
+named	hit.powder_snow		minecraft:block.powder_snow.hit
+named	hit.roots		minecraft:block.roots.hit
+named	hit.sand		minecraft:block.sand.hit
+named	hit.sculk		minecraft:block.sculk.hit
+named	hit.sculk_catalyst		minecraft:block.sculk_catalyst.hit
+named	hit.sculk_sensor		minecraft:block.sculk_sensor.hit
+named	hit.sculk_shrieker		minecraft:block.sculk_shrieker.hit
+named	hit.shroomlight		minecraft:block.shroomlight.hit
+named	hit.slime		minecraft:block.slime_block.hit
+named	hit.snow		minecraft:block.snow.hit
+named	hit.soul_sand		minecraft:block.soul_sand.hit
+named	hit.soul_soil		minecraft:block.soul_soil.hit
+named	hit.sponge		minecraft:block.sponge.hit
+named	hit.spore_blossom		minecraft:block.spore_blossom.hit
+named	hit.stem		minecraft:block.stem.hit
+named	hit.stone		minecraft:block.stone.hit
+named	hit.suspicious_gravel		minecraft:block.suspicious_gravel.hit
+named	hit.suspicious_sand		minecraft:block.suspicious_sand.hit
+named	hit.tuff		minecraft:block.polished_tuff.hit
+named	hit.vines		minecraft:block.vine.hit
+named	hit.wet_sponge		minecraft:block.wet_sponge.hit
+named	hit.wood		minecraft:block.wood.hit
+named	horn.call.0		minecraft:item.goat_horn.sound.0
+named	horn.call.1		minecraft:item.goat_horn.sound.1
+named	horn.call.2		minecraft:item.goat_horn.sound.2
+named	horn.call.3		minecraft:item.goat_horn.sound.3
+named	horn.call.4		minecraft:item.goat_horn.sound.4
+named	horn.call.5		minecraft:item.goat_horn.sound.5
+named	horn.call.6		minecraft:item.goat_horn.sound.6
+named	horn.call.7		minecraft:item.goat_horn.sound.7
+named	hud.bubble.pop		minecraft:ui.hud.bubble_pop
+named	insert.chiseled_bookshelf		minecraft:block.chiseled_bookshelf.insert
+named	item.bone_meal.use		minecraft:item.bone_meal.use
+named	item.book.page_turn		minecraft:item.book.page_turn
+named	item.book.put		minecraft:item.book.put
+named	item.enchant.lunge1		minecraft:item.spear.lunge_1
+named	item.enchant.lunge2		minecraft:item.spear.lunge_2
+named	item.enchant.lunge3		minecraft:item.spear.lunge_3
+named	item.firecharge.use		minecraft:item.firecharge.use
+named	item.shield.block		minecraft:item.shield.block
+named	item.spear.attack_hit		minecraft:item.spear.attack
+named	item.spear.hit		minecraft:item.spear.hit
+named	item.spear.use		minecraft:item.spear.use
+named	item.spyglass.stop_using		minecraft:item.spyglass.stop_using
+named	item.spyglass.use		minecraft:item.spyglass.use
+named	item.sulfur_cube.empty		minecraft:item.bucket.empty_sulfur_cube
+named	item.sulfur_cube.fill		minecraft:item.bucket.fill_sulfur_cube
+named	item.trident.hit		minecraft:item.trident.hit
+named	item.trident.hit_ground		minecraft:item.trident.hit_ground
+named	item.trident.return		minecraft:item.trident.return
+named	item.trident.riptide_1		minecraft:item.trident.riptide_1
+named	item.trident.riptide_2		minecraft:item.trident.riptide_2
+named	item.trident.riptide_3		minecraft:item.trident.riptide_3
+named	item.trident.throw		minecraft:item.trident.throw
+named	item.trident.thunder		minecraft:item.trident.thunder
+named	land.pointed_dripstone		minecraft:block.pointed_dripstone.land
+named	lead.break		minecraft:item.lead.break
+named	leashknot.break		minecraft:item.lead.untied
+named	leashknot.place		minecraft:item.lead.tied
+named	liquid.lava		minecraft:block.lava.ambient
+named	liquid.water		minecraft:block.water.ambient
+named	lodestone_compass.link_compass_to_lodestone		minecraft:item.lodestone_compass.lock
+named	mace.heavy_smash_ground		minecraft:item.mace.smash_ground_heavy
+named	mace.smash_air		minecraft:item.mace.smash_air
+named	mace.smash_ground		minecraft:item.mace.smash_ground
+named	minecart.base		minecraft:entity.minecart.riding
+named	minecart.inside		minecraft:entity.minecart.inside
+named	mob.allay.death		minecraft:entity.allay.death
+named	mob.allay.hurt		minecraft:entity.allay.hurt
+named	mob.allay.idle		minecraft:entity.allay.ambient_without_item
+named	mob.allay.idle_holding		minecraft:entity.allay.ambient_with_item
+named	mob.allay.item_given		minecraft:entity.allay.item_given
+named	mob.allay.item_taken		minecraft:entity.allay.item_taken
+named	mob.allay.item_thrown		minecraft:entity.allay.item_thrown
+named	mob.armadillo.ambient		minecraft:entity.armadillo.ambient
+named	mob.armadillo.brush		minecraft:entity.armadillo.brush
+named	mob.armadillo.death		minecraft:entity.armadillo.death
+named	mob.armadillo.eat		minecraft:entity.armadillo.eat
+named	mob.armadillo.hurt		minecraft:entity.armadillo.hurt
+named	mob.armadillo.hurt_reduced		minecraft:entity.armadillo.hurt_reduced
+named	mob.armadillo.land		minecraft:entity.armadillo.land
+named	mob.armadillo.peek		minecraft:entity.armadillo.peek
+named	mob.armadillo.roll		minecraft:entity.armadillo.roll
+named	mob.armadillo.scute_drop		minecraft:entity.armadillo.scute_drop
+named	mob.armadillo.step		minecraft:entity.armadillo.step
+named	mob.armadillo.unroll_finish		minecraft:entity.armadillo.unroll_finish
+named	mob.armadillo.unroll_start		minecraft:entity.armadillo.unroll_start
+named	mob.armor_stand.break		minecraft:entity.armor_stand.break
+named	mob.armor_stand.hit		minecraft:entity.armor_stand.hit
+named	mob.armor_stand.land		minecraft:entity.armor_stand.fall
+named	mob.armor_stand.place		minecraft:entity.armor_stand.place
+named	mob.axolotl.attack		minecraft:entity.axolotl.attack
+named	mob.axolotl.death		minecraft:entity.axolotl.death
+named	mob.axolotl.hurt		minecraft:entity.axolotl.hurt
+named	mob.axolotl.idle		minecraft:entity.axolotl.idle_air
+named	mob.axolotl.idle_water		minecraft:entity.axolotl.idle_water
+named	mob.axolotl.splash		minecraft:entity.axolotl.splash
+named	mob.axolotl.swim		minecraft:entity.axolotl.swim
+named	mob.baby_cat.ambient		minecraft:entity.baby_cat.ambient
+named	mob.baby_cat.death		minecraft:entity.baby_cat.death
+named	mob.baby_cat.eat		minecraft:entity.baby_cat.eat
+named	mob.baby_cat.hurt		minecraft:entity.baby_cat.hurt
+named	mob.baby_chicken.ambient		minecraft:entity.baby_chicken.ambient
+named	mob.baby_chicken.death		minecraft:entity.baby_chicken.death
+named	mob.baby_chicken.hurt		minecraft:entity.baby_chicken.hurt
+named	mob.baby_chicken.step		minecraft:entity.baby_chicken.step
+named	mob.baby_horse.ambient		minecraft:entity.baby_horse.ambient
+named	mob.baby_horse.angry		minecraft:entity.baby_horse.angry
+named	mob.baby_horse.breathe		minecraft:entity.baby_horse.breathe
+named	mob.baby_horse.death		minecraft:entity.baby_horse.death
+named	mob.baby_horse.eat		minecraft:entity.baby_horse.eat
+named	mob.baby_horse.hurt		minecraft:entity.baby_horse.hurt
+named	mob.baby_horse.land		minecraft:entity.baby_horse.land
+named	mob.baby_nautilus.ambient		minecraft:entity.baby_nautilus.ambient
+named	mob.baby_nautilus.death		minecraft:entity.baby_nautilus.death
+named	mob.baby_nautilus.eat		minecraft:entity.baby_nautilus.eat
+named	mob.baby_nautilus.hurt		minecraft:entity.baby_nautilus.hurt
+named	mob.baby_nautilus.swim		minecraft:entity.baby_nautilus.swim
+named	mob.baby_pig.ambient		minecraft:entity.baby_pig.ambient
+named	mob.baby_pig.death		minecraft:entity.baby_pig.death
+named	mob.baby_pig.eat		minecraft:entity.baby_pig.eat
+named	mob.baby_pig.hurt		minecraft:entity.baby_pig.hurt
+named	mob.baby_pig.step		minecraft:entity.baby_pig.step
+named	mob.baby_wolf.death		minecraft:entity.baby_wolf.death
+named	mob.baby_wolf.growl		minecraft:entity.baby_wolf.growl
+named	mob.baby_wolf.hurt		minecraft:entity.baby_wolf.hurt
+named	mob.baby_wolf.panting		minecraft:entity.baby_wolf.pant
+named	mob.baby_wolf.step		minecraft:entity.baby_wolf.step
+named	mob.baby_wolf.whine		minecraft:entity.baby_wolf.whine
+named	mob.bat.death		minecraft:entity.bat.death
+named	mob.bat.hurt		minecraft:entity.bat.hurt
+named	mob.bat.idle		minecraft:entity.bat.ambient
+named	mob.bat.takeoff		minecraft:entity.bat.takeoff
+named	mob.bee.aggressive		minecraft:entity.bee.loop_aggressive
+named	mob.bee.death		minecraft:entity.bee.death
+named	mob.bee.hurt		minecraft:entity.bee.hurt
+named	mob.bee.loop		minecraft:entity.bee.loop
+named	mob.bee.pollinate		minecraft:entity.bee.pollinate
+named	mob.bee.sting		minecraft:entity.bee.sting
+named	mob.big_pig.death		minecraft:entity.pig_big.death
+named	mob.big_pig.eat		minecraft:entity.pig_big.eat
+named	mob.big_pig.hurt		minecraft:entity.pig_big.hurt
+named	mob.big_pig.say		minecraft:entity.pig_big.ambient
+named	mob.blaze.breathe		minecraft:entity.blaze.ambient
+named	mob.blaze.death		minecraft:entity.blaze.death
+named	mob.blaze.hit		minecraft:entity.blaze.hurt
+named	mob.blaze.shoot		minecraft:entity.blaze.shoot
+named	mob.bogged.ambient		minecraft:entity.bogged.ambient
+named	mob.bogged.death		minecraft:entity.bogged.death
+named	mob.bogged.hurt		minecraft:entity.bogged.hurt
+named	mob.bogged.step		minecraft:entity.bogged.step
+named	mob.breeze.charge		minecraft:entity.breeze.charge
+named	mob.breeze.death		minecraft:entity.breeze.death
+named	mob.breeze.deflect		minecraft:entity.breeze.deflect
+named	mob.breeze.hurt		minecraft:entity.breeze.hurt
+named	mob.breeze.idle_air		minecraft:entity.breeze.idle_air
+named	mob.breeze.idle_ground		minecraft:entity.breeze.idle_ground
+named	mob.breeze.inhale		minecraft:entity.breeze.inhale
+named	mob.breeze.jump		minecraft:entity.breeze.jump
+named	mob.breeze.land		minecraft:entity.breeze.land
+named	mob.breeze.shoot		minecraft:entity.breeze.shoot
+named	mob.breeze.slide		minecraft:entity.breeze.slide
+named	mob.breeze.whirl		minecraft:entity.breeze.whirl
+named	mob.camel.ambient		minecraft:entity.camel.ambient
+named	mob.camel.dash		minecraft:entity.camel.dash
+named	mob.camel.dash_ready		minecraft:entity.camel.dash_ready
+named	mob.camel.death		minecraft:entity.camel.death
+named	mob.camel.eat		minecraft:entity.camel.eat
+named	mob.camel.hurt		minecraft:entity.camel.hurt
+named	mob.camel.sit		minecraft:entity.camel.sit
+named	mob.camel.stand		minecraft:entity.camel.stand
+named	mob.camel.step		minecraft:entity.camel.step
+named	mob.camel.step_sand		minecraft:entity.camel.step_sand
+named	mob.camel_husk.ambient		minecraft:entity.camel_husk.ambient
+named	mob.camel_husk.dash		minecraft:entity.camel_husk.dash
+named	mob.camel_husk.dash_ready		minecraft:entity.camel_husk.dash_ready
+named	mob.camel_husk.death		minecraft:entity.camel_husk.death
+named	mob.camel_husk.eat		minecraft:entity.camel_husk.eat
+named	mob.camel_husk.hurt		minecraft:entity.camel_husk.hurt
+named	mob.camel_husk.sit		minecraft:entity.camel_husk.sit
+named	mob.camel_husk.stand		minecraft:entity.camel_husk.stand
+named	mob.camel_husk.step		minecraft:entity.camel_husk.step
+named	mob.camel_husk.step_sand		minecraft:entity.camel_husk.step_sand
+named	mob.cat.beg_for_food		minecraft:entity.cat.beg_for_food
+named	mob.cat.eat		minecraft:entity.cat.eat
+named	mob.cat.hiss		minecraft:entity.baby_cat.hiss
+named	mob.cat.hit		minecraft:entity.cat.hurt
+named	mob.cat.meow		minecraft:entity.cat.ambient
+named	mob.cat.purr		minecraft:entity.baby_cat.purr
+named	mob.cat.purreow		minecraft:entity.baby_cat.purreow
+named	mob.cat.straymeow		minecraft:entity.cat.stray_ambient
+named	mob.chicken.hurt		minecraft:entity.chicken.hurt
+named	mob.chicken.plop		minecraft:entity.chicken.egg
+named	mob.chicken.say		minecraft:entity.chicken.ambient
+named	mob.chicken.step		minecraft:entity.chicken.step
+named	mob.copper_golem.becoming_statue		minecraft:entity.copper_golem_become_statue
+named	mob.copper_golem.chest_interaction.put_item		minecraft:entity.copper_golem.item_drop
+named	mob.copper_golem.chest_interaction.put_item_fail		minecraft:entity.copper_golem.item_no_drop
+named	mob.copper_golem.chest_interaction.take_item		minecraft:entity.copper_golem.no_item_get
+named	mob.copper_golem.chest_interaction.take_item_fail		minecraft:entity.copper_golem.no_item_no_get
+named	mob.copper_golem.death		minecraft:entity.copper_golem.death
+named	mob.copper_golem.hurt		minecraft:entity.copper_golem.hurt
+named	mob.copper_golem.oxidized.death		minecraft:entity.copper_golem_oxidized.death
+named	mob.copper_golem.oxidized.hurt		minecraft:entity.copper_golem_oxidized.hurt
+named	mob.copper_golem.oxidized.spin		minecraft:entity.copper_golem_oxidized.spin
+named	mob.copper_golem.oxidized.step		minecraft:entity.copper_golem_oxidized.step
+named	mob.copper_golem.spawn		minecraft:entity.copper_golem.spawn
+named	mob.copper_golem.spin		minecraft:entity.copper_golem.spin
+named	mob.copper_golem.step		minecraft:entity.copper_golem.step
+named	mob.copper_golem.weathered.death		minecraft:entity.copper_golem_weathered.death
+named	mob.copper_golem.weathered.hurt		minecraft:entity.copper_golem_weathered.hurt
+named	mob.copper_golem.weathered.spin		minecraft:entity.copper_golem_weathered.spin
+named	mob.copper_golem.weathered.step		minecraft:entity.copper_golem_weathered.step
+named	mob.cow.hurt		minecraft:entity.cow.hurt
+named	mob.cow.milk		minecraft:entity.cow.milk
+named	mob.cow.say		minecraft:entity.cow.ambient
+named	mob.cow.step		minecraft:entity.cow.step
+named	mob.creaking.activate		minecraft:entity.creaking.activate
+named	mob.creaking.ambient		minecraft:entity.creaking.ambient
+named	mob.creaking.attack		minecraft:entity.creaking.attack
+named	mob.creaking.deactivate		minecraft:entity.creaking.deactivate
+named	mob.creaking.death		minecraft:entity.creaking.death
+named	mob.creaking.freeze		minecraft:entity.creaking.freeze
+named	mob.creaking.spawn		minecraft:entity.creaking.spawn
+named	mob.creaking.step		minecraft:entity.creaking.step
+named	mob.creaking.sway		minecraft:entity.creaking.sway
+named	mob.creaking.twitch		minecraft:entity.creaking.twitch
+named	mob.creaking.unfreeze		minecraft:entity.creaking.unfreeze
+named	mob.creeper.death		minecraft:entity.creeper.death
+named	mob.creeper.say		minecraft:entity.creeper.hurt
+named	mob.dolphin.attack		minecraft:entity.dolphin.attack
+named	mob.dolphin.death		minecraft:entity.dolphin.death
+named	mob.dolphin.eat		minecraft:entity.dolphin.eat
+named	mob.dolphin.hurt		minecraft:entity.dolphin.hurt
+named	mob.dolphin.idle_water		minecraft:entity.dolphin.ambient_water
+named	mob.dolphin.jump		minecraft:entity.dolphin.jump
+named	mob.dolphin.play		minecraft:entity.dolphin.play
+named	mob.dolphin.splash		minecraft:entity.dolphin.splash
+named	mob.dolphin.swim		minecraft:entity.dolphin.swim
+named	mob.drowned.death		minecraft:entity.drowned.death
+named	mob.drowned.death_water		minecraft:entity.drowned.death_water
+named	mob.drowned.hurt		minecraft:entity.drowned.hurt
+named	mob.drowned.hurt_water		minecraft:entity.drowned.hurt_water
+named	mob.drowned.say		minecraft:entity.drowned.ambient
+named	mob.drowned.say_water		minecraft:entity.drowned.ambient_water
+named	mob.drowned.shoot		minecraft:entity.drowned.shoot
+named	mob.drowned.step		minecraft:entity.drowned.step
+named	mob.drowned.swim		minecraft:entity.drowned.swim
+named	mob.elderguardian.curse		minecraft:entity.elder_guardian.curse
+named	mob.elderguardian.death		minecraft:entity.elder_guardian.death
+named	mob.elderguardian.hit		minecraft:entity.elder_guardian.hurt
+named	mob.elderguardian.idle		minecraft:entity.elder_guardian.ambient
+named	mob.enderdragon.death		minecraft:entity.ender_dragon.death
+named	mob.enderdragon.flap		minecraft:entity.ender_dragon.flap
+named	mob.enderdragon.growl		minecraft:entity.ender_dragon.growl
+named	mob.enderdragon.hit		minecraft:entity.ender_dragon.hurt
+named	mob.endermen.death		minecraft:entity.enderman.death
+named	mob.endermen.hit		minecraft:entity.enderman.hurt
+named	mob.endermen.idle		minecraft:entity.enderman.ambient
+named	mob.endermen.portal		minecraft:entity.enderman.teleport
+named	mob.endermen.scream		minecraft:entity.enderman.scream
+named	mob.endermen.stare		minecraft:entity.enderman.stare
+named	mob.endermite.hit		minecraft:entity.endermite.hurt
+named	mob.endermite.kill		minecraft:entity.endermite.death
+named	mob.endermite.say		minecraft:entity.endermite.ambient
+named	mob.endermite.step		minecraft:entity.endermite.step
+named	mob.evocation_fangs.attack		minecraft:entity.evoker_fangs.attack
+named	mob.evocation_illager.ambient		minecraft:entity.evoker.ambient
+named	mob.evocation_illager.cast_spell		minecraft:entity.evoker.cast_spell
+named	mob.evocation_illager.celebrate		minecraft:entity.evoker.celebrate
+named	mob.evocation_illager.death		minecraft:entity.evoker.death
+named	mob.evocation_illager.hurt		minecraft:entity.evoker.hurt
+named	mob.evocation_illager.prepare_attack		minecraft:entity.evoker.prepare_attack
+named	mob.evocation_illager.prepare_summon		minecraft:entity.evoker.prepare_summon
+named	mob.evocation_illager.prepare_wololo		minecraft:entity.evoker.prepare_wololo
+named	mob.fish.flop		minecraft:entity.puffer_fish.flop
+named	mob.fish.hurt		minecraft:entity.puffer_fish.hurt
+named	mob.fish.step		minecraft:entity.tropical_fish.ambient
+named	mob.fox.aggro		minecraft:entity.fox.aggro
+named	mob.fox.ambient		minecraft:entity.fox.ambient
+named	mob.fox.bite		minecraft:entity.fox.bite
+named	mob.fox.death		minecraft:entity.fox.death
+named	mob.fox.eat		minecraft:entity.fox.eat
+named	mob.fox.hurt		minecraft:entity.fox.hurt
+named	mob.fox.screech		minecraft:entity.fox.screech
+named	mob.fox.sleep		minecraft:entity.fox.sleep
+named	mob.fox.sniff		minecraft:entity.fox.sniff
+named	mob.fox.spit		minecraft:entity.fox.spit
+named	mob.frog.ambient		minecraft:entity.frog.ambient
+named	mob.frog.death		minecraft:entity.frog.death
+named	mob.frog.eat		minecraft:entity.frog.eat
+named	mob.frog.hurt		minecraft:entity.frog.hurt
+named	mob.frog.jump_to_block		minecraft:entity.frog.long_jump
+named	mob.frog.lay_spawn		minecraft:entity.frog.lay_spawn
+named	mob.frog.step		minecraft:entity.frog.step
+named	mob.frog.tongue		minecraft:entity.frog.tongue
+named	mob.ghast.affectionate_scream		minecraft:entity.ghast.warn
+named	mob.ghast.charge		minecraft:entity.ghast.shoot
+named	mob.ghast.death		minecraft:entity.ghast.death
+named	mob.ghast.moan		minecraft:entity.ghast.ambient
+named	mob.ghast.scream		minecraft:entity.ghast.scream
+named	mob.ghastling.ambient		minecraft:entity.ghastling.ambient
+named	mob.ghastling.death		minecraft:entity.ghastling.death
+named	mob.ghastling.hurt		minecraft:entity.ghastling.hurt
+named	mob.ghastling.spawn		minecraft:entity.ghastling.spawn
+named	mob.glow_squid.ambient		minecraft:entity.glow_squid.ambient
+named	mob.glow_squid.death		minecraft:entity.glow_squid.death
+named	mob.glow_squid.hurt		minecraft:entity.glow_squid.hurt
+named	mob.glow_squid.ink_squirt		minecraft:entity.glow_squid.squirt
+named	mob.goat.ambient		minecraft:entity.goat.ambient
+named	mob.goat.ambient.screamer		minecraft:entity.goat.screaming.ambient
+named	mob.goat.death		minecraft:entity.goat.death
+named	mob.goat.death.screamer		minecraft:entity.goat.screaming.death
+named	mob.goat.eat		minecraft:entity.goat.eat
+named	mob.goat.horn_break		minecraft:entity.goat.horn_break
+named	mob.goat.hurt		minecraft:entity.goat.hurt
+named	mob.goat.hurt.screamer		minecraft:entity.goat.screaming.hurt
+named	mob.goat.milk.screamer		minecraft:entity.goat.screaming.milk
+named	mob.goat.prepare_ram		minecraft:entity.goat.prepare_ram
+named	mob.goat.prepare_ram.screamer		minecraft:entity.goat.screaming.prepare_ram
+named	mob.goat.ram_impact		minecraft:entity.goat.ram_impact
+named	mob.goat.ram_impact.screamer		minecraft:entity.goat.screaming.ram_impact
+named	mob.goat.step		minecraft:entity.goat.step
+named	mob.guardian.ambient		minecraft:entity.guardian.ambient
+named	mob.guardian.attack_loop		minecraft:entity.guardian.attack
+named	mob.guardian.death		minecraft:entity.guardian.death
+named	mob.guardian.flop		minecraft:entity.elder_guardian.flop
+named	mob.guardian.hit		minecraft:entity.guardian.hurt
+named	mob.guardian.land_death		minecraft:entity.elder_guardian.death_land
+named	mob.guardian.land_hit		minecraft:entity.elder_guardian.hurt_land
+named	mob.guardian.land_idle		minecraft:entity.guardian.ambient_land
+named	mob.happy_ghast.ambient		minecraft:entity.happy_ghast.ambient
+named	mob.happy_ghast.death		minecraft:entity.happy_ghast.death
+named	mob.happy_ghast.goggles_down		minecraft:entity.happy_ghast.harness_goggles_down
+named	mob.happy_ghast.goggles_up		minecraft:entity.happy_ghast.harness_goggles_up
+named	mob.happy_ghast.harness_equip		minecraft:entity.happy_ghast.equip
+named	mob.happy_ghast.harness_unequip		minecraft:entity.happy_ghast.unequip
+named	mob.happy_ghast.hurt		minecraft:entity.happy_ghast.hurt
+named	mob.happy_ghast.ride		minecraft:entity.happy_ghast.riding
+named	mob.hoglin.ambient		minecraft:entity.hoglin.ambient
+named	mob.hoglin.angry		minecraft:entity.hoglin.angry
+named	mob.hoglin.attack		minecraft:entity.hoglin.attack
+named	mob.hoglin.converted_to_zombified		minecraft:entity.hoglin.converted_to_zombified
+named	mob.hoglin.death		minecraft:entity.hoglin.death
+named	mob.hoglin.hurt		minecraft:entity.hoglin.hurt
+named	mob.hoglin.retreat		minecraft:entity.hoglin.retreat
+named	mob.hoglin.step		minecraft:entity.hoglin.step
+named	mob.horse.angry		minecraft:entity.horse.angry
+named	mob.horse.armor		minecraft:entity.horse.armor
+named	mob.horse.breathe		minecraft:entity.horse.breathe
+named	mob.horse.death		minecraft:entity.horse.death
+named	mob.horse.donkey.angry		minecraft:entity.donkey.angry
+named	mob.horse.donkey.death		minecraft:entity.donkey.death
+named	mob.horse.donkey.hit		minecraft:entity.donkey.hurt
+named	mob.horse.donkey.idle		minecraft:entity.donkey.ambient
+named	mob.horse.eat		minecraft:entity.horse.eat
+named	mob.horse.gallop		minecraft:entity.horse.gallop
+named	mob.horse.hit		minecraft:entity.horse.hurt
+named	mob.horse.horse_armor_unequip		minecraft:item.horse_armor.unequip
+named	mob.horse.idle		minecraft:entity.horse.ambient
+named	mob.horse.jump		minecraft:entity.horse.jump
+named	mob.horse.land		minecraft:entity.horse.land
+named	mob.horse.leather		minecraft:entity.horse.saddle
+named	mob.horse.skeleton.death		minecraft:entity.skeleton_horse.death
+named	mob.horse.skeleton.idle		minecraft:entity.skeleton_horse.ambient
+named	mob.horse.soft		minecraft:entity.baby_horse.step
+named	mob.horse.wood		minecraft:entity.horse.step_wood
+named	mob.horse.zombie.angry		minecraft:entity.zombie_horse.angry
+named	mob.horse.zombie.death		minecraft:entity.zombie_horse.death
+named	mob.horse.zombie.hit		minecraft:entity.zombie_horse.hurt
+named	mob.horse.zombie.idle		minecraft:entity.parrot.imitate.zombie_horse
+named	mob.husk.ambient		minecraft:entity.husk.ambient
+named	mob.husk.convert_to_zombie		minecraft:entity.husk.converted_to_zombie
+named	mob.husk.death		minecraft:entity.husk.death
+named	mob.husk.hurt		minecraft:entity.husk.hurt
+named	mob.husk.step		minecraft:entity.husk.step
+named	mob.imitate.camel_husk		minecraft:entity.parrot.imitate.camel_husk
+named	mob.imitate.parched		minecraft:entity.parrot.imitate.parched
+named	mob.irongolem.crack		minecraft:entity.iron_golem.damage
+named	mob.irongolem.death		minecraft:entity.iron_golem.death
+named	mob.irongolem.hit		minecraft:entity.iron_golem.hurt
+named	mob.irongolem.repair		minecraft:entity.iron_golem.repair
+named	mob.irongolem.throw		minecraft:entity.iron_golem.attack
+named	mob.irongolem.walk		minecraft:entity.iron_golem.step
+named	mob.llama.angry		minecraft:entity.llama.angry
+named	mob.llama.carpet_unequip		minecraft:item.llama_carpet.unequip
+named	mob.llama.death		minecraft:entity.llama.death
+named	mob.llama.eat		minecraft:entity.llama.eat
+named	mob.llama.hurt		minecraft:entity.llama.hurt
+named	mob.llama.idle		minecraft:entity.llama.ambient
+named	mob.llama.spit		minecraft:entity.llama.spit
+named	mob.llama.step		minecraft:entity.llama.step
+named	mob.llama.swag		minecraft:entity.llama.swag
+named	mob.magmacube.big		minecraft:entity.magma_cube.death
+named	mob.magmacube.jump		minecraft:entity.magma_cube.jump
+named	mob.magmacube.small		minecraft:entity.magma_cube.death_small
+named	mob.mini_pig.death		minecraft:entity.pig_mini.death
+named	mob.mini_pig.eat		minecraft:entity.pig_mini.eat
+named	mob.mini_pig.hurt		minecraft:entity.pig_mini.hurt
+named	mob.mini_pig.say		minecraft:entity.pig_mini.ambient
+named	mob.moody_cow.death		minecraft:entity.cow_moody.death
+named	mob.moody_cow.hurt		minecraft:entity.cow_moody.hurt
+named	mob.moody_cow.say		minecraft:entity.cow_moody.ambient
+named	mob.mooshroom.convert		minecraft:entity.mooshroom.convert
+named	mob.mooshroom.eat		minecraft:entity.mooshroom.eat
+named	mob.mooshroom.suspicious_milk		minecraft:entity.mooshroom.suspicious_milk
+named	mob.nautilus.ambient		minecraft:entity.nautilus.ambient
+named	mob.nautilus.armor_unequip		minecraft:item.armor.unequip_nautilus
+named	mob.nautilus.dash		minecraft:entity.nautilus.dash
+named	mob.nautilus.dash_ready		minecraft:entity.nautilus.dash_ready
+named	mob.nautilus.death		minecraft:entity.nautilus.death
+named	mob.nautilus.eat		minecraft:entity.nautilus.eat
+named	mob.nautilus.hurt		minecraft:entity.nautilus.hurt
+named	mob.nautilus.ride		minecraft:entity.nautilus.riding
+named	mob.nautilus.swim		minecraft:entity.nautilus.swim
+named	mob.ocelot.death		minecraft:entity.ocelot.death
+named	mob.ocelot.idle		minecraft:entity.ocelot.ambient
+named	mob.panda.bite		minecraft:entity.panda.bite
+named	mob.panda.cant_breed		minecraft:entity.panda.cant_breed
+named	mob.panda.death		minecraft:entity.panda.death
+named	mob.panda.eat		minecraft:entity.panda.eat
+named	mob.panda.hurt		minecraft:entity.panda.hurt
+named	mob.panda.idle		minecraft:entity.panda.ambient
+named	mob.panda.idle.aggressive		minecraft:entity.panda.aggressive_ambient
+named	mob.panda.idle.worried		minecraft:entity.panda.worried_ambient
+named	mob.panda.presneeze		minecraft:entity.panda.pre_sneeze
+named	mob.panda.sneeze		minecraft:entity.panda.sneeze
+named	mob.panda.step		minecraft:entity.panda.step
+named	mob.parched.ambient		minecraft:entity.parched.ambient
+named	mob.parched.death		minecraft:entity.parched.death
+named	mob.parched.hurt		minecraft:entity.parched.hurt
+named	mob.parched.step		minecraft:entity.parched.step
+named	mob.parrot.death		minecraft:entity.parrot.death
+named	mob.parrot.eat		minecraft:entity.parrot.eat
+named	mob.parrot.fly		minecraft:entity.parrot.fly
+named	mob.parrot.hurt		minecraft:entity.parrot.hurt
+named	mob.parrot.idle		minecraft:entity.parrot.ambient
+named	mob.parrot.step		minecraft:entity.parrot.step
+named	mob.pause_growth		minecraft:item.golden_dandelion.use
+named	mob.phantom.bite		minecraft:entity.phantom.bite
+named	mob.phantom.death		minecraft:entity.phantom.death
+named	mob.phantom.flap		minecraft:entity.phantom.flap
+named	mob.phantom.hurt		minecraft:entity.phantom.hurt
+named	mob.phantom.idle		minecraft:entity.parrot.imitate.phantom
+named	mob.phantom.swoop		minecraft:entity.phantom.swoop
+named	mob.picky_chicken.death		minecraft:entity.chicken_picky.death
+named	mob.picky_chicken.hurt		minecraft:entity.chicken_picky.hurt
+named	mob.picky_chicken.say		minecraft:entity.chicken_picky.ambient
+named	mob.pig.death		minecraft:entity.pig.death
+named	mob.pig.eat		minecraft:entity.pig.eat
+named	mob.pig.say		minecraft:entity.pig.ambient
+named	mob.pig.step		minecraft:entity.pig.step
+named	mob.piglin.admiring_item		minecraft:entity.piglin.admiring_item
+named	mob.piglin.ambient		minecraft:entity.piglin.ambient
+named	mob.piglin.angry		minecraft:entity.piglin.angry
+named	mob.piglin.celebrate		minecraft:entity.piglin.celebrate
+named	mob.piglin.converted_to_zombified		minecraft:entity.piglin.converted_to_zombified
+named	mob.piglin.death		minecraft:entity.piglin.death
+named	mob.piglin.hurt		minecraft:entity.piglin.hurt
+named	mob.piglin.jealous		minecraft:entity.piglin.jealous
+named	mob.piglin.retreat		minecraft:entity.piglin.retreat
+named	mob.piglin.step		minecraft:entity.piglin.step
+named	mob.piglin_brute.ambient		minecraft:entity.piglin_brute.ambient
+named	mob.piglin_brute.angry		minecraft:entity.piglin_brute.angry
+named	mob.piglin_brute.converted_to_zombified		minecraft:entity.piglin_brute.converted_to_zombified
+named	mob.piglin_brute.death		minecraft:entity.piglin_brute.death
+named	mob.piglin_brute.hurt		minecraft:entity.piglin_brute.hurt
+named	mob.piglin_brute.step		minecraft:entity.piglin_brute.step
+named	mob.pillager.celebrate		minecraft:entity.pillager.celebrate
+named	mob.pillager.death		minecraft:entity.pillager.death
+named	mob.pillager.hurt		minecraft:entity.pillager.hurt
+named	mob.pillager.idle		minecraft:entity.parrot.imitate.pillager
+named	mob.player.hurt_drown		minecraft:entity.player.hurt_drown
+named	mob.player.hurt_freeze		minecraft:entity.player.hurt_freeze
+named	mob.player.hurt_on_fire		minecraft:entity.player.hurt_on_fire
+named	mob.polarbear.death		minecraft:entity.polar_bear.death
+named	mob.polarbear.hurt		minecraft:entity.polar_bear.hurt
+named	mob.polarbear.idle		minecraft:entity.polar_bear.ambient
+named	mob.polarbear.step		minecraft:entity.polar_bear.step
+named	mob.polarbear.warning		minecraft:entity.polar_bear.warning
+named	mob.polarbear_baby.idle		minecraft:entity.polar_bear.ambient_baby
+named	mob.rabbit.death		minecraft:entity.rabbit.death
+named	mob.rabbit.hop		minecraft:entity.rabbit.jump
+named	mob.rabbit.hurt		minecraft:entity.rabbit.hurt
+named	mob.rabbit.idle		minecraft:entity.rabbit.ambient
+named	mob.ravager.ambient		minecraft:entity.ravager.ambient
+named	mob.ravager.bite		minecraft:entity.ravager.attack
+named	mob.ravager.celebrate		minecraft:entity.ravager.celebrate
+named	mob.ravager.death		minecraft:entity.ravager.death
+named	mob.ravager.hurt		minecraft:entity.ravager.hurt
+named	mob.ravager.roar		minecraft:entity.ravager.roar
+named	mob.ravager.step		minecraft:entity.ravager.step
+named	mob.ravager.stun		minecraft:entity.ravager.stunned
+named	mob.reset_growth		minecraft:item.golden_dandelion.unuse
+named	mob.royal_cat.ambient		minecraft:entity.cat_royal.ambient
+named	mob.royal_cat.death		minecraft:entity.cat_royal.death
+named	mob.royal_cat.hurt		minecraft:entity.cat_royal.hurt
+named	mob.royal_cat.purreow		minecraft:entity.cat_royal.purreow
+named	mob.sheep.say		minecraft:entity.sheep.ambient
+named	mob.sheep.shear		minecraft:entity.sheep.shear
+named	mob.sheep.step		minecraft:entity.sheep.step
+named	mob.shulker.ambient		minecraft:entity.shulker.ambient
+named	mob.shulker.bullet.hit		minecraft:entity.shulker_bullet.hit
+named	mob.shulker.close		minecraft:entity.shulker.close
+named	mob.shulker.death		minecraft:entity.shulker.death
+named	mob.shulker.hurt		minecraft:entity.shulker.hurt
+named	mob.shulker.open		minecraft:entity.shulker.open
+named	mob.shulker.shoot		minecraft:entity.shulker.shoot
+named	mob.shulker.teleport		minecraft:entity.shulker.teleport
+named	mob.silverfish.hit		minecraft:entity.silverfish.hurt
+named	mob.silverfish.kill		minecraft:entity.silverfish.death
+named	mob.silverfish.say		minecraft:entity.silverfish.ambient
+named	mob.silverfish.step		minecraft:entity.silverfish.step
+named	mob.skeleton.convert_to_stray		minecraft:entity.skeleton.converted_to_stray
+named	mob.skeleton.death		minecraft:entity.skeleton.death
+named	mob.skeleton.hurt		minecraft:entity.skeleton.hurt
+named	mob.skeleton.say		minecraft:entity.skeleton.ambient
+named	mob.skeleton.step		minecraft:entity.skeleton.step
+named	mob.slime.attack		minecraft:entity.slime.attack
+named	mob.slime.death		minecraft:entity.slime.death
+named	mob.slime.hurt		minecraft:entity.slime.hurt
+named	mob.slime.jump		minecraft:entity.slime.jump
+named	mob.slime.small		minecraft:entity.slime.squish_small
+named	mob.slime.squish		minecraft:entity.slime.squish
+named	mob.sniffer.death		minecraft:entity.sniffer.death
+named	mob.sniffer.digging		minecraft:entity.sniffer.digging
+named	mob.sniffer.drop_seed		minecraft:entity.sniffer.drop_seed
+named	mob.sniffer.eat		minecraft:entity.sniffer.eat
+named	mob.sniffer.happy		minecraft:entity.sniffer.happy
+named	mob.sniffer.hurt		minecraft:entity.sniffer.hurt
+named	mob.sniffer.idle		minecraft:entity.sniffer.idle
+named	mob.sniffer.long_sniff		minecraft:entity.sniffer.sniffing
+named	mob.sniffer.plop		minecraft:block.sniffer_egg.plop
+named	mob.sniffer.searching		minecraft:entity.sniffer.searching
+named	mob.sniffer.sniffsniff		minecraft:entity.sniffer.scenting
+named	mob.sniffer.stand_up		minecraft:entity.sniffer.digging_stop
+named	mob.sniffer.step		minecraft:entity.sniffer.step
+named	mob.snowgolem.death		minecraft:entity.snow_golem.death
+named	mob.snowgolem.hurt		minecraft:entity.snow_golem.hurt
+named	mob.snowgolem.shoot		minecraft:entity.snow_golem.shoot
+named	mob.spider.death		minecraft:entity.spider.death
+named	mob.spider.say		minecraft:entity.spider.ambient
+named	mob.spider.step		minecraft:entity.spider.step
+named	mob.squid.ambient		minecraft:entity.squid.ambient
+named	mob.squid.death		minecraft:entity.squid.death
+named	mob.squid.hurt		minecraft:entity.squid.hurt
+named	mob.squid.ink_squirt		minecraft:entity.squid.squirt
+named	mob.stray.ambient		minecraft:entity.stray.ambient
+named	mob.stray.death		minecraft:entity.stray.death
+named	mob.stray.hurt		minecraft:entity.stray.hurt
+named	mob.stray.step		minecraft:entity.stray.step
+named	mob.strider.death		minecraft:entity.strider.death
+named	mob.strider.eat		minecraft:entity.strider.eat
+named	mob.strider.hurt		minecraft:entity.strider.hurt
+named	mob.strider.idle		minecraft:entity.strider.ambient
+named	mob.strider.panic		minecraft:entity.strider.retreat
+named	mob.strider.step		minecraft:entity.strider.step
+named	mob.strider.step_lava		minecraft:entity.strider.step_lava
+named	mob.sulfur_cube.absorb		minecraft:entity.sulfur_cube.absorb
+named	mob.sulfur_cube.bounce		minecraft:entity.sulfur_cube.bounce
+named	mob.sulfur_cube.bouncy.hit		minecraft:entity.sulfur_cube.bouncy.hit
+named	mob.sulfur_cube.bouncy.push		minecraft:entity.sulfur_cube.bouncy.push
+named	mob.sulfur_cube.death		minecraft:entity.sulfur_cube.death
+named	mob.sulfur_cube.eject		minecraft:entity.sulfur_cube.eject
+named	mob.sulfur_cube.explosive.hit		minecraft:entity.sulfur_cube.explosive.hit
+named	mob.sulfur_cube.explosive.push		minecraft:entity.sulfur_cube.explosive.push
+named	mob.sulfur_cube.fast_flat.hit		minecraft:entity.sulfur_cube.fast_flat.hit
+named	mob.sulfur_cube.fast_flat.push		minecraft:entity.sulfur_cube.fast_flat.push
+named	mob.sulfur_cube.fast_sliding.hit		minecraft:entity.sulfur_cube.fast_sliding.hit
+named	mob.sulfur_cube.fast_sliding.push		minecraft:entity.sulfur_cube.fast_sliding.push
+named	mob.sulfur_cube.high_resistance.hit		minecraft:entity.sulfur_cube.high_resistance.hit
+named	mob.sulfur_cube.high_resistance.push		minecraft:entity.sulfur_cube.high_resistance.push
+named	mob.sulfur_cube.hot.hit		minecraft:entity.sulfur_cube.hot.hit
+named	mob.sulfur_cube.hot.push		minecraft:entity.sulfur_cube.hot.push
+named	mob.sulfur_cube.hurt		minecraft:entity.sulfur_cube.hurt
+named	mob.sulfur_cube.jump		minecraft:entity.sulfur_cube.jump
+named	mob.sulfur_cube.landing		minecraft:entity.sulfur_cube.squish
+named	mob.sulfur_cube.light.hit		minecraft:entity.sulfur_cube.light.hit
+named	mob.sulfur_cube.light.push		minecraft:entity.sulfur_cube.light.push
+named	mob.sulfur_cube.regular.hit		minecraft:entity.sulfur_cube.regular.hit
+named	mob.sulfur_cube.regular.push		minecraft:entity.sulfur_cube.regular.push
+named	mob.sulfur_cube.slow_bouncy.hit		minecraft:entity.sulfur_cube.slow_bouncy.hit
+named	mob.sulfur_cube.slow_bouncy.push		minecraft:entity.sulfur_cube.slow_bouncy.push
+named	mob.sulfur_cube.slow_flat.hit		minecraft:entity.sulfur_cube.slow_flat.hit
+named	mob.sulfur_cube.slow_flat.push		minecraft:entity.sulfur_cube.slow_flat.push
+named	mob.sulfur_cube.slow_sliding.hit		minecraft:entity.sulfur_cube.slow_sliding.hit
+named	mob.sulfur_cube.slow_sliding.push		minecraft:entity.sulfur_cube.slow_sliding.push
+named	mob.sulfur_cube.small.death		minecraft:entity.small_sulfur_cube.death
+named	mob.sulfur_cube.small.hurt		minecraft:entity.small_sulfur_cube.hurt
+named	mob.sulfur_cube.small.jump		minecraft:entity.small_sulfur_cube.jump
+named	mob.sulfur_cube.small.landing		minecraft:entity.small_sulfur_cube.squish
+named	mob.sulfur_cube.sticky.hit		minecraft:entity.sulfur_cube.sticky.hit
+named	mob.sulfur_cube.sticky.push		minecraft:entity.sulfur_cube.sticky.push
+named	mob.tadpole.convert_to_frog		minecraft:entity.tadpole.grow_up
+named	mob.tadpole.death		minecraft:entity.tadpole.death
+named	mob.tadpole.hurt		minecraft:entity.tadpole.hurt
+named	mob.turtle.ambient		minecraft:entity.turtle.ambient_land
+named	mob.turtle.death		minecraft:entity.turtle.death
+named	mob.turtle.hurt		minecraft:entity.turtle.hurt
+named	mob.turtle.step		minecraft:entity.turtle.shamble
+named	mob.turtle.swim		minecraft:entity.turtle.swim
+named	mob.turtle_baby.born		minecraft:entity.turtle.egg_hatch
+named	mob.turtle_baby.death		minecraft:entity.turtle.death_baby
+named	mob.turtle_baby.hurt		minecraft:entity.turtle.hurt_baby
+named	mob.turtle_baby.step		minecraft:entity.turtle.shamble_baby
+named	mob.unsaddle		minecraft:item.saddle.unequip
+named	mob.vex.ambient		minecraft:entity.vex.ambient
+named	mob.vex.charge		minecraft:entity.vex.charge
+named	mob.vex.death		minecraft:entity.vex.death
+named	mob.vex.hurt		minecraft:entity.vex.hurt
+named	mob.villager.death		minecraft:entity.villager.death
+named	mob.villager.haggle		minecraft:entity.villager.trade
+named	mob.villager.hit		minecraft:entity.villager.hurt
+named	mob.villager.idle		minecraft:entity.villager.ambient
+named	mob.villager.no		minecraft:entity.villager.no
+named	mob.villager.yes		minecraft:entity.villager.yes
+named	mob.vindicator.celebrate		minecraft:entity.vindicator.celebrate
+named	mob.vindicator.death		minecraft:entity.vindicator.death
+named	mob.vindicator.hurt		minecraft:entity.vindicator.hurt
+named	mob.vindicator.idle		minecraft:entity.vindicator.ambient
+named	mob.wanderingtrader.death		minecraft:entity.wandering_trader.death
+named	mob.wanderingtrader.disappeared		minecraft:entity.wandering_trader.disappeared
+named	mob.wanderingtrader.drink_milk		minecraft:entity.wandering_trader.drink_milk
+named	mob.wanderingtrader.drink_potion		minecraft:entity.wandering_trader.drink_potion
+named	mob.wanderingtrader.haggle		minecraft:entity.wandering_trader.trade
+named	mob.wanderingtrader.hurt		minecraft:entity.wandering_trader.hurt
+named	mob.wanderingtrader.idle		minecraft:entity.wandering_trader.ambient
+named	mob.wanderingtrader.no		minecraft:entity.wandering_trader.no
+named	mob.wanderingtrader.reappeared		minecraft:entity.wandering_trader.reappeared
+named	mob.wanderingtrader.yes		minecraft:entity.wandering_trader.yes
+named	mob.warden.agitated		minecraft:entity.warden.agitated
+named	mob.warden.angry		minecraft:entity.warden.angry
+named	mob.warden.attack		minecraft:entity.warden.attack_impact
+named	mob.warden.clicking		minecraft:entity.parrot.imitate.warden
+named	mob.warden.death		minecraft:entity.warden.death
+named	mob.warden.dig		minecraft:entity.warden.dig
+named	mob.warden.emerge		minecraft:entity.warden.emerge
+named	mob.warden.heartbeat		minecraft:entity.warden.heartbeat
+named	mob.warden.hurt		minecraft:entity.warden.hurt
+named	mob.warden.idle		minecraft:entity.warden.ambient
+named	mob.warden.listening		minecraft:entity.warden.listening
+named	mob.warden.listening_angry		minecraft:entity.warden.listening_angry
+named	mob.warden.nearby_close		minecraft:entity.warden.nearby_close
+named	mob.warden.nearby_closer		minecraft:entity.warden.nearby_closer
+named	mob.warden.nearby_closest		minecraft:entity.warden.nearby_closest
+named	mob.warden.roar		minecraft:entity.warden.roar
+named	mob.warden.sniff		minecraft:entity.warden.sniff
+named	mob.warden.sonic_boom		minecraft:entity.warden.sonic_boom
+named	mob.warden.sonic_charge		minecraft:entity.warden.sonic_charge
+named	mob.warden.step		minecraft:entity.warden.step
+named	mob.witch.ambient		minecraft:entity.witch.ambient
+named	mob.witch.celebrate		minecraft:entity.witch.celebrate
+named	mob.witch.death		minecraft:entity.witch.death
+named	mob.witch.drink		minecraft:entity.witch.drink
+named	mob.witch.hurt		minecraft:entity.witch.hurt
+named	mob.witch.throw		minecraft:entity.witch.throw
+named	mob.wither.ambient		minecraft:entity.wither.ambient
+named	mob.wither.break_block		minecraft:entity.wither.break_block
+named	mob.wither.death		minecraft:entity.wither.death
+named	mob.wither.hurt		minecraft:entity.wither.hurt
+named	mob.wither.shoot		minecraft:entity.wither.shoot
+named	mob.wither.spawn		minecraft:entity.wither.spawn
+named	mob.wolf.bark		minecraft:entity.wolf.ambient
+named	mob.wolf.big.bark		minecraft:entity.wolf_big.ambient
+named	mob.wolf.big.death		minecraft:entity.wolf_big.death
+named	mob.wolf.big.growl		minecraft:entity.wolf_big.growl
+named	mob.wolf.big.hurt		minecraft:entity.wolf_big.hurt
+named	mob.wolf.big.panting		minecraft:entity.wolf_big.pant
+named	mob.wolf.big.whine		minecraft:entity.wolf_big.whine
+named	mob.wolf.cute.bark		minecraft:entity.wolf_cute.ambient
+named	mob.wolf.cute.death		minecraft:entity.wolf_cute.death
+named	mob.wolf.cute.growl		minecraft:entity.wolf_cute.growl
+named	mob.wolf.cute.hurt		minecraft:entity.wolf_cute.hurt
+named	mob.wolf.cute.panting		minecraft:entity.wolf_cute.pant
+named	mob.wolf.cute.whine		minecraft:entity.wolf_cute.whine
+named	mob.wolf.death		minecraft:entity.wolf.death
+named	mob.wolf.growl		minecraft:entity.wolf.growl
+named	mob.wolf.grumpy.bark		minecraft:entity.wolf_grumpy.ambient
+named	mob.wolf.grumpy.death		minecraft:entity.wolf_grumpy.death
+named	mob.wolf.grumpy.growl		minecraft:entity.wolf_grumpy.growl
+named	mob.wolf.grumpy.hurt		minecraft:entity.wolf_grumpy.hurt
+named	mob.wolf.grumpy.panting		minecraft:entity.wolf_grumpy.pant
+named	mob.wolf.grumpy.whine		minecraft:entity.wolf_grumpy.whine
+named	mob.wolf.hurt		minecraft:entity.wolf.hurt
+named	mob.wolf.mad.bark		minecraft:entity.wolf_angry.ambient
+named	mob.wolf.mad.death		minecraft:entity.wolf_angry.death
+named	mob.wolf.mad.growl		minecraft:entity.wolf_angry.growl
+named	mob.wolf.mad.hurt		minecraft:entity.wolf_angry.hurt
+named	mob.wolf.mad.panting		minecraft:entity.wolf_angry.pant
+named	mob.wolf.mad.whine		minecraft:entity.wolf_angry.whine
+named	mob.wolf.panting		minecraft:entity.wolf.pant
+named	mob.wolf.puglin.bark		minecraft:entity.wolf_puglin.ambient
+named	mob.wolf.puglin.death		minecraft:entity.wolf_puglin.death
+named	mob.wolf.puglin.growl		minecraft:entity.wolf_puglin.growl
+named	mob.wolf.puglin.hurt		minecraft:entity.wolf_puglin.hurt
+named	mob.wolf.puglin.panting		minecraft:entity.wolf_puglin.pant
+named	mob.wolf.puglin.whine		minecraft:entity.wolf_puglin.whine
+named	mob.wolf.sad.bark		minecraft:entity.wolf_sad.ambient
+named	mob.wolf.sad.death		minecraft:entity.wolf_sad.death
+named	mob.wolf.sad.growl		minecraft:entity.wolf_sad.growl
+named	mob.wolf.sad.hurt		minecraft:entity.wolf_sad.hurt
+named	mob.wolf.sad.panting		minecraft:entity.wolf_sad.pant
+named	mob.wolf.sad.whine		minecraft:entity.wolf_sad.whine
+named	mob.wolf.shake		minecraft:entity.wolf.shake
+named	mob.wolf.step		minecraft:entity.wolf.step
+named	mob.wolf.whine		minecraft:entity.wolf.whine
+named	mob.zoglin.angry		minecraft:entity.zoglin.angry
+named	mob.zoglin.attack		minecraft:entity.zoglin.attack
+named	mob.zoglin.death		minecraft:entity.zoglin.death
+named	mob.zoglin.hurt		minecraft:entity.zoglin.hurt
+named	mob.zoglin.idle		minecraft:entity.parrot.imitate.zoglin
+named	mob.zoglin.step		minecraft:entity.zoglin.step
+named	mob.zombie.death		minecraft:entity.zombie.death
+named	mob.zombie.hurt		minecraft:entity.zombie.hurt
+named	mob.zombie.remedy		minecraft:entity.zombie_villager.converted
+named	mob.zombie.say		minecraft:entity.zombie.ambient
+named	mob.zombie.step		minecraft:entity.zombie.step
+named	mob.zombie.unfect		minecraft:entity.zombie_villager.cure
+named	mob.zombie.wood		minecraft:entity.zombie.attack_iron_door
+named	mob.zombie_nautilus.ambient		minecraft:entity.zombie_nautilus.ambient
+named	mob.zombie_nautilus.dash		minecraft:entity.zombie_nautilus.dash
+named	mob.zombie_nautilus.dash_ready		minecraft:entity.zombie_nautilus.dash_ready
+named	mob.zombie_nautilus.death		minecraft:entity.zombie_nautilus.death
+named	mob.zombie_nautilus.eat		minecraft:entity.zombie_nautilus.eat
+named	mob.zombie_nautilus.hurt		minecraft:entity.zombie_nautilus.hurt
+named	mob.zombie_nautilus.swim		minecraft:entity.zombie_nautilus.swim
+named	mob.zombie_villager.death		minecraft:entity.zombie_villager.death
+named	mob.zombie_villager.hurt		minecraft:entity.zombie_villager.hurt
+named	mob.zombie_villager.say		minecraft:entity.zombie_villager.ambient
+named	mob.zombiepig.zpig		minecraft:entity.zombified_piglin.ambient
+named	mob.zombiepig.zpigangry		minecraft:entity.zombified_piglin.angry
+named	mob.zombiepig.zpigdeath		minecraft:entity.zombified_piglin.death
+named	mob.zombiepig.zpighurt		minecraft:entity.zombified_piglin.hurt
+named	music.game		minecraft:music.game
+named	music.game.basalt_deltas		minecraft:music.nether.basalt_deltas
+named	music.game.creative		minecraft:music.creative
+named	music.game.credits		minecraft:music.credits
+named	music.game.crimson_forest		minecraft:music.nether.crimson_forest
+named	music.game.end		minecraft:music.end
+named	music.game.endboss		minecraft:music.dragon
+named	music.game.nether_wastes		minecraft:music.nether.nether_wastes
+named	music.game.swamp_music		minecraft:music.overworld.swamp
+named	music.game.warped_forest		minecraft:music.nether.warped_forest
+named	music.game.water		minecraft:music.under_water
+named	music.menu		minecraft:music.menu
+named	music.overworld.bamboo_jungle		minecraft:music.overworld.bamboo_jungle
+named	music.overworld.cherry_grove		minecraft:music.overworld.cherry_grove
+named	music.overworld.deep_dark		minecraft:music.overworld.deep_dark
+named	music.overworld.desert		minecraft:music.overworld.desert
+named	music.overworld.dripstone_caves		minecraft:music.overworld.dripstone_caves
+named	music.overworld.flower_forest		minecraft:music.overworld.flower_forest
+named	music.overworld.forest		minecraft:music.overworld.forest
+named	music.overworld.frozen_peaks		minecraft:music.overworld.frozen_peaks
+named	music.overworld.grove		minecraft:music.overworld.grove
+named	music.overworld.jagged_peaks		minecraft:music.overworld.jagged_peaks
+named	music.overworld.jungle		minecraft:music.overworld.jungle
+named	music.overworld.lush_caves		minecraft:music.overworld.lush_caves
+named	music.overworld.meadow		minecraft:music.overworld.meadow
+named	music.overworld.mesa		minecraft:music.overworld.badlands
+named	music.overworld.old_growth_taiga		minecraft:music.overworld.old_growth_taiga
+named	music.overworld.snowy_slopes		minecraft:music.overworld.snowy_slopes
+named	music.overworld.stony_peaks		minecraft:music.overworld.stony_peaks
+named	music.overworld.sulfur_caves		minecraft:music.overworld.sulfur_caves
+named	note.banjo		minecraft:block.note_block.banjo
+named	note.bass		minecraft:block.note_block.bass
+named	note.bd		minecraft:block.note_block.basedrum
+named	note.bell		minecraft:block.note_block.bell
+named	note.bit		minecraft:block.note_block.bit
+named	note.chime		minecraft:block.note_block.chime
+named	note.cow_bell		minecraft:block.note_block.cow_bell
+named	note.creeper		minecraft:block.note_block.imitate.creeper
+named	note.didgeridoo		minecraft:block.note_block.didgeridoo
+named	note.enderdragon		minecraft:block.note_block.imitate.ender_dragon
+named	note.flute		minecraft:block.note_block.flute
+named	note.guitar		minecraft:block.note_block.guitar
+named	note.harp		minecraft:block.note_block.harp
+named	note.hat		minecraft:block.note_block.hat
+named	note.iron_xylophone		minecraft:block.note_block.iron_xylophone
+named	note.piglin		minecraft:block.note_block.imitate.piglin
+named	note.pling		minecraft:block.note_block.pling
+named	note.skeleton		minecraft:block.note_block.imitate.skeleton
+named	note.snare		minecraft:block.note_block.snare
+named	note.trumpet		minecraft:block.note_block.trumpet
+named	note.trumpet_exposed		minecraft:block.note_block.trumpet_exposed
+named	note.trumpet_oxidized		minecraft:block.note_block.trumpet_oxidized
+named	note.trumpet_weathered		minecraft:block.note_block.trumpet_weathered
+named	note.witherskeleton		minecraft:block.note_block.imitate.wither_skeleton
+named	note.xylophone		minecraft:block.note_block.xylophone
+named	note.zombie		minecraft:block.note_block.imitate.zombie
+named	ominous_bottle.end_use		minecraft:item.ominous_bottle.dispose
+named	ominous_item_spawner.about_to_spawn_item		minecraft:block.trial_spawner.about_to_spawn_item
+named	ominous_item_spawner.spawn_item		minecraft:block.trial_spawner.spawn_item
+named	ominous_item_spawner.spawn_item_begin		minecraft:block.trial_spawner.spawn_item_begin
+named	open.bamboo_wood_door		minecraft:block.bamboo_wood_door.open
+named	open.bamboo_wood_fence_gate		minecraft:block.bamboo_wood_fence_gate.open
+named	open.bamboo_wood_trapdoor		minecraft:block.bamboo_wood_trapdoor.open
+named	open.cherry_wood_door		minecraft:block.cherry_wood_door.open
+named	open.cherry_wood_fence_gate		minecraft:block.cherry_wood_fence_gate.open
+named	open.cherry_wood_trapdoor		minecraft:block.cherry_wood_trapdoor.open
+named	open.fence_gate		minecraft:block.fence_gate.open
+named	open.iron_door		minecraft:block.iron_door.open
+named	open.iron_trapdoor		minecraft:block.iron_trapdoor.open
+named	open.nether_wood_door		minecraft:block.nether_wood_door.open
+named	open.nether_wood_fence_gate		minecraft:block.nether_wood_fence_gate.open
+named	open.nether_wood_trapdoor		minecraft:block.nether_wood_trapdoor.open
+named	open.wooden_door		minecraft:block.wooden_door.open
+named	open.wooden_trapdoor		minecraft:block.wooden_trapdoor.open
+named	open_door.copper		minecraft:block.copper_door.open
+named	open_trapdoor.copper		minecraft:block.copper_trapdoor.open
+named	particle.soul_escape		minecraft:particle.soul_escape
+named	pick_berries.cave_vines		minecraft:block.cave_vines.pick_berries
+named	pickup.chiseled_bookshelf		minecraft:block.chiseled_bookshelf.pickup
+named	place.amethyst_block		minecraft:block.amethyst_block.place
+named	place.amethyst_cluster		minecraft:block.amethyst_cluster.place
+named	place.ancient_debris		minecraft:block.ancient_debris.place
+named	place.azalea		minecraft:block.azalea.place
+named	place.azalea_leaves		minecraft:block.azalea_leaves.place
+named	place.bamboo_wood		minecraft:block.bamboo_wood.place
+named	place.bamboo_wood_hanging_sign		minecraft:block.bamboo_wood_hanging_sign.place
+named	place.basalt		minecraft:block.basalt.place
+named	place.big_dripleaf		minecraft:block.big_dripleaf.place
+named	place.bone_block		minecraft:block.bone_block.place
+named	place.calcite		minecraft:block.calcite.place
+named	place.candle		minecraft:block.candle.place
+named	place.chain		minecraft:block.chain.place
+named	place.cherry_leaves		minecraft:block.cherry_leaves.place
+named	place.cherry_wood		minecraft:block.cherry_wood.place
+named	place.cherry_wood_hanging_sign		minecraft:block.cherry_wood_hanging_sign.place
+named	place.chiseled_bookshelf		minecraft:block.chiseled_bookshelf.place
+named	place.copper		minecraft:block.copper.place
+named	place.copper_bulb		minecraft:block.copper_bulb.place
+named	place.copper_grate		minecraft:block.copper_grate.place
+named	place.decorated_pot		minecraft:block.decorated_pot.place
+named	place.deepslate		minecraft:block.deepslate.place
+named	place.deepslate_bricks		minecraft:block.deepslate_bricks.place
+named	place.dirt_with_roots		minecraft:block.rooted_dirt.place
+named	place.dripstone_block		minecraft:block.dripstone_block.place
+named	place.frog_spawn		minecraft:block.frogspawn.place
+named	place.froglight		minecraft:block.froglight.place
+named	place.fungus		minecraft:block.fungus.place
+named	place.grass		minecraft:block.grass.place
+named	place.gravel		minecraft:block.gravel.place
+named	place.hanging_roots		minecraft:block.hanging_roots.place
+named	place.hanging_sign		minecraft:block.hanging_sign.place
+named	place.heavy_core		minecraft:block.heavy_core.place
+named	place.honey_block		minecraft:block.honey_block.place
+named	place.iron		minecraft:block.iron.place
+named	place.large_amethyst_bud		minecraft:block.large_amethyst_bud.place
+named	place.lodestone		minecraft:block.lodestone.place
+named	place.medium_amethyst_bud		minecraft:block.medium_amethyst_bud.place
+named	place.moss		minecraft:block.moss.place
+named	place.nether_brick		minecraft:block.nether_bricks.place
+named	place.nether_gold_ore		minecraft:block.nether_gold_ore.place
+named	place.nether_sprouts		minecraft:block.nether_sprouts.place
+named	place.nether_wart		minecraft:block.wart_block.place
+named	place.nether_wood		minecraft:block.nether_wood.place
+named	place.nether_wood_hanging_sign		minecraft:block.nether_wood_hanging_sign.place
+named	place.netherite		minecraft:block.netherite_block.place
+named	place.netherrack		minecraft:block.netherrack.place
+named	place.nylium		minecraft:block.nylium.place
+named	place.pink_petals		minecraft:block.pink_petals.place
+named	place.pointed_dripstone		minecraft:block.pointed_dripstone.place
+named	place.powder_snow		minecraft:block.powder_snow.place
+named	place.roots		minecraft:block.roots.place
+named	place.sand		minecraft:block.sand.place
+named	place.sculk		minecraft:block.sculk.place
+named	place.sculk_catalyst		minecraft:block.sculk_catalyst.place
+named	place.sculk_sensor		minecraft:block.sculk_sensor.place
+named	place.sculk_shrieker		minecraft:block.sculk_shrieker.place
+named	place.sculk_vein		minecraft:block.sculk_vein.place
+named	place.shroomlight		minecraft:block.shroomlight.place
+named	place.small_amethyst_bud		minecraft:block.small_amethyst_bud.place
+named	place.snow		minecraft:block.snow.place
+named	place.soul_sand		minecraft:block.soul_sand.place
+named	place.soul_soil		minecraft:block.soul_soil.place
+named	place.sponge		minecraft:block.sponge.place
+named	place.spore_blossom		minecraft:block.spore_blossom.place
+named	place.stem		minecraft:block.stem.place
+named	place.stone		minecraft:block.stone.place
+named	place.suspicious_gravel		minecraft:block.suspicious_gravel.place
+named	place.suspicious_sand		minecraft:block.suspicious_sand.place
+named	place.tuff		minecraft:block.tuff.place
+named	place.tuff_bricks		minecraft:block.tuff_bricks.place
+named	place.vines		minecraft:block.vine.place
+named	place.wet_sponge		minecraft:block.wet_sponge.place
+named	place.wood		minecraft:block.wood.place
+named	portal.portal		minecraft:block.portal.ambient
+named	portal.travel		minecraft:block.portal.travel
+named	portal.trigger		minecraft:block.portal.trigger
+named	power.off.sculk_sensor		minecraft:block.sculk_sensor.clicking_stop
+named	power.on.sculk_sensor		minecraft:block.sculk_sensor.clicking
+named	pumpkin.carve		minecraft:block.pumpkin.carve
+named	raid.horn		minecraft:event.raid.horn
+named	random.anvil_break		minecraft:block.anvil.break
+named	random.anvil_land		minecraft:block.anvil.land
+named	random.anvil_use		minecraft:block.anvil.use
+named	random.bow		minecraft:block.dispenser.launch
+named	random.bowhit		minecraft:entity.arrow.hit
+named	random.break		minecraft:entity.item.break
+named	random.burp		minecraft:entity.player.burp
+named	random.chestclosed		minecraft:block.chest.close
+named	random.chestopen		minecraft:block.chest.open
+named	random.click		minecraft:block.comparator.click
+named	random.door_open		minecraft:block.chest.locked
+named	random.drink		minecraft:entity.generic.drink
+named	random.drink_honey		minecraft:item.honey_bottle.drink
+named	random.eat		minecraft:entity.generic.eat
+named	random.enderchestclosed		minecraft:block.ender_chest.close
+named	random.enderchestopen		minecraft:block.ender_chest.open
+named	random.explode		minecraft:entity.dragon_fireball.explode
+named	random.fizz		minecraft:block.fire.extinguish
+named	random.fuse		minecraft:entity.creeper.primed
+named	random.glass		minecraft:block.glass.break
+named	random.hurt		minecraft:entity.generic.hurt
+named	random.levelup		minecraft:entity.player.levelup
+named	random.lever_click		minecraft:block.lever.click
+named	random.orb		minecraft:entity.experience_orb.pickup
+named	random.pop		minecraft:block.lava.pop
+named	random.potion.brewed		minecraft:block.brewing_stand.brew
+named	random.shulkerboxclosed		minecraft:block.shulker_box.close
+named	random.shulkerboxopen		minecraft:block.shulker_box.open
+named	random.splash		minecraft:entity.fishing_bobber.splash
+named	random.swim		minecraft:entity.fish.swim
+named	random.toast		minecraft:ui.toast.challenge_complete
+named	random.toast_recipe_unlocking_in		minecraft:ui.toast.in
+named	random.toast_recipe_unlocking_out		minecraft:ui.toast.out
+named	random.totem		minecraft:item.totem.use
+named	random.wood_click		minecraft:block.wooden_button.click_off
+named	record.11		minecraft:music_disc.11
+named	record.13		minecraft:music_disc.13
+named	record.5		minecraft:music_disc.5
+named	record.blocks		minecraft:music_disc.blocks
+named	record.bounce		minecraft:music_disc.bounce
+named	record.cat		minecraft:music_disc.cat
+named	record.chirp		minecraft:music_disc.chirp
+named	record.creator		minecraft:music_disc.creator
+named	record.creator_music_box		minecraft:music_disc.creator_music_box
+named	record.far		minecraft:music_disc.far
+named	record.lava_chicken		minecraft:music_disc.lava_chicken
+named	record.mall		minecraft:music_disc.mall
+named	record.mellohi		minecraft:music_disc.mellohi
+named	record.otherside		minecraft:music_disc.otherside
+named	record.pigstep		minecraft:music_disc.pigstep
+named	record.precipice		minecraft:music_disc.precipice
+named	record.relic		minecraft:music_disc.relic
+named	record.stal		minecraft:music_disc.stal
+named	record.strad		minecraft:music_disc.strad
+named	record.tears		minecraft:music_disc.tears
+named	record.wait		minecraft:music_disc.wait
+named	record.ward		minecraft:music_disc.ward
+named	resonate.amethyst_block		minecraft:block.amethyst_block.resonate
+named	respawn_anchor.ambient		minecraft:block.respawn_anchor.ambient
+named	respawn_anchor.charge		minecraft:block.respawn_anchor.charge
+named	respawn_anchor.deplete		minecraft:block.respawn_anchor.deplete
+named	respawn_anchor.set_spawn		minecraft:block.respawn_anchor.set_spawn
+named	scrape		minecraft:item.axe.scrape
+named	shatter.decorated_pot		minecraft:block.decorated_pot.shatter
+named	shriek.sculk_shrieker		minecraft:block.sculk_shrieker.shriek
+named	sign.dye.use		minecraft:item.dye.use
+named	sign.ink_sac.use		minecraft:item.glow_ink_sac.use
+named	smithing_table.use		minecraft:block.smithing_table.use
+named	sponge.absorb		minecraft:block.sponge.absorb
+named	spread.sculk		minecraft:block.sculk.spread
+named	step.amethyst_block		minecraft:block.amethyst_block.step
+named	step.amethyst_cluster		minecraft:block.amethyst_cluster.step
+named	step.ancient_debris		minecraft:block.ancient_debris.step
+named	step.azalea		minecraft:block.azalea.step
+named	step.azalea_leaves		minecraft:block.azalea_leaves.step
+named	step.bamboo_wood		minecraft:block.bamboo_wood.step
+named	step.bamboo_wood_hanging_sign		minecraft:block.bamboo_wood_hanging_sign.step
+named	step.basalt		minecraft:block.basalt.step
+named	step.big_dripleaf		minecraft:block.big_dripleaf.step
+named	step.bone_block		minecraft:block.bone_block.step
+named	step.calcite		minecraft:block.calcite.step
+named	step.candle		minecraft:block.candle.step
+named	step.cave_vines		minecraft:block.cave_vines.step
+named	step.chain		minecraft:block.chain.step
+named	step.cherry_leaves		minecraft:block.cherry_leaves.step
+named	step.cherry_wood		minecraft:block.cherry_wood.step
+named	step.cherry_wood_hanging_sign		minecraft:block.cherry_wood_hanging_sign.step
+named	step.chiseled_bookshelf		minecraft:block.chiseled_bookshelf.step
+named	step.cloth		minecraft:block.wool.step
+named	step.copper		minecraft:block.copper.step
+named	step.copper_bulb		minecraft:block.copper_bulb.step
+named	step.copper_grate		minecraft:block.copper_grate.step
+named	step.coral		minecraft:block.coral_block.step
+named	step.decorated_pot		minecraft:block.decorated_pot.step
+named	step.deepslate		minecraft:block.deepslate.step
+named	step.deepslate_bricks		minecraft:block.deepslate_bricks.step
+named	step.dirt_with_roots		minecraft:block.rooted_dirt.step
+named	step.dripstone_block		minecraft:block.dripstone_block.step
+named	step.frog_spawn		minecraft:block.frogspawn.step
+named	step.froglight		minecraft:block.froglight.step
+named	step.grass		minecraft:block.grass.step
+named	step.gravel		minecraft:block.gravel.step
+named	step.hanging_roots		minecraft:block.hanging_roots.step
+named	step.hanging_sign		minecraft:block.hanging_sign.step
+named	step.heavy_core		minecraft:block.heavy_core.step
+named	step.honey_block		minecraft:block.honey_block.step
+named	step.iron		minecraft:block.iron.step
+named	step.ladder		minecraft:block.ladder.step
+named	step.moss		minecraft:block.moss.step
+named	step.nether_brick		minecraft:block.nether_bricks.step
+named	step.nether_gold_ore		minecraft:block.nether_gold_ore.step
+named	step.nether_sprouts		minecraft:block.nether_sprouts.step
+named	step.nether_wart		minecraft:block.wart_block.step
+named	step.nether_wood		minecraft:block.nether_wood.step
+named	step.nether_wood_hanging_sign		minecraft:block.nether_wood_hanging_sign.step
+named	step.netherite		minecraft:block.netherite_block.step
+named	step.netherrack		minecraft:block.netherrack.step
+named	step.nylium		minecraft:block.nylium.step
+named	step.pink_petals		minecraft:block.pink_petals.step
+named	step.pointed_dripstone		minecraft:block.pointed_dripstone.step
+named	step.powder_snow		minecraft:block.powder_snow.step
+named	step.roots		minecraft:block.roots.step
+named	step.sand		minecraft:block.sand.step
+named	step.sculk		minecraft:block.sculk.step
+named	step.sculk_catalyst		minecraft:block.sculk_catalyst.step
+named	step.sculk_sensor		minecraft:block.sculk_sensor.step
+named	step.sculk_shrieker		minecraft:block.sculk_shrieker.step
+named	step.sculk_vein		minecraft:block.sculk_vein.step
+named	step.shroomlight		minecraft:block.shroomlight.step
+named	step.slime		minecraft:block.slime_block.step
+named	step.snow		minecraft:block.snow.step
+named	step.soul_sand		minecraft:block.soul_sand.step
+named	step.soul_soil		minecraft:block.soul_soil.step
+named	step.sponge		minecraft:block.sponge.step
+named	step.spore_blossom		minecraft:block.spore_blossom.step
+named	step.stem		minecraft:block.stem.step
+named	step.stone		minecraft:block.stone.step
+named	step.suspicious_gravel		minecraft:block.suspicious_gravel.step
+named	step.suspicious_sand		minecraft:block.suspicious_sand.step
+named	step.tuff		minecraft:block.polished_tuff.step
+named	step.tuff_bricks		minecraft:block.tuff_bricks.step
+named	step.vines		minecraft:block.vine.step
+named	step.web		minecraft:block.cobweb.step
+named	step.wet_sponge		minecraft:block.wet_sponge.step
+named	step.wood		minecraft:block.wood.step
+named	tile.piston.in		minecraft:block.piston.contract
+named	tile.piston.out		minecraft:block.piston.extend
+named	tilt_down.big_dripleaf		minecraft:block.big_dripleaf.tilt_down
+named	tilt_up.big_dripleaf		minecraft:block.big_dripleaf.tilt_up
+named	trial_spawner.ambient		minecraft:block.trial_spawner.ambient
+named	trial_spawner.ambient_ominous		minecraft:block.trial_spawner.ambient_ominous
+named	trial_spawner.break		minecraft:block.trial_spawner.break
+named	trial_spawner.charge_activate		minecraft:block.trial_spawner.ominous_activate
+named	trial_spawner.close_shutter		minecraft:block.trial_spawner.close_shutter
+named	trial_spawner.detect_player		minecraft:block.trial_spawner.detect_player
+named	trial_spawner.eject_item		minecraft:block.trial_spawner.eject_item
+named	trial_spawner.hit		minecraft:block.trial_spawner.hit
+named	trial_spawner.open_shutter		minecraft:block.trial_spawner.open_shutter
+named	trial_spawner.spawn_mob		minecraft:block.trial_spawner.spawn_mob
+named	trial_spawner.step		minecraft:block.trial_spawner.step
+named	ui.cartography_table.take_result		minecraft:ui.cartography_table.take_result
+named	ui.loom.select_pattern		minecraft:ui.loom.select_pattern
+named	ui.loom.take_result		minecraft:ui.loom.take_result
+named	ui.stonecutter.take_result		minecraft:ui.stonecutter.take_result
+named	use.cloth		minecraft:block.wool.place
+named	use.coral		minecraft:block.coral_block.hit
+named	use.grass		minecraft:block.wet_grass.place
+named	use.ladder		minecraft:block.ladder.place
+named	use.slime		minecraft:block.slime_block.place
+named	use.wood		minecraft:item.axe.strip
+named	vault.activate		minecraft:block.vault.activate
+named	vault.ambient		minecraft:block.vault.ambient
+named	vault.break		minecraft:block.vault.break
+named	vault.close_shutter		minecraft:block.vault.close_shutter
+named	vault.deactivate		minecraft:block.vault.deactivate
+named	vault.eject_item		minecraft:block.vault.eject_item
+named	vault.hit		minecraft:block.vault.hit
+named	vault.insert_item		minecraft:block.vault.insert_item
+named	vault.insert_item_fail		minecraft:block.vault.insert_item_fail
+named	vault.open_shutter		minecraft:block.vault.open_shutter
+named	vault.reject_rewarded_player		minecraft:block.vault.reject_rewarded_player
+named	vault.step		minecraft:block.vault.step
+named	wind_charge.burst		minecraft:entity.wind_charge.wind_burst
+pid	geyseropt:ash		minecraft:ash
+pid	geyseropt:crimson_spore		minecraft:crimson_spore
+pid	geyseropt:damage_indicator		minecraft:damage_indicator
+pid	geyseropt:enchanted_hit_single		minecraft:enchanted_hit
+pid	geyseropt:flash		minecraft:flash
+pid	geyseropt:landing_honey		minecraft:landing_honey
+pid	geyseropt:landing_lava		minecraft:landing_lava
+pid	geyseropt:landing_obsidian_tear		minecraft:landing_obsidian_tear
+pid	geyseropt:nautilus		minecraft:nautilus
+pid	geyseropt:sweep_attack		minecraft:sweep_attack
+pid	geyseropt:underwater		minecraft:underwater
+pid	geyseropt:warped_spore		minecraft:warped_spore
+pid	geyseropt:white_ash		minecraft:white_ash
+pid	minecraft:basic_bubble_particle_manual		minecraft:bubble
+pid	minecraft:basic_flame_particle		minecraft:flame
+pid	minecraft:biome_tinted_leaves_particle		minecraft:tinted_leaves
+pid	minecraft:blue_flame_particle		minecraft:soul_fire_flame
+pid	minecraft:breaking_item_icon		minecraft:item
+pid	minecraft:breeze_wind_explosion_emitter		minecraft:gust
+pid	minecraft:bubble_column_bubble		minecraft:bubble_pop
+pid	minecraft:bubble_column_down_particle		minecraft:current_down
+pid	minecraft:bubble_column_up_particle		minecraft:bubble_column_up
+pid	minecraft:campfire_smoke_particle		minecraft:campfire_cosy_smoke
+pid	minecraft:campfire_tall_smoke_particle		minecraft:campfire_signal_smoke
+pid	minecraft:candle_flame_particle		minecraft:small_flame
+pid	minecraft:cherry_leaves_particle		minecraft:cherry_leaves
+pid	minecraft:critical_hit_emitter		minecraft:crit
+pid	minecraft:dolphin_move_particle		minecraft:dolphin
+pid	minecraft:dragon_breath_lingering		minecraft:dragon_breath
+pid	minecraft:dust_plume		minecraft:dust_plume
+pid	minecraft:enchanting_table_particle		minecraft:enchant
+pid	minecraft:endrod		minecraft:end_rod
+pid	minecraft:evoker_spell		minecraft:entity_effect
+pid	minecraft:explosion_manual		minecraft:poof
+pid	minecraft:firefly_particle		minecraft:firefly
+pid	minecraft:geyser_base		minecraft:geyser_base
+pid	minecraft:geyser_plume		minecraft:geyser_plume
+pid	minecraft:geyser_poof		minecraft:geyser_poof
+pid	minecraft:glow_particle		minecraft:glow
+pid	minecraft:green_flame_particle		minecraft:copper_fire_flame
+pid	minecraft:heart_particle		minecraft:heart
+pid	minecraft:honey_drip_particle		minecraft:falling_honey
+pid	minecraft:huge_explosion_emitter		minecraft:explosion_emitter
+pid	minecraft:infested_emitter		minecraft:infested
+pid	minecraft:large_explosion		minecraft:explosion
+pid	minecraft:lava_drip_particle		minecraft:dripping_lava
+pid	minecraft:lava_particle		minecraft:lava
+pid	minecraft:llama_spit_smoke		minecraft:spit
+pid	minecraft:mob_portal		minecraft:portal
+pid	minecraft:mobspell_emitter		minecraft:instant_effect
+pid	minecraft:mycelium_dust_particle		minecraft:mycelium
+pid	minecraft:nectar_drip_particle		minecraft:falling_nectar
+pid	minecraft:note_particle		minecraft:note
+pid	minecraft:noxious_gas_particle		minecraft:noxious_gas
+pid	minecraft:ominous_spawning_particle		minecraft:ominous_spawning
+pid	minecraft:portal_reverse_particle		minecraft:reverse_portal
+pid	minecraft:raid_omen_ambient		minecraft:raid_omen
+pid	minecraft:sculk_soul_particle		minecraft:sculk_soul
+pid	minecraft:shriek_particle		minecraft:shriek
+pid	minecraft:smash_ground_particle		minecraft:dust_pillar
+pid	minecraft:sonic_explosion		minecraft:sonic_boom
+pid	minecraft:soul_particle		minecraft:soul
+pid	minecraft:sparkler_emitter		minecraft:firework
+pid	minecraft:splash_spell_emitter		minecraft:effect
+pid	minecraft:spore_blossom_ambient_particle		minecraft:spore_blossom_air
+pid	minecraft:spore_blossom_shower_particle		minecraft:falling_spore_blossom
+pid	minecraft:stalactite_lava_drip_particle		minecraft:dripping_dripstone_lava
+pid	minecraft:stalactite_water_drip_particle		minecraft:dripping_dripstone_water
+pid	minecraft:sulfur_bubble_particle		minecraft:sulfur_bubbles
+pid	minecraft:sulfur_cube_goo		minecraft:sulfur_cube_goo
+pid	minecraft:totem_particle		minecraft:totem_of_undying
+pid	minecraft:trial_omen_emitter		minecraft:trial_omen
+pid	minecraft:villager_angry		minecraft:angry_villager
+pid	minecraft:villager_happy		minecraft:composter
+pid	minecraft:water_drip_particle		minecraft:dripping_water
+pid	minecraft:water_evaporation_actor_emitter		minecraft:large_smoke
+pid	minecraft:water_evaporation_bucket_emitter		minecraft:cloud
+pid	minecraft:water_splash_particle		minecraft:falling_water
+pid	minecraft:water_splash_particle_manual		minecraft:splash
+pid	minecraft:water_wake_particle		minecraft:fishing
+pid	minecraft:wind_charged_emitter		minecraft:small_gust
+pid	minecraft:wind_explosion_emitter		minecraft:gust_emitter_large
+pevent	animationspawncobweb		minecraft:item_cobweb
+pevent	blueflame		minecraft:soul_fire_flame
+pevent	bubble		minecraft:bubble
+pevent	bubblecolumndown		minecraft:current_down
+pevent	bubblecolumnup		minecraft:bubble_column_up
+pevent	campfiresmoke		minecraft:campfire_cosy_smoke
+pevent	cherryleaves		minecraft:cherry_leaves
+pevent	creakingcrumble		minecraft:block_crumble
+pevent	crit		minecraft:crit
+pevent	dragonbreath		minecraft:dragon_breath
+pevent	driphoney		minecraft:dripping_honey
+pevent	driplava		minecraft:dripping_lava
+pevent	dripwater		minecraft:dripping_water
+pevent	dustplume		minecraft:dust_plume
+pevent	electricspark		minecraft:electric_spark
+pevent	enchantingtable		minecraft:enchant
+pevent	endrod		minecraft:end_rod
+pevent	evaporation		minecraft:cloud
+pevent	explode		minecraft:poof
+pevent	fallingdust		minecraft:falling_dust
+pevent	flame		minecraft:flame
+pevent	greenflame		minecraft:copper_fire_flame
+pevent	heart		minecraft:heart
+pevent	hugeexplosion		minecraft:explosion
+pevent	iconcrack		minecraft:item
+pevent	ink		minecraft:glow_squid_ink
+pevent	largesmoke		minecraft:large_smoke
+pevent	lava		minecraft:lava
+pevent	mobspell		minecraft:entity_effect
+pevent	mobspellinstantaneous		minecraft:instant_effect
+pevent	note		minecraft:note
+pevent	obsidiantear		minecraft:dripping_obsidian_tear
+pevent	orangepoplarleaves		minecraft:orange_poplar_leaves
+pevent	paleoakleaves		minecraft:pale_oak_leaves
+pevent	particlebreezewindexplosion		minecraft:gust_emitter_small
+pevent	particlescrape		minecraft:scrape
+pevent	particlesmashattackgrounddust		minecraft:dust_pillar
+pevent	particlesoundguardianghost		minecraft:elder_guardian
+pevent	pausemobgrowth		minecraft:pause_mob_growth
+pevent	portal		minecraft:portal
+pevent	rainsplash		minecraft:rain
+pevent	reddust		minecraft:dust
+pevent	redpoplarleaves		minecraft:red_poplar_leaves
+pevent	resetmobgrowth		minecraft:reset_mob_growth
+pevent	sculkcharge		minecraft:sculk_charge
+pevent	sculkchargepop		minecraft:sculk_charge_pop
+pevent	sculksoul		minecraft:sculk_soul
+pevent	shriek		minecraft:shriek
+pevent	slime		minecraft:item_slime
+pevent	smoke		minecraft:smoke
+pevent	sneeze		minecraft:sneeze
+pevent	snowballpoof		minecraft:item_snowball
+pevent	snowflake		minecraft:snowflake
+pevent	soul		minecraft:soul
+pevent	spit		minecraft:spit
+pevent	sporeblossomshower		minecraft:falling_spore_blossom
+pevent	stalactitedriplava		minecraft:dripping_dripstone_lava
+pevent	stalactitedripwater		minecraft:dripping_dripstone_water
+pevent	sulfurcube		minecraft:sulfur_cube_goo
+pevent	terrain		minecraft:block
+pevent	totem		minecraft:totem_of_undying
+pevent	vaultconnection		minecraft:vault_connection
+pevent	vibrationsignal		minecraft:vibration
+pevent	villagerangry		minecraft:angry_villager
+pevent	villagerhappy		minecraft:composter
+pevent	watersplash		minecraft:splash
+pevent	waterwake		minecraft:fishing
+pevent	wax		minecraft:wax_off
+pevent	whitesmoke		minecraft:white_smoke
+pevent	witchspell		minecraft:witch
+pevent	yellowpoplarleaves		minecraft:yellow_poplar_leaves

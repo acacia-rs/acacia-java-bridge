@@ -8,6 +8,7 @@ mod blocks;
 mod chat;
 mod combat;
 mod chunks;
+mod effects;
 mod entities;
 mod forms;
 mod inventory;

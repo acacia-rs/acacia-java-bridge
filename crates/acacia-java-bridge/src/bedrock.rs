@@ -32,7 +32,8 @@ pub async fn connect(server: &str, login: &Login) -> anyhow::Result<Bot> {
             .with(CommandOutput::ID)
             .with(SetEntityMotion::ID)
             .with(Animate::ID)
-            .with(ClientboundCloseForm::ID),
+            .with(ClientboundCloseForm::ID)
+            .union(&crate::effects::packets()),
         ..BotConfig::default()
     };
     let mut bot = Bot::connect(client, config).await.with_context(|| format!("joining {server}"))?;

@@ -1,6 +1,6 @@
 //! Headless Java 26.3 client for bridge smoke tests: logs in, confirms the spawn teleport and prints a
 //! summary of the play packets received in the first seconds.
-//! Usage: `cargo run --example java_probe -- <host:port> [seconds] [walk|dig|die|blast|inv|chest|form]`
+//! Usage: `cargo run --example java_probe -- <host:port> [seconds] [walk|dig|die|blast|inv|chest|dim|fight|fx|form]`
 //! `form` answers the forms of a BDS running tools/formtest-pack (see docs/DESIGN.md, Forms).
 //! `walk` holds forward facing +Z for 3 s, then reports the spawn position: the bridge should answer with a
 //! correction teleport to where acacia walked the player.
@@ -39,90 +39,12 @@ use azalea_core::{
     position::{BlockPos, Vec3},
 };
 use azalea_entity::LookDirection;
-use azalea_inventory::operations::ClickType;
 use azalea_buf::{AzBuf, AzBufVar};
 use azalea_protocol::common::movements::MoveFlags;
 use uuid::Uuid;
 
-#[derive(Debug)]
-enum Step {
-    Keys(bool),
-    ReportSpawn,
-    Command(&'static str),
-    Break([i32; 3]),
-    /// Right-click the centre of the top face.
-    Use([i32; 3]),
-    /// The death screen's button.
-    Respawn,
-    /// A left click in a window (0 is the player's inventory): window id, slot.
-    Click(i32, i16, ClickType),
-    Close(i32),
-    /// Face the newest mob and hit it.
-    Attack,
-}
-
-/// Dies, then respawns: the bridge should answer with a Java respawn (undecodable #84 for azalea), a teleport
-/// and the chunks again.
-const DIE: &[(u64, Step)] = &[(4, Step::Command("kill")), (7, Step::Respawn)];
-
-/// To the Nether and back: a Java respawn into the nether (type, short column), then the overworld again.
-const DIM: &[(u64, Step)] = &[
-    (4, Step::Command("execute in nether run tp @s 30 70 30")),
-    (14, Step::Command("execute in overworld run tp @s 0 -60 0")),
-];
-
-/// Moves the scene's dirt from hotbar slot 0 (Java 36) into the main inventory (Java 9), then shift-clicks it back.
-const INV: &[(u64, Step)] = &[
-    (4, Step::Click(0, 36, ClickType::Pickup)),
-    (5, Step::Click(0, 9, ClickType::Pickup)),
-    (7, Step::Click(0, 9, ClickType::QuickMove)),
-];
-
-/// A chest with cobblestone two blocks south, opened; its first stack shift-clicked out, then closed.
-const CHEST: &[(u64, Step)] = &[
-    (3, Step::Command("setblock 0 -60 2 chest")),
-    (4, Step::Command("replaceitem block 0 -60 2 slot.container 0 cobblestone 5")),
-    (5, Step::Use([0, -60, 2])),
-    (7, Step::Click(1, 0, ClickType::QuickMove)),
-    (9, Step::Close(1)),
-];
-
-/// A chicken two blocks south, hit with strength: hurt animation, health, death event, then its removal.
-const FIGHT: &[(u64, Step)] = &[
-    (3, Step::Command("effect @s strength 60 5 true")),
-    (3, Step::Command("summon chicken ~ ~ ~2")),
-    (5, Step::Attack),
-    (6, Step::Attack),
-    (7, Step::Attack),
-    (9, Step::Command("damage @s 2")),
-];
-
-/// Primed TNT two blocks south: the blast should push the player (a motion packet for entity 1).
-const BLAST: &[(u64, Step)] = &[(4, Step::Command("summon tnt ~ ~ ~2"))];
-
-/// Breaks the grass two blocks south of spawn, then places the held block on the grass beside the hole (the
-/// hole's floor is barely in sight from spawn).
-const DIG: &[(u64, Step)] = &[(4, Step::Break([0, -61, 2])), (7, Step::Use([1, -61, 2]))];
-
-/// Seconds after play starts → action.
-const WALK: &[(u64, Step)] =
-    &[(4, Step::Keys(true)), (7, Step::Keys(false)), (8, Step::ReportSpawn), (9, Step::Command("say hello from java"))];
-// TODO: a plain chat line too (ServerboundChat needs the last-seen bookkeeping)
-
-/// Scripted answers for tools/formtest-pack: pick the second button, say yes, fill in the custom form, close the last.
-fn form_reply(form: &serde_json::Value) -> Option<serde_json::Value> {
-    use serde_json::json;
-    let id = &form["id"];
-    if form["op"] != "open" {
-        return None;
-    }
-    Some(match form["type"].as_str()? {
-        "simple" if form["title"] == "Close me" => json!({ "id": id, "close": true }),
-        "simple" => json!({ "id": id, "button": 1 }),
-        "modal" => json!({ "id": id, "modal": true }),
-        _ => json!({ "id": id, "values": ["bob", false, 12, 0] }),
-    })
-}
+mod scripts;
+use scripts::{Script, Step, form_reply, script};
 
 #[tokio::main(flavor = "current_thread")]
 async fn main() -> anyhow::Result<()> {
@@ -131,17 +53,7 @@ async fn main() -> anyhow::Result<()> {
     let seconds: u64 = args.next().map_or(Ok(5), |s| s.parse())?;
     let scenario = args.next();
     let answer_forms = scenario.as_deref() == Some("form");
-    let script: &[(u64, Step)] = match scenario.as_deref() {
-        Some("walk") => WALK,
-        Some("dig") => DIG,
-        Some("die") => DIE,
-        Some("blast") => BLAST,
-        Some("inv") => INV,
-        Some("chest") => CHEST,
-        Some("dim") => DIM,
-        Some("fight") => FIGHT,
-        _ => &[],
-    };
+    let script: Script = script(scenario.as_deref());
 
     let mut conn = Connection::new(&addr).await?;
     conn.write(ServerboundIntention {
@@ -311,6 +223,12 @@ async fn main() -> anyhow::Result<()> {
             ClientboundGamePacket::ContainerClose(p) => println!("close screen {}", p.container_id),
             ClientboundGamePacket::SetCursorItem(p) => println!("cursor = {:?}", p.contents),
             ClientboundGamePacket::SetEntityMotion(p) if p.id.0 == 1 => println!("pushed {:?}", p.delta.to_vec3()),
+            ClientboundGamePacket::Sound(p) => {
+                let (x, y, z) = (p.x as f32 / 8.0, p.y as f32 / 8.0, p.z as f32 / 8.0);
+                println!("sound {:?} {:?} at ({x:.1}, {y:.1}, {z:.1}) vol {} pitch {}", p.sound, p.source, p.volume, p.pitch)
+            }
+            ClientboundGamePacket::LevelParticles(p) => println!("particle {:?} at {:?} x{}", p.particle, p.pos, p.count),
+            ClientboundGamePacket::LevelEvent(p) => println!("level event {} at {:?} data {}", p.event_type, p.pos, p.data),
             ClientboundGamePacket::Respawn(_) => {
                 println!("respawn after {} chunks", chunks.len());
                 // the client starts a new, empty level
