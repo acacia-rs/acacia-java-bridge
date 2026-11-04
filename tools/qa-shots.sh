@@ -1,0 +1,129 @@
+#!/bin/bash
+# Repeatable real-client pass: runs tools/client-shot.sh scenarios (Xvfb, quick-play into the bridge, XTEST input)
+# and prints one PASS/FAIL line per check with the screenshot paths. Usage: tools/qa-shots.sh [check ...]
+# Checks: world forms dim containers fight sounds (default all). Shots land in $OUT (default target/qa-shots).
+# PASS only means the metrics held (screenshot changed as expected, server saw the answers, client log clean):
+# read the pngs too. Heavy: every scenario is one client run under HEAVY_LOCK; needs python3 http.server and ffmpeg.
+R=$(cd "$(dirname "$0")/.." && pwd)
+OUT=${OUT:-$R/target/qa-shots}
+export HEAVY_LOCK=${HEAVY_LOCK:-/tmp/acacia-java-bridge-heavy.lock} GRADLE_OPTS="${GRADLE_OPTS:--Dorg.gradle.workers.max=2}"
+mkdir -p "$OUT"
+FAILED=0
+
+img() { uv run -q --with pillow python3 -I "$R/tools/qa-img.py" "$@"; }
+gt() { awk -v a="$1" -v b="$2" 'BEGIN { exit !(a > b) }'; }
+
+# verdict <check> <ok: 0|1> <detail>
+verdict() {
+  if [ "$2" = 0 ]; then echo "PASS  $1  $3"; else echo "FAIL  $1  $3"; FAILED=1; fi
+}
+
+# run <name> <ENV=value>...: one client run; log in $OUT/<name>.log, the client's own in $OUT/<name>.client.log
+run() {
+  local name=$1; shift
+  env "$@" bash "$R/tools/client-shot.sh" "$OUT/$name-final.png" 100 > "$OUT/$name.log" 2>&1
+  cp "$R/mod/run/logs/latest.log" "$OUT/$name.client.log" 2> /dev/null
+}
+
+# client_clean <name>: no errors in the client log beyond the headless-box noise (offline auth, no OpenAL, no Realms)
+client_clean() {
+  [ -s "$OUT/$1.client.log" ] || return 1
+  ! grep -E "ERROR|Exception|Disconnect|disconnect|kicked|lost connection|unknown|Unknown" "$OUT/$1.client.log" |
+    grep -vE "authlib|Realms|OpenGL|SoundSystem|OpenAL|user properties|HTTP_ERROR|Failed to fetch|sessionserver|SocketTimeout" | grep -q .
+}
+
+# keys_for_click_through: the forms scenario's steps; pixel = 213 + 2x, 120 + 2y at GUI scale 2
+form_keys() {
+  local p=$OUT/forms k="wait=3 shot=$OUT/forms-1.png mouse5=0.1 mouse5=0.1 mouse5=0.1 mouse5=0.1 mouse5=0.1 mouse5=0.1 wait=1"
+  k+=" drag=877,300,877,570 wait=1 shot=$OUT/forms-1-bar.png"
+  for _ in $(seq 18); do k+=" mouse4=0.05"; done
+  k+=" wait=1 click=638,263 wait=3 shot=$OUT/forms-2-modal.png click=638,230 wait=3 shot=$OUT/forms-3-custom.png"
+  k+=" click=638,304 click=638,256 b=0.15 wait=0.3 o=0.15 wait=0.3 b=0.15 click=700,352 click=638,400 wait=1"
+  k+=" shot=$OUT/forms-3-custom-filled.png click=638,448 wait=3 shot=$OUT/forms-4-esc.png Escape=0.1 wait=3"
+  k+=" shot=$OUT/forms-5-close.png Escape=0.1 wait=3 shot=$OUT/forms-6-blockentities.png"
+  echo "$k"
+}
+
+check_world() {
+  local k="wait=1 shot=$OUT/world-1.png w=1.5 wait=0.5 shot=$OUT/world-2-walked.png look=0,230 wait=0.5 mouse3=0.2 wait=1.5"
+  k+=" shot=$OUT/world-3-placed.png mouse1=1.5 wait=1 shot=$OUT/world-4-broken.png"
+  run world SCENE=1 AFTER_JOIN=1 KEYS="$k"
+  local lit place brk
+  lit=$(img bright "$OUT/world-1.png"); place=$(img diff "$OUT/world-2-walked.png" "$OUT/world-3-placed.png" 400,300,880,480)
+  brk=$(img diff "$OUT/world-3-placed.png" "$OUT/world-4-broken.png" 400,300,880,480)
+  verdict world.render "$(gt "$lit" 0.9; echo $?)" "lit=$lit $OUT/world-1.png"
+  verdict world.place "$(gt "$place" 0.002; echo $?)" "changed=$place $OUT/world-3-placed.png"
+  verdict world.break "$(gt "$brk" 0.002; echo $?)" "changed=$brk $OUT/world-4-broken.png"
+  verdict world.log "$(client_clean world; echo $?)" "$OUT/world.client.log"
+}
+
+check_forms() {
+  run forms POOL="$R/tools/bds-forms.sh" AFTER_JOIN=1 KEYS="$(form_keys)"
+  local f=$OUT/forms.log bar
+  bar=$(img diff "$OUT/forms-1.png" "$OUT/forms-1-bar.png" 420,180,880,580)
+  verdict forms.scroll "$(gt "$bar" 0.2; echo $?)" "changed=$bar $OUT/forms-1-bar.png"
+  verdict forms.action "$(grep -q 'FORMTEST action canceled=false selection=0' "$f"; echo $?)" "$OUT/forms-1.png"
+  verdict forms.modal "$(grep -q 'FORMTEST modal canceled=false selection=0' "$f"; echo $?)" "$OUT/forms-2-modal.png"
+  verdict forms.custom "$(grep -q 'FORMTEST custom canceled=false values=\[null,"[a-z]*",false,[0-9]*,0\]' "$f"; echo $?)" "$OUT/forms-3-custom-filled.png"
+  verdict forms.esc "$(grep -q 'FORMTEST customesc canceled=true reason=UserClosed' "$f"; echo $?)" "$OUT/forms-4-esc.png"
+  verdict forms.close "$(grep -q 'FORMTEST close canceled=true reason=UserClosed' "$f"; echo $?)" "$OUT/forms-5-close.png"
+  verdict forms.blockentities "$(grep -q 'blockentities placed' "$f"; echo $?)" "sign and banner: look at $OUT/forms-6-blockentities.png"
+  verdict forms.log "$(client_clean forms; echo $?)" "$OUT/forms.client.log"
+}
+
+check_dim() {
+  local steps=$'0 execute in nether run tp Bridge 30 70 30\n14 execute in overworld run tp Bridge 0 -60 0'
+  run dim AFTER_JOIN=1 CONSOLE_STEPS="$steps" KEYS="wait=1 shot=$OUT/dim-1-overworld.png wait=9 shot=$OUT/dim-2-nether.png wait=12 shot=$OUT/dim-3-back.png"
+  local nether back
+  nether=$(img diff "$OUT/dim-1-overworld.png" "$OUT/dim-2-nether.png"); back=$(img diff "$OUT/dim-2-nether.png" "$OUT/dim-3-back.png")
+  verdict dim.nether "$(gt "$nether" 0.5; echo $?)" "changed=$nether $OUT/dim-2-nether.png"
+  verdict dim.back "$(gt "$back" 0.5; echo $?)" "changed=$back $OUT/dim-3-back.png"
+  verdict dim.log "$(client_clean dim; echo $?)" "$OUT/dim.client.log"
+}
+
+# Gui slot centre pixels at scale 2: inventory screen left/top = 125/37
+check_containers() {
+  local steps=$'0 give Bridge oak_planks 4\n0 setblock 0 -60 2 chest\n0 replaceitem block 0 -60 2 slot.container 0 cobblestone 5\n9 setblock 0 -60 2 crafting_table\n7 setblock 0 -60 2 furnace\n0 replaceitem block 0 -60 2 slot.furnace_input 0 iron_ore 5\n0 replaceitem block 0 -60 2 slot.furnace_fuel 0 coal 5'
+  local k="look=0,200 wait=1 mouse3=0.2 wait=2 shot=$OUT/cont-1-chest.png Escape=0.1 wait=5 mouse3=0.2 wait=2 shot=$OUT/cont-2-crafting.png Escape=0.1"
+  k+=" wait=4 mouse3=0.2 wait=3 shot=$OUT/cont-3-furnace.png Escape=0.1 wait=1 e=0.1 wait=1.5 shot=$OUT/cont-4-inventory.png"
+  k+=" click=531,494 rclick=675,246 rclick=675,282 wait=1 shot=$OUT/cont-5-grid.png click=787,266 click=567,494 wait=1 shot=$OUT/cont-6-crafted.png"
+  run containers AFTER_JOIN=1 CONSOLE_STEPS="$steps" KEYS="$k"
+  local panel
+  for s in 1-chest 2-crafting 3-furnace 4-inventory; do
+    panel=$(img color "$OUT/cont-$s.png" 198,198,198 6)
+    verdict "containers.$s" "$(gt "$panel" 0.15; echo $?)" "panel=$panel $OUT/cont-$s.png"
+  done
+  verdict containers.craft "$(gt "$(img diff "$OUT/cont-5-grid.png" "$OUT/cont-6-crafted.png" 213,120,1067,600)" 0.001; echo $?)" "$OUT/cont-6-crafted.png"
+  verdict containers.log "$(client_clean containers; echo $?)" "$OUT/containers.client.log"
+}
+
+check_fight() {
+  local spawn='execute as Bridge at @s run summon'
+  local steps="0 effect Bridge strength 120 5 true"$'\n'"0 $spawn sheep ~2 ~ ~3 0 0 minecraft:entity_spawned Dolly"$'\n'"0 $spawn cow ~-2 ~ ~3 0 0 minecraft:entity_born"
+  steps+=$'\n'"4 $spawn cow ~ ~ ~1.5"$'\n'"5 execute as Bridge at @s run testfor @e[type=cow,r=3]"$'\n'"1 damage Bridge 6"$'\n'"4 kill Bridge"
+  local k="wait=2 look=0,10 shot=$OUT/fight-1-mobs.png wait=2.5 look=0,200 mouse1=0.1 wait=0.25 shot=$OUT/fight-2-hit.png wait=1.5 shot=$OUT/fight-3-drops.png wait=3"
+  k+=" shot=$OUT/fight-4-hurt.png wait=3.5 shot=$OUT/fight-5-dead.png click=640,384 wait=3 shot=$OUT/fight-6-respawned.png"
+  run fight AFTER_JOIN=1 BDS_GREP="No targets|Found|Bridge" CONSOLE_STEPS="$steps" KEYS="$k"
+  verdict fight.mobs "$(gt "$(img bright "$OUT/fight-1-mobs.png")" 0.9; echo $?)" "baby cow, named sheep: $OUT/fight-1-mobs.png"
+  verdict fight.kill "$(grep -q 'No targets matched' "$OUT/fight.log"; echo $?)" "$OUT/fight-2-hit.png $OUT/fight-3-drops.png"
+  verdict fight.death "$(gt "$(img color "$OUT/fight-5-dead.png" 80,0,0 60)" 0.15; echo $?)" "death screen $OUT/fight-5-dead.png"
+  verdict fight.respawn "$(gt "$(img diff "$OUT/fight-5-dead.png" "$OUT/fight-6-respawned.png")" 0.3; echo $?)" "$OUT/fight-6-respawned.png"
+  verdict fight.log "$(client_clean fight; echo $?)" "$OUT/fight.client.log"
+}
+
+# Sounds: no audio device here (OpenAL fails), so check every Java sound name the bridge can send against the client's sounds.json.
+check_sounds() {
+  local out
+  out=$(uv run -q python3 -I "$R/tools/qa-sounds.py" 2>&1)
+  verdict sounds.names "$([ -z "${out##OK*}" ]; echo $?)" "$(echo "$out" | head -n 3 | tr '\n' ' ')"
+}
+
+# Heavy runs share one http server for form images
+python3 -m http.server 19199 --bind 127.0.0.1 --directory "$R/tools/formtest-pack" > /dev/null 2>&1 &
+http=$!
+trap 'kill $http 2> /dev/null' EXIT
+
+for c in "${@:-world forms dim containers fight sounds}"; do
+  for one in $c; do "check_$one"; done
+done
+exit $FAILED

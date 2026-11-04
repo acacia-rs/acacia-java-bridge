@@ -12,6 +12,12 @@ scene_start() {
   cat "$1/tools/scene.txt" > "$BDS_DIR/console"
 }
 
+# CONSOLE_STEPS: lines of "<seconds to wait> <command>", run in order; client-shot.sh starts it once the client joined
+console_steps() {
+  [ -n "$CONSOLE_STEPS" ] || return 0
+  while read -r delay cmd; do sleep "$delay"; echo "$cmd" > "$BDS_DIR/console"; done <<< "$CONSOLE_STEPS"
+}
+
 scene_stop() {
   [ -n "$walker" ] || return 0
   kill $walker 2>/dev/null

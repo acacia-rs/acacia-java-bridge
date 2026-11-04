@@ -16,6 +16,8 @@ import net.minecraft.client.gui.components.CycleButton;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.components.MultiLineTextWidget;
 import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.input.MouseButtonEvent;
+import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.network.chat.CommonComponents;
 import net.minecraft.network.chat.Component;
 
@@ -24,8 +26,13 @@ final class FormScreen extends Screen {
 	private static final int WIDTH = 220;
 	private static final int GAP = 4;
 	private static final int TOP = 32;
+	private static final int IMAGE_BUTTON = 28;
+	private static final int ICON = 22;
 
-	private record Row(AbstractWidget widget, int height, int gapAfter) {
+	private record Row(AbstractWidget widget, int height, int gapAfter, String image) {
+		Row(AbstractWidget widget, int height, int gapAfter) {
+			this(widget, height, gapAfter, null);
+		}
 	}
 
 	private final int id;
@@ -34,6 +41,7 @@ final class FormScreen extends Screen {
 	private final List<Row> rows = new ArrayList<>();
 	private final List<Supplier<JsonElement>> values = new ArrayList<>();
 	private int scroll;
+	private boolean draggingBar;
 	private int contentHeight;
 	private boolean answered;
 
@@ -73,7 +81,7 @@ final class FormScreen extends Screen {
 	private void item(JsonObject e) {
 		String label = e.has("text") ? e.get("text").getAsString() : "";
 		switch (e.get("type").getAsString()) {
-			case "button" -> button(label, reply("button", e.get("index")));
+			case "button" -> imageButton(label, reply("button", e.get("index")), e.has("image") && e.get("image").isJsonPrimitive() ? e.get("image").getAsString() : null);
 			case "label" -> text(label);
 			case "header" -> text("§l" + label);
 			case "divider" -> rows.add(new Row(new MultiLineTextWidget(Component.literal("—".repeat(24)), font).setMaxWidth(WIDTH).setCentered(true), font.lineHeight, GAP));
@@ -90,7 +98,12 @@ final class FormScreen extends Screen {
 	}
 
 	private void button(String label, Runnable action) {
-		rows.add(new Row(Button.builder(LegacyText.parse(label), b -> action.run()).bounds(0, 0, WIDTH, 20).build(), 20, GAP));
+		imageButton(label, action, null);
+	}
+
+	private void imageButton(String label, Runnable action, String image) {
+		int height = image == null ? 20 : IMAGE_BUTTON;
+		rows.add(new Row(Button.builder(LegacyText.parse(label), b -> action.run()).bounds(0, 0, WIDTH, height).build(), height, GAP, image));
 	}
 
 	private void input(JsonObject e, String label) {
@@ -186,17 +199,63 @@ final class FormScreen extends Screen {
 		scroll = Math.max(0, Math.min(scroll, contentHeight - viewportHeight()));
 	}
 
+	private FormScrollBar bar() {
+		return new FormScrollBar((width + WIDTH) / 2 + 6, TOP, viewportHeight(), contentHeight);
+	}
+
+	private void scrollTo(int target) {
+		scroll = Math.max(0, Math.min(target, Math.max(0, contentHeight - viewportHeight())));
+		layout();
+	}
+
 	@Override
 	public boolean mouseScrolled(double x, double y, double scrollX, double scrollY) {
-		scroll = Math.max(0, Math.min(scroll - (int) (scrollY * 20), Math.max(0, contentHeight - viewportHeight())));
-		layout();
+		scrollTo(scroll - (int) (scrollY * 20));
 		return true;
+	}
+
+	@Override
+	public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
+		if (event.button() == 0 && bar().contains(event.x(), event.y())) {
+			draggingBar = true;
+			scrollTo(bar().scrollFor(event.y()));
+			return true;
+		}
+		return super.mouseClicked(event, doubleClick);
+	}
+
+	@Override
+	public boolean mouseDragged(MouseButtonEvent event, double dx, double dy) {
+		if (draggingBar) {
+			scrollTo(bar().scrollFor(event.y()));
+			return true;
+		}
+		return super.mouseDragged(event, dx, dy);
+	}
+
+	@Override
+	public boolean mouseReleased(MouseButtonEvent event) {
+		draggingBar = false;
+		return super.mouseReleased(event);
 	}
 
 	@Override
 	public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
 		super.extractRenderState(graphics, mouseX, mouseY, partialTick);
 		graphics.centeredText(font, title, width / 2, 14, 0xFFFFFFFF);
+		rows.stream().filter(r -> r.image != null && r.widget.visible).forEach(r -> icon(graphics, r));
+		bar().render(graphics, scroll);
+	}
+
+	private void icon(GuiGraphicsExtractor graphics, Row row) {
+		int x = row.widget.getX() + (IMAGE_BUTTON - ICON) / 2;
+		int y = row.widget.getY() + (IMAGE_BUTTON - ICON) / 2;
+		FormImages.Image image = FormImages.get(row.image);
+		if (image == null) {
+			graphics.fill(x, y, x + ICON, y + ICON, 0x40FFFFFF);
+		} else {
+			graphics.blit(RenderPipelines.GUI_TEXTURED, image.id(), x, y, 0f, 0f, ICON, ICON, image.width(), image.height(), image.width(), image.height());
+		}
 	}
 
 	@Override

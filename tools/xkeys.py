@@ -6,7 +6,10 @@ Steps run in order:
   mouse<n>=<seconds>  hold mouse button n (1 left: break, 3 right: use/place)
   look=<dx>,<dy>      move the mouse by pixels (turns the camera; +dy looks down)
   click=<x>,<y>       left-click at a screen pixel (menus; at 1280x720 the GUI scale is 3)
-  shot=<png>          screenshot the display now
+  rclick=<x>,<y>      right-click at a screen pixel
+  drag=<x1>,<y1>,<x2>,<y2>  press at 1, move to 2 in steps, release (scroll bars)
+  mouse4=<s> / mouse5=<s>   scroll wheel up / down (one notch per hold)
+  shot=<png>         screenshot the display now
   wait=<seconds>      sleep
 Example: `:97 w=3 look=0,300 mouse1=1.5`.
 """
@@ -46,6 +49,25 @@ def main() -> None:
             d.sync()
             time.sleep(0.1)
             hold(d, X.ButtonPress, X.ButtonRelease, 1, 0.1)
+        elif name == "rclick":
+            x, y = (int(v) for v in value.split(","))
+            xtest.fake_input(d, X.MotionNotify, False, x=x, y=y)
+            d.sync()
+            time.sleep(0.1)
+            hold(d, X.ButtonPress, X.ButtonRelease, 3, 0.1)
+        elif name == "drag":
+            x1, y1, x2, y2 = (int(v) for v in value.split(","))
+            xtest.fake_input(d, X.MotionNotify, False, x=x1, y=y1)
+            d.sync()
+            time.sleep(0.2)
+            xtest.fake_input(d, X.ButtonPress, 1)
+            d.sync()
+            for i in range(1, 11):
+                xtest.fake_input(d, X.MotionNotify, False, x=x1 + (x2 - x1) * i // 10, y=y1 + (y2 - y1) * i // 10)
+                d.sync()
+                time.sleep(0.05)
+            xtest.fake_input(d, X.ButtonRelease, 1)
+            d.sync()
         elif name == "shot":
             screen = d.screen()
             size = f"{screen.width_in_pixels}x{screen.height_in_pixels}"
