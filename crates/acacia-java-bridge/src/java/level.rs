@@ -31,7 +31,7 @@ impl LevelSync {
         let level = Self {
             center,
             time: TimeSync::new(registries)?,
-            entities: EntitySync::new(),
+            entities: EntitySync::new(registries),
             inventory: InventorySync::new(),
             vitals: VitalsSync::default(),
             combat: CombatSync::default(),

@@ -36,6 +36,7 @@ pub fn script(name: Option<&str>) -> Script {
         Some("dim") => DIM,
         Some("fight") => FIGHT,
         Some("fx") => FX,
+        Some("mobs") => MOBS,
         _ => &[],
     }
 }
@@ -107,6 +108,16 @@ const FX: Script = &[
     (8, Step::Command("particle minecraft:heart_particle ~ ~2 ~")),
     (8, Step::Command("particle minecraft:villager_happy ~ ~2 ~")),
     (9, Step::Command("summon tnt ~ ~ ~6")),
+];
+
+/// Entity metadata: a baby cow, a named sheep, a cat and a rabbit; killing the sheep drops its wool and mutton.
+/// Prints `spawn <id> <type>` then the `entity data` the bridge sends for each id.
+const MOBS: Script = &[
+    (3, Step::Command("summon cow ~ ~ ~3 0 0 minecraft:entity_born")),
+    (3, Step::Command("summon sheep ~2 ~ ~3 0 0 minecraft:entity_spawned Dolly")),
+    (3, Step::Command("summon cat ~-2 ~ ~3")),
+    (3, Step::Command("summon rabbit ~-3 ~ ~3")),
+    (5, Step::Command("kill @e[type=sheep]")),
 ];
 
 /// Primed TNT two blocks south: the blast should push the player (a motion packet for entity 1).

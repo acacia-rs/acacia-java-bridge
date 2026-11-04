@@ -1,22 +1,29 @@
 //! Bedrock entities and other players → Java entities: spawns, moves and removals by diffing the bot's state.
 
 mod kinds;
+mod metadata;
+mod variants;
 
 use std::collections::HashMap;
 
 use acacia_bot::{Bot, proto::types::Vec3f, state::Entity};
 use azalea_core::{delta::LpVec3, entity_id::MinecraftEntityId, position::Vec3};
-use azalea_entity::LookDirection;
+use azalea_entity::{EntityDataItem, EntityMetadataItems, LookDirection};
 use azalea_protocol::packets::game::{
     ClientboundGamePacket,
     c_add_entity::ClientboundAddEntity,
     c_entity_position_sync::{ClientboundEntityPositionSync, PositionPath},
     c_remove_entities::ClientboundRemoveEntities,
+    c_set_entity_data::ClientboundSetEntityData,
     c_rotate_head::ClientboundRotateHead,
 };
 use uuid::Uuid;
 
-use crate::players::{PlayerListSync, java_uuid};
+use self::variants::Variants;
+use crate::{
+    java::recorded::Registries,
+    players::{PlayerListSync, java_uuid},
+};
 
 /// The Java player's own entity id; the others are handed out from `FIRST_ID`.
 pub const PLAYER_ID: MinecraftEntityId = MinecraftEntityId(1);
@@ -30,16 +37,18 @@ struct Sent {
     yaw: f32,
     pitch: f32,
     head_yaw: f32,
+    data: Vec<EntityDataItem>,
 }
 
 pub struct EntitySync {
     sent: HashMap<u64, Sent>,
     next_id: i32,
+    variants: Variants,
 }
 
 impl EntitySync {
-    pub fn new() -> Self {
-        Self { sent: HashMap::new(), next_id: FIRST_ID }
+    pub fn new(registries: &Registries) -> Self {
+        Self { sent: HashMap::new(), next_id: FIRST_ID, variants: Variants::new(registries) }
     }
 
     pub fn tracked(&self) -> impl Iterator<Item = (u64, MinecraftEntityId)> + '_ {
@@ -66,10 +75,22 @@ impl EntitySync {
         }
         for e in entities.iter() {
             match self.sent.get_mut(&e.runtime_id) {
-                Some(sent) => moved(sent, e, &mut out),
+                Some(sent) => {
+                    moved(sent, e, &mut out);
+                    let data = metadata::of(e, bot, &self.variants);
+                    let update = metadata::changed(&sent.data, &data);
+                    sent.data = data;
+                    out.extend(data_packet(sent.id, update));
+                }
                 None => {
                     if let Some(add) = self.spawn(e, players) {
+                        let id = add.id;
                         out.push(ClientboundGamePacket::AddEntity(add));
+                        let data = metadata::of(e, bot, &self.variants);
+                        out.extend(data_packet(id, data.clone()));
+                        if let Some(sent) = self.sent.get_mut(&e.runtime_id) {
+                            sent.data = data;
+                        }
                     }
                 }
             }
@@ -86,8 +107,8 @@ impl EntitySync {
         let id = MinecraftEntityId(self.next_id);
         self.next_id += 1;
         let pos = e.feet();
-        self.sent.insert(e.runtime_id, Sent { id, pos: pos.clone(), yaw: e.yaw, pitch: e.pitch, head_yaw: e.head_yaw });
-        // TODO: metadata (item stacks, falling block states, boat woods, baby/variant flags) and equipment
+        self.sent.insert(e.runtime_id, Sent { id, pos: pos.clone(), yaw: e.yaw, pitch: e.pitch, head_yaw: e.head_yaw, data: Vec::new() });
+        // TODO: falling block states, boat woods, villager professions and equipment
         Some(ClientboundAddEntity {
             id,
             uuid,
@@ -117,6 +138,11 @@ fn moved(sent: &mut Sent, e: &Entity, out: &mut Vec<ClientboundGamePacket>) {
         out.push(ClientboundGamePacket::RotateHead(ClientboundRotateHead { entity_id: sent.id, y_head_rot: angle(e.head_yaw) }));
         sent.head_yaw = e.head_yaw;
     }
+}
+
+fn data_packet(id: MinecraftEntityId, items: Vec<EntityDataItem>) -> Option<ClientboundGamePacket> {
+    let packed_items = EntityMetadataItems(items);
+    (!packed_items.is_empty()).then(|| ClientboundGamePacket::SetEntityData(ClientboundSetEntityData { id, packed_items }))
 }
 
 fn java_vec(v: &Vec3f) -> Vec3 {

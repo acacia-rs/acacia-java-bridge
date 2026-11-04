@@ -207,6 +207,7 @@ async fn main() -> anyhow::Result<()> {
             ClientboundGamePacket::AddEntity(p) => {
                 if !matches!(p.entity_type, azalea_registry::builtin::EntityKind::Player) {
                     mobs.push((p.id, p.position));
+                    println!("spawn {} {:?}", p.id.0, p.entity_type);
                 }
                 *spawned.entry(format!("{:?}", p.entity_type)).or_default() += 1
             }

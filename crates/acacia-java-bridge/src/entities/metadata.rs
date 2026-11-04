@@ -1,0 +1,130 @@
+//! Bedrock entity metadata → Java entity data: flags, names, item stacks, babies and variants.
+//! Indices are Java 26.3's, counted down each type's superclass chain (azalea's generated `metadata.rs`).
+
+use std::str::FromStr;
+
+use acacia_bot::{
+    Bot,
+    proto::types::{MetadataDictionaryItemKey as Key, MetadataFlags1 as Flag},
+    state::Entity,
+};
+use azalea_chat::FormattedText;
+use azalea_entity::{EntityDataItem, EntityDataValue, Pose, VillagerData};
+use azalea_inventory::{ItemStack, ItemStackData};
+use azalea_registry::builtin::{VillagerKind, VillagerProfession};
+
+use super::variants::Variants;
+use crate::items;
+
+const FLAGS: u8 = 0;
+const CUSTOM_NAME: u8 = 2;
+const NAME_VISIBLE: u8 = 3;
+const POSE: u8 = 6;
+const ITEM: u8 = 8;
+const PLAYER_SKIN_PARTS: u8 = 16;
+const BABY: u8 = 16;
+const ALL_SKIN_PARTS: u8 = 0x7f;
+
+/// Mobs whose index 16 is the baby flag (`AgeableMob` and `Zombie` both put it there).
+const AGEABLE: &[&str] = &[
+    "armadillo", "axolotl", "bee", "camel", "cat", "chicken", "cow", "donkey", "drowned", "fox", "frog", "goat", "hoglin", "horse", "husk",
+    "llama", "mooshroom", "mule", "ocelot", "panda", "pig", "polar_bear", "rabbit", "sheep", "sniffer", "strider", "trader_llama", "turtle",
+    "villager", "wandering_trader", "wolf", "zombie", "zombie_villager", "zombified_piglin",
+];
+
+/// The Java data for `e` as it stands now: the full set this module knows, to diff against what was sent.
+pub fn of(e: &Entity, bot: &Bot, variants: &Variants) -> Vec<EntityDataItem> {
+    let name = e.kind.strip_prefix("minecraft:").unwrap_or(&e.kind);
+    let flags = e.metadata.flags();
+    let mut out = vec![item(FLAGS, EntityDataValue::Byte(base_flags(flags)))];
+    if !e.is_player() {
+        let custom = e.metadata.name_tag().filter(|n| !n.is_empty());
+        out.push(item(CUSTOM_NAME, EntityDataValue::OptionalFormattedText(custom.map(|n| Box::new(FormattedText::from(n))))));
+        out.push(item(NAME_VISIBLE, EntityDataValue::Boolean(custom.is_some() && flags.contains(Flag::ALWAYS_SHOW_NAMETAG))));
+    }
+    if let Some(pose) = pose(e, flags) {
+        out.push(item(POSE, EntityDataValue::Pose(pose)));
+    }
+    if e.is_player() {
+        out.push(item(PLAYER_SKIN_PARTS, EntityDataValue::Byte(ALL_SKIN_PARTS)));
+    } else if e.kind == acacia_bot::state::ITEM_KIND {
+        out.push(item(ITEM, EntityDataValue::ItemStack(e.item.as_ref().map_or(ItemStack::Empty, |s| stack(bot, s)))));
+    } else {
+        out.extend(mob(name, e, flags, variants));
+    }
+    out
+}
+
+/// Only the items of `new` that differ from `old`.
+pub fn changed(old: &[EntityDataItem], new: &[EntityDataItem]) -> Vec<EntityDataItem> {
+    new.iter().filter(|n| !old.iter().any(|o| o == *n)).cloned().collect()
+}
+
+fn mob(name: &str, e: &Entity, flags: Flag, variants: &Variants) -> Vec<EntityDataItem> {
+    let m = &e.metadata;
+    let mut out = Vec::new();
+    if AGEABLE.contains(&name) {
+        out.push(item(BABY, EntityDataValue::Boolean(flags.contains(Flag::BABY))));
+    }
+    let bedrock_variant = m.int(Key::Variant);
+    match name {
+        "sheep" => {
+            let sheared = if flags.contains(Flag::SHEARED) { 0x10 } else { 0 };
+            out.push(item(18, EntityDataValue::Byte((m.color() as u8 & 0xf) | sheared)));
+        }
+        "cat" | "wolf" => {
+            let tamed = flags.contains(Flag::TAMED);
+            let tame_bits = u8::from(flags.contains(Flag::SITTING)) | if tamed { 4 } else { 0 };
+            out.push(item(18, EntityDataValue::Byte(tame_bits)));
+            let collar = EntityDataValue::Int(i32::from(m.int(Key::Color2) as i8).max(0));
+            if name == "cat" {
+                out.extend(variants.cat(bedrock_variant).map(|v| item(20, EntityDataValue::CatVariant(v))));
+                out.extend(tamed.then(|| item(23, collar)));
+            } else {
+                out.extend(variants.wolf(bedrock_variant).map(|v| item(23, EntityDataValue::WolfVariant(v))));
+                out.extend(tamed.then(|| item(21, collar)));
+            }
+        }
+        "horse" => out.push(item(19, EntityDataValue::Int(bedrock_variant & 0xff | (m.int(Key::MarkVariant) & 0xff) << 8))),
+        "rabbit" => out.push(item(18, EntityDataValue::Int(bedrock_variant))),
+        "villager" | "villager_v2" => {
+            let kind = ["plains", "desert", "jungle", "savanna", "snow", "swamp", "taiga"].get(bedrock_variant as usize);
+            let kind = kind.and_then(|k| VillagerKind::from_str(k).ok());
+            if let (Some(kind), Ok(profession)) = (kind, VillagerProfession::from_str("none")) {
+                out.push(item(19, EntityDataValue::VillagerData(VillagerData { kind, profession, level: 1 })));
+            }
+        }
+        _ => {}
+    }
+    out
+}
+
+fn base_flags(f: Flag) -> u8 {
+    [(Flag::ONFIRE, 0x1), (Flag::SNEAKING, 0x2), (Flag::SPRINTING, 0x8), (Flag::INVISIBLE, 0x20), (Flag::GLIDING, 0x80)]
+        .into_iter()
+        .filter(|(bedrock, _)| f.contains(*bedrock))
+        .fold(0, |acc, (_, java)| acc | java)
+}
+
+/// Java draws the sneaking and gliding models off the pose, not the flags.
+fn pose(e: &Entity, f: Flag) -> Option<Pose> {
+    if f.contains(Flag::GLIDING) {
+        Some(Pose::FallFlying)
+    } else if f.contains(Flag::SNEAKING) && e.is_player() {
+        Some(Pose::Crouching)
+    } else {
+        e.is_player().then_some(Pose::Standing)
+    }
+}
+
+fn stack(bot: &Bot, s: &acacia_bot::state::ItemStack) -> ItemStack {
+    let name = bot.state().items.name(s.network_id).unwrap_or("?");
+    match items::java(name, s.metadata) {
+        Some(kind) if !s.is_empty() => ItemStack::Present(ItemStackData::new(kind, s.count.into())),
+        _ => ItemStack::Empty,
+    }
+}
+
+fn item(index: u8, value: EntityDataValue) -> EntityDataItem {
+    EntityDataItem { index, value }
+}
