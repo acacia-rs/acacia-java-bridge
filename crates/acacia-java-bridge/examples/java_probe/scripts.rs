@@ -2,6 +2,8 @@
 
 use azalea_inventory::operations::ClickType;
 
+mod fx;
+
 #[derive(Debug)]
 pub enum Step {
     Keys(bool),
@@ -45,7 +47,9 @@ pub fn script(name: Option<&str>) -> Script {
         Some("craft") => CRAFT,
         Some("dim") => DIM,
         Some("fight") => FIGHT,
-        Some("fx") => FX,
+        Some("fx") => fx::FX,
+        Some("fxmore") => fx::FX_MORE,
+        Some("fxblocks") => fx::FX_BLOCKS,
         Some("mobs") => MOBS,
         Some("items") => ITEMS,
         Some("anvil") => ANVIL,
@@ -204,21 +208,6 @@ const FIGHT: Script = &[
     (6, Step::Attack),
     (7, Step::Attack),
     (9, Step::Command("damage @s 2")),
-];
-
-/// Sounds and particles from the server: a block broken by command, a hurt cow, a named sound, two particles
-/// and a TNT blast. Prints each `Sound`, `LevelParticles` and `LevelEvent` the bridge sends.
-const FX: Script = &[
-    (4, Step::Command("setblock 0 -61 2 air destroy")),
-    (5, Step::Command("summon cow ~ ~ ~4")),
-    (6, Step::Command("damage @e[type=cow,c=1] 1")),
-    (6, Step::Command("kill @e[type=cow,c=1]")),
-    (6, Step::Command("setblock 1 -61 2 stone")),
-    (7, Step::Command("setblock 1 -61 2 air destroy")),
-    (7, Step::Command("playsound mob.pig.say @a")),
-    (8, Step::Command("particle minecraft:heart_particle ~ ~2 ~")),
-    (8, Step::Command("particle minecraft:villager_happy ~ ~2 ~")),
-    (9, Step::Command("summon tnt ~ ~ ~6")),
 ];
 
 /// Entity metadata: a baby cow, a named sheep, a cat and a rabbit; killing the sheep drops its wool and mutton.

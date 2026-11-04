@@ -111,7 +111,7 @@ pub async fn play(conn: GameConn, profile: GameProfile, mut bot: Bot, registries
                 Some(BotEvent::Chat(m)) => send(chat::outbound(&m).into())?,
                 Some(BotEvent::Form(form)) => send(forms::open(&form).into())?,
                 Some(BotEvent::Packet(p)) => {
-                    if let Some(packet) = effects.translate(&p, &bot) {
+                    if let Some(packet) = effects.translate(&p, &bot, level.entities()) {
                         send(packet.into())?;
                     }
                     let closed = forms::closed_by(&p);

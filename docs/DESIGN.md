@@ -114,10 +114,25 @@ channel `acacia_bridge:form`; `forms.rs` is the bridge end. The payload is one U
   name to a Java sound group and the sound is `block.<group>.<event>`.
   Bedrock `LevelSoundEvent` ids are lowercase event names (`hurt`, `explode`), keyed normalised (no underscores).
   Block breaks go out as Java level event 2001 (particles and sound); its data is the Java state of the same-named
-  block. `LevelEventGeneric` ids are zigzag on the wire but read as plain varints by acacia (9801 shows 19602); they
-  are decoded for the log only and not yet translated.
-  Unmapped events are dropped and counted; `RUST_LOG=effects=debug` prints the counts when the connection ends,
-  `effects=trace` every sound and level event received.
+  block. A potion splash (`ParticleSplash` with a colour) is Java's level event 2002.
+- `LevelEventGeneric` ids are zigzag on the wire but read as plain varints by acacia (9801 shows 19602); `generic.rs`
+  decodes them. The data is named NBT tags; the position is found by name (`originX`, `posX`, a `pos` list) and the
+  particle comes from the `lgeneric` hand rows. BDS sends explosions (`originX..` plus `pos<n>x..` for each block
+  destroyed) and sleeping counts this way; neither needs a translation (the explosion also arrives as a plain level
+  event). The vault and smash-attack rows were not seen from BDS.
+- Block-state particles (`AddParticleTerrain`, `ParticlePunchBlock*`, `ParticleDestroyBlockNoSound`) become Java
+  `block` particles with the state; BDS broadcasts them only for other players' digging, so they are unit-tested
+  for the event table only.
+- Entity sounds: a `LevelSoundEvent` with an entity unique id that the bridge has sent goes out as `SoundEntity`
+  (id via `LevelSync::entities()`), else at the position. Table lookup is (event, type), then (event, any type).
+  `mute` rows drop events Java has no sound for (spawn, Geyser's wrong zombie `attack`).
+- Hurt sounds: BDS sends none; the Bedrock client plays them on the `EntityEvent` hurt animation, so the bridge
+  does the same (Java's hurt animation packet is silent; the death event 3 plays its own sound).
+- Volume and pitch: `PlaySound` carries them; `LevelSoundEvent` does not, except `note` (data is
+  `instrument << 8 | note`, Java pitch `2^((note - 12) / 12)`). Everything else is volume 1 (steps 0.15), baby mobs 1.5.
+- Unmapped events are dropped and counted; `RUST_LOG=effects=debug` prints the counts when the connection ends,
+  `effects=trace` every sound, level event and generic event received.
+- Probe: `PROBE_ARGS=fx|fxmore|fxblocks`; with `RUST_LOG=effects=trace` the bridge log lists what BDS sent.
 - Oracle test: diff our tables against ViaBedrock's data and list disagreements; never ship its files.
 
 ## Items and workstations

@@ -5,13 +5,18 @@ use std::str::FromStr;
 
 use acacia_bot::{
     Bot,
-    proto::packets::{LevelEvent, LevelSoundEvent, PlaySound},
+    proto::packets::{EntityEvent, EntityEventEventId, LevelEvent, LevelSoundEvent, PlaySound},
+    state::PLAYER_KIND,
 };
+use azalea_core::entity_id::MinecraftEntityId;
 use azalea_protocol::packets::game::{
     ClientboundGamePacket,
     c_sound::{ClientboundSound, SoundSource},
+    c_sound_entity::ClientboundSoundEntity,
 };
 use azalea_registry::{Holder, builtin::SoundEvent};
+
+use crate::entities::{EntitySync, PLAYER_ID};
 
 use super::{
     blocks,
@@ -22,6 +27,11 @@ use super::{
 pub type Miss = String;
 
 const STEP_VOLUME: f32 = 0.15;
+/// Bedrock's instrument numbers → the end of Java's `block.note_block.<name>`.
+const NOTE_INSTRUMENTS: [&str; 16] = [
+    "harp", "basedrum", "snare", "hat", "bass", "bell", "flute", "chime", "guitar", "xylophone", "iron_xylophone", "cow_bell",
+    "didgeridoo", "bit", "banjo", "pling",
+];
 /// Block events, normalised → the verb in Java's `block.<group>.<verb>`.
 const BLOCK_EVENTS: [(&str, &str); 6] =
     [("breakblock", "break"), ("break", "break"), ("place", "place"), ("hit", "hit"), ("step", "step"), ("fall", "fall")];
@@ -33,7 +43,7 @@ pub fn named(p: &PlaySound) -> Result<ClientboundGamePacket, Miss> {
     Ok(packet(sound, SoundSource::Master, [c.x, c.y, c.z], p.volume, p.pitch))
 }
 
-pub fn level_sound(bot: &Bot, p: &LevelSoundEvent) -> Result<ClientboundGamePacket, Miss> {
+pub fn level_sound(bot: &Bot, entities: &EntitySync, p: &LevelSoundEvent) -> Result<ClientboundGamePacket, Miss> {
     let event = alias(norm(&p.sound_id));
     let kind = p.entity_type.trim_start_matches(':');
     let at = [p.position.x, p.position.y, p.position.z].map(|v| (v * 8.0) as i32);
@@ -43,8 +53,62 @@ pub fn level_sound(bot: &Bot, p: &LevelSoundEvent) -> Result<ClientboundGamePack
         let sound = block_sound(&block, &event, verb).ok_or_else(|| format!("block sound {event} {block}"))?;
         return Ok(packet(sound, SoundSource::Blocks, at, volume, 1.0));
     }
-    let sound = TABLES.entity.get(&(event.as_str(), kind)).ok_or_else(|| format!("sound {event} [{kind}]"))?;
-    Ok(packet(*sound, SoundSource::Neutral, at, volume, if p.is_baby_mob { 1.5 } else { 1.0 }))
+    if event == "note" {
+        return Ok(note(p.extra_data, at));
+    }
+    let sound = entity_sound(&event, kind)?;
+    let pitch = if p.is_baby_mob { 1.5 } else { 1.0 };
+    Ok(match java_entity(bot, entities, p.entity_unique_id) {
+        Some(id) => entity_packet(sound, id, volume, pitch),
+        None => packet(sound, SoundSource::Neutral, at, volume, pitch),
+    })
+}
+
+/// The server sends no hurt sound; Bedrock clients play it on the hurt event, Java clients on nothing.
+pub fn hurt(bot: &Bot, entities: &EntitySync, p: &EntityEvent) -> Option<Result<ClientboundGamePacket, Miss>> {
+    if p.event_id != EntityEventEventId::HurtAnimation {
+        return None;
+    }
+    let state = bot.state();
+    let own = p.runtime_entity_id == state.player.runtime_entity_id;
+    let kind = if own { PLAYER_KIND } else { state.entities.get(p.runtime_entity_id)?.kind.as_str() };
+    let id = if own { Some(PLAYER_ID) } else { entities.java_id(p.runtime_entity_id) }?;
+    Some(entity_sound("hurt", kind).map(|sound| entity_packet(sound, id, 1.0, 1.0)))
+}
+
+/// The entity's own row, else the event's for any entity; a muted pair has no Java sound.
+fn entity_sound(event: &str, kind: &str) -> Result<SoundEvent, Miss> {
+    let (table, mute) = (&TABLES.entity, &TABLES.mute);
+    let silent = || Err(format!("silent {event} [{kind}]"));
+    if mute.contains(&(event, kind)) {
+        return silent();
+    }
+    if let Some(sound) = table.get(&(event, kind)) {
+        return Ok(*sound);
+    }
+    if mute.contains(&(event, "")) {
+        return silent();
+    }
+    table.get(&(event, "")).copied().ok_or_else(|| format!("sound {event} [{kind}]"))
+}
+
+/// The Java id of the entity a sound belongs to, when the bridge has sent that entity.
+fn java_entity(bot: &Bot, entities: &EntitySync, unique_id: i64) -> Option<MinecraftEntityId> {
+    let runtime_id = bot.state().entities.by_unique(unique_id)?.runtime_id;
+    entities.java_id(runtime_id)
+}
+
+fn entity_packet(sound: SoundEvent, id: MinecraftEntityId, volume: f32, pitch: f32) -> ClientboundGamePacket {
+    let source = SoundSource::Neutral;
+    ClientboundGamePacket::SoundEntity(ClientboundSoundEntity { sound: Holder::Reference(sound), source, id, volume, pitch, seed: 0 })
+}
+
+/// A note block: the data is `instrument << 8 | note` and the note is 0 to 24 semitones.
+fn note(data: i32, at: [i32; 3]) -> ClientboundGamePacket {
+    let (instrument, note) = ((data >> 8) as usize, data & 0xFF);
+    let name = NOTE_INSTRUMENTS.get(instrument).unwrap_or(&NOTE_INSTRUMENTS[0]);
+    let sound = SoundEvent::from_str(&format!("block.note_block.{name}")).unwrap_or(SoundEvent::BlockNoteBlockHarp);
+    packet(sound, SoundSource::Records, at, 3.0, 2f32.powf((note - 12) as f32 / 12.0))
 }
 
 /// A level event that is a sound by itself, at the event's position.

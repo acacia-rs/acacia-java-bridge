@@ -262,12 +262,7 @@ async fn main() -> anyhow::Result<()> {
             ClientboundGamePacket::ContainerSetData(p) if p.id != 2 || !furnace => println!("window {} property {} = {}", p.container_id, p.id, p.value),
             ClientboundGamePacket::SetCursorItem(p) => println!("cursor = {}", show(&p.contents)),
             ClientboundGamePacket::SetEntityMotion(p) if p.id.0 == 1 => println!("pushed {:?}", p.delta.to_vec3()),
-            ClientboundGamePacket::Sound(p) => {
-                let (x, y, z) = (p.x as f32 / 8.0, p.y as f32 / 8.0, p.z as f32 / 8.0);
-                println!("sound {:?} {:?} at ({x:.1}, {y:.1}, {z:.1}) vol {} pitch {}", p.sound, p.source, p.volume, p.pitch)
-            }
-            ClientboundGamePacket::LevelParticles(p) => println!("particle {:?} at {:?} x{}", p.particle, p.pos, p.count),
-            ClientboundGamePacket::LevelEvent(p) => println!("level event {} at {:?} data {}", p.event_type, p.pos, p.data),
+            p if report::effect(&p).is_some() => println!("{}", report::effect(&p).unwrap_or_default()),
             ClientboundGamePacket::Respawn(_) => {
                 println!("respawn after {} chunks", chunks.len());
                 // the client starts a new, empty level

@@ -1,7 +1,12 @@
 //! The id tables: `data/effects.tsv` (generated, see `tools/gen-effects.py`) then `data/effects_hand.tsv`, whose
-//! rows win. Row kinds are listed in the generator; the hand file adds `alias`, `lsound`, `lparticle`.
+//! rows win. Row kinds are listed in the generator; the hand file adds `alias`, `lsound`, `lparticle`, `lgeneric`
+//! and `mute` (whose Java column is a placeholder).
 
-use std::{collections::HashMap, str::FromStr, sync::LazyLock};
+use std::{
+    collections::{HashMap, HashSet},
+    str::FromStr,
+    sync::LazyLock,
+};
 
 use azalea_registry::builtin::{ParticleKind, SoundEvent};
 
@@ -22,7 +27,11 @@ pub struct Tables {
     pub pevent: HashMap<&'static str, ParticleKind>,
     /// A Bedrock level event that is a particle by itself (`ParticleCritical`).
     pub lparticle: HashMap<&'static str, ParticleKind>,
+    /// A generic level event (`LevelEventGeneric`) that is a particle at the position in its NBT.
+    pub lgeneric: HashMap<&'static str, ParticleKind>,
     pub alias: HashMap<&'static str, &'static str>,
+    /// (event, entity type) pairs Java has no sound for; the type may be empty for any.
+    pub mute: HashSet<Pair>,
     pub unparsed: Vec<&'static str>,
 }
 
@@ -40,6 +49,8 @@ impl Tables {
     fn insert(&mut self, kind: &str, a: &'static str, b: &'static str, java: &'static str) {
         let (sound, particle) = (SoundEvent::from_str(java).ok(), ParticleKind::from_str(java).ok());
         match (kind, sound, particle) {
+            ("mute", ..) => drop(self.mute.insert((a, b))),
+            ("lgeneric", _, Some(p)) => drop(self.lgeneric.insert(a, p)),
             ("named", Some(s), _) => drop(self.named.insert(a, s)),
             ("entity", Some(s), _) => drop(self.entity.insert((a, b), s)),
             ("blockid", Some(s), _) => drop(self.blockid.insert((a, b), s)),
