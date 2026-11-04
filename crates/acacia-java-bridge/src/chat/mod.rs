@@ -33,6 +33,7 @@ pub fn outbound(m: &ChatMessage) -> ClientboundGamePacket {
         ChatKind::Chat => java_colours(&format!("<{sender}> {}", m.message)).into(),
         ChatKind::Whisper => java_colours(&format!("§7§o{sender} whispers to you: {}", m.message)).into(),
         ChatKind::Translation => translated(m.message.trim_start_matches('%'), &m.params),
+        _ if keys::is_key(&m.message) => translated(&m.message, &m.params),
         _ => java_colours(&m.message).into(),
     };
     let overlay = matches!(m.kind, ChatKind::Popup | ChatKind::JukeboxPopup | ChatKind::Tip);

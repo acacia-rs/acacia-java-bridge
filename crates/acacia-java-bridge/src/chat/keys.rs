@@ -52,6 +52,11 @@ const COLOUR_CODES: &[(char, char)] = &[
     ('v', '6'),
 ];
 
+/// Bedrock sometimes sends a bare key as plain text (`commands.give.successRecipient` as a Raw line).
+pub fn is_key(text: &str) -> bool {
+    text.contains('.') && text.chars().all(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '_')) && !text.ends_with('.')
+}
+
 pub fn plan(key: &str, params: &[String]) -> Plan {
     let key = key.trim_start_matches('%');
     if key.contains(char::is_whitespace) {
@@ -170,6 +175,13 @@ mod tests {
         assert_eq!(plan("commands.give.successRecipient", &s(&["Diamond", "3"])), lit("Give success recipient: Diamond, 3"));
         assert_eq!(plan("commands.foo.bar", &[]), lit("Foo bar"));
         assert_eq!(plan("single", &s(&["a"])), lit("a"));
+    }
+
+    #[test]
+    fn bare_keys_are_recognised() {
+        assert!(is_key("commands.give.successRecipient"));
+        assert!(!is_key("Hello world."));
+        assert!(!is_key("hi"));
     }
 
     #[test]
