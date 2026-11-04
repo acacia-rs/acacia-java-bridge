@@ -8,7 +8,10 @@ use acacia_bot::{
 use azalea_inventory::operations::ClickType;
 use azalea_protocol::packets::game::s_container_click::ServerboundContainerClick;
 
-use super::layout::{Layout, RESULT};
+use super::{
+    layout::Layout,
+    station::{Picks, Station},
+};
 
 /// Java's slot number for a click outside the window.
 const OUTSIDE: i16 = -999;
@@ -24,6 +27,12 @@ pub enum Move {
     Spread { slots: Vec<SlotRef>, one_each: bool },
     /// A click on the craft result: once onto the cursor, or as often as the grid allows into the inventory.
     Craft { times: u8, to_cursor: bool },
+    /// A click on a workstation's result: once onto the cursor, or (`all`) the most the inputs allow into the inventory.
+    Take { station: Station, picks: Picks, all: bool },
+    /// A click on one of the enchanting table's options.
+    Enchant(usize),
+    /// A shift-click on an inventory stack: into the station's input slot it fits.
+    Fill { station: Station, from: SlotRef },
 }
 
 /// A drag in progress: Java sends its start, each slot, then its end as separate clicks.
@@ -34,20 +43,27 @@ pub struct Drag {
 }
 
 /// The move a click asks for; `None` when there is none to make (a drag's start, an unsupported click).
-pub fn parse(click: &ServerboundContainerClick, layout: Layout, drag: &mut Drag) -> Option<Move> {
+pub fn parse(click: &ServerboundContainerClick, layout: Layout, drag: &mut Drag, picks: Picks) -> Option<Move> {
     let target = layout.slot(click.slot_num);
-    if layout.crafts() && click.slot_num == RESULT {
-        return match click.click_type {
-            ClickType::Pickup => Some(Move::Craft { times: 1, to_cursor: true }),
-            ClickType::QuickMove => Some(Move::Craft { times: u8::MAX, to_cursor: false }),
+    if layout.result() == Some(click.slot_num) {
+        let (times, to_cursor) = match click.click_type {
+            ClickType::Pickup => (1, true),
+            ClickType::QuickMove => (u8::MAX, false),
             // TODO: number keys, drops and drags on the result
-            _ => None,
+            _ => return None,
         };
+        return Some(match layout {
+            Layout::Station(station) => Move::Take { station, picks, all: !to_cursor },
+            _ => Move::Craft { times, to_cursor },
+        });
     }
     match click.click_type {
         ClickType::Pickup if click.slot_num == OUTSIDE => Some(Move::DropCursor { one: click.button_num == 1 }),
         ClickType::Pickup => Some(Move::Click(target?, if click.button_num == 1 { Click::Right } else { Click::Left })),
-        ClickType::QuickMove => Some(Move::Click(target?, Click::Shift)),
+        ClickType::QuickMove => match (layout, target?) {
+            (Layout::Station(station), from @ (SlotRef::Main(_) | SlotRef::Armor(_) | SlotRef::Offhand)) => Some(Move::Fill { station, from }),
+            (_, slot) => Some(Move::Click(slot, Click::Shift)),
+        },
         ClickType::Swap => {
             let key = match click.button_num {
                 n @ 0..=8 => SlotRef::Main(n),
@@ -77,10 +93,33 @@ pub fn parse(click: &ServerboundContainerClick, layout: Layout, drag: &mut Drag)
     }
 }
 
+async fn take(bot: &mut Bot, station: Station, picks: &Picks, all: bool) -> Result<(), ActionError> {
+    let gone = || ActionError::NotPossible("the choice is gone".into());
+    match station {
+        Station::Stonecutter => {
+            let (recipe, _) = picks.selected.and_then(|i| bot.stonecutter_choices().into_iter().nth(i)).ok_or_else(gone)?;
+            bot.take_stonecut(recipe, all).await
+        }
+        Station::Loom => {
+            let pattern = picks.selected.and_then(|i| bot.loom_choices().get(i).copied()).ok_or_else(gone)?;
+            bot.take_loom(pattern).await
+        }
+        _ => bot.take_station_result(all, picks.rename.as_deref()).await,
+    }
+}
+
 pub async fn run(bot: &mut Bot, m: Move) -> Result<(), ActionError> {
     match m {
         Move::Click(slot, click) => bot.click_slot(slot, click).await,
         Move::Craft { times, to_cursor } => bot.craft_grid(times, to_cursor).await.map(|_| ()),
+        Move::Take { station, picks, all } => take(bot, station, &picks, all).await,
+        Move::Enchant(option) => bot.take_enchant(option).await,
+        Move::Fill { station, from } => {
+            let Some(stack) = from.stack(bot.state()).filter(|s| !s.is_empty()) else { return Ok(()) };
+            let Some(to) = station.quick_target(bot, stack) else { return Ok(()) };
+            let count = u8::try_from(stack.count).unwrap_or(u8::MAX);
+            bot.move_item(from, to, count).await
+        }
         Move::DropCursor { one } => bot.drop_cursor(one).await,
         Move::Swap(a, b) => bot.swap_items(a, b).await,
         Move::Throw { slot, all } => {

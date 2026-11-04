@@ -1,6 +1,7 @@
 //! Headless Java 26.3 client for bridge smoke tests: logs in, confirms the spawn teleport and prints a
 //! summary of the play packets received in the first seconds.
 //! Usage: `cargo run --example java_probe -- <host:port> [seconds] [walk|dig|die|blast|inv|chest|dim|fight|fx|form]`
+//! plus the item and workstation scenarios `items|anvil|enchant|grind|smith|stonecut|loom|cartography`.
 //! `form` answers the forms of a BDS running tools/formtest-pack (see docs/DESIGN.md, Forms).
 //! `walk` holds forward facing +Z for 3 s, then reports the spawn position: the bridge should answer with a
 //! correction teleport to where acacia walked the player.
@@ -22,7 +23,8 @@ use azalea_protocol::{
             s_chat_command::ServerboundChatCommand, s_move_player_rot::ServerboundMovePlayerRot,
             s_client_command::{Action as ClientCommand, ServerboundClientCommand},
             s_container_click::{HashedStack, ServerboundContainerClick},
-            s_container_close::ServerboundContainerClose,
+            s_container_button_click::ServerboundContainerButtonClick,
+            s_container_close::ServerboundContainerClose, s_rename_item::ServerboundRenameItem,
             s_attack::ServerboundAttack, s_custom_payload::ServerboundCustomPayload,
             s_interact::InteractionHand,
             s_player_action::{Action, ServerboundPlayerAction},
@@ -46,6 +48,26 @@ use uuid::Uuid;
 
 mod scripts;
 use scripts::{Script, Step, form_reply, script};
+
+/// A stack with the values of the components the bridge fills in.
+fn show(stack: &azalea_inventory::ItemStack) -> String {
+    use azalea_inventory::components::{CustomName, Damage, Enchantments, StoredEnchantments};
+    let patch = stack.component_patch();
+    let mut out = format!("{:?}", stack);
+    if let Some(Damage { amount }) = patch.get() {
+        out += &format!(" damage={amount}");
+    }
+    if let Some(CustomName { name }) = patch.get() {
+        out += &format!(" name={name}");
+    }
+    if let Some(Enchantments { levels }) = patch.get() {
+        out += &format!(" enchantments={:?}", levels.iter().map(|(e, l)| (azalea_registry::DataRegistry::protocol_id(e), *l)).collect::<Vec<_>>());
+    }
+    if let Some(StoredEnchantments { enchantments }) = patch.get() {
+        out += &format!(" stored={}", enchantments.len());
+    }
+    out
+}
 
 #[tokio::main(flavor = "current_thread")]
 async fn main() -> anyhow::Result<()> {
@@ -101,6 +123,7 @@ async fn main() -> anyhow::Result<()> {
     let mut script = script.iter().peekable();
     let started = tokio::time::Instant::now();
     let mut spawn = None;
+    let mut furnace = false;
     let mut mobs = Vec::<(azalea_core::entity_id::MinecraftEntityId, Vec3)>::new();
     loop {
         let next_step = script.peek().map(|(at, _)| started + Duration::from_secs(*at));
@@ -143,9 +166,14 @@ async fn main() -> anyhow::Result<()> {
                         conn.write(ServerboundAttack { entity_id: id }).await?
                     }
                     Step::Close(container_id) => conn.write(ServerboundContainerClose { container_id: *container_id }).await?,
-                    Step::Click(_, _, _) | Step::RightClick(_, _) => {
+                    Step::Button(container_id, button_id) => {
+                        conn.write(ServerboundContainerButtonClick { container_id: *container_id, button_id: *button_id }).await?
+                    }
+                    Step::Rename(name) => conn.write(ServerboundRenameItem { name: (*name).into() }).await?,
+                    Step::Click(..) | Step::RightClick(..) | Step::Shift(..) => {
                         let (container_id, slot_num, click_type, button_num) = match step {
                             Step::Click(id, slot, click_type) => (*id, *slot, click_type.clone(), 0),
+                            Step::Shift(id, slot) => (*id, *slot, ClickType::QuickMove, 0),
                             Step::RightClick(id, slot) => (*id, *slot, ClickType::Pickup, 1),
                             _ => unreachable!(),
                         };
@@ -221,14 +249,21 @@ async fn main() -> anyhow::Result<()> {
             ClientboundGamePacket::BlockChangedAck(p) => println!("ack {}", p.seq),
             ClientboundGamePacket::SetHealth(p) => println!("health {} food {}", p.health, p.food),
             ClientboundGamePacket::ContainerSetContent(p) => {
-                let held: Vec<_> = p.items.iter().enumerate().filter(|(_, s)| !s.is_empty()).map(|(i, s)| format!("{i}={s:?}")).collect();
-                println!("window {} {held:?} cursor {:?}", p.container_id, p.carried_item);
+                let held: Vec<_> = p.items.iter().enumerate().filter(|(_, s)| !s.is_empty()).map(|(i, s)| format!("{i}={}", show(s))).collect();
+                println!("window {} {held:?} cursor {}", p.container_id, show(&p.carried_item));
             }
-            ClientboundGamePacket::ContainerSetSlot(p) => println!("window {} slot {} = {:?}", p.container_id, p.slot, p.item_stack),
-            ClientboundGamePacket::OpenScreen(p) => println!("open screen {} {:?} {}", p.container_id, p.menu_type, p.title),
+            ClientboundGamePacket::ContainerSetSlot(p) => println!("window {} slot {} = {}", p.container_id, p.slot, show(&p.item_stack)),
+            ClientboundGamePacket::OpenScreen(p) => {
+                furnace = format!("{:?}", p.menu_type).contains("Furnace") || format!("{:?}", p.menu_type).contains("Smoker");
+                println!("open screen {} {:?} {}", p.container_id, p.menu_type, p.title)
+            }
+            ClientboundGamePacket::UpdateRecipes(p) => {
+                let sets: Vec<_> = p.item_sets.iter().map(|(k, v)| format!("{k}={}", v.items.len())).collect();
+                println!("recipes: {} stonecutter, sets {sets:?}", p.stonecutter_recipes.len())
+            }
             ClientboundGamePacket::ContainerClose(p) => println!("close screen {}", p.container_id),
-            ClientboundGamePacket::ContainerSetData(p) if p.id != 2 => println!("window {} property {} = {}", p.container_id, p.id, p.value),
-            ClientboundGamePacket::SetCursorItem(p) => println!("cursor = {:?}", p.contents),
+            ClientboundGamePacket::ContainerSetData(p) if p.id != 2 || !furnace => println!("window {} property {} = {}", p.container_id, p.id, p.value),
+            ClientboundGamePacket::SetCursorItem(p) => println!("cursor = {}", show(&p.contents)),
             ClientboundGamePacket::SetEntityMotion(p) if p.id.0 == 1 => println!("pushed {:?}", p.delta.to_vec3()),
             ClientboundGamePacket::Sound(p) => {
                 let (x, y, z) = (p.x as f32 / 8.0, p.y as f32 / 8.0, p.z as f32 / 8.0);

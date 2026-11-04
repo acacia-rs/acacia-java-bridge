@@ -9,6 +9,8 @@ use acacia_bot::{
 };
 use azalea_registry::builtin::MenuKind;
 
+use super::station::Station;
+
 /// The craft result's slot in both crafting layouts.
 pub const RESULT: i16 = 0;
 
@@ -20,6 +22,8 @@ pub enum Layout {
     Table,
     /// A container's own slots, then the player's main inventory and hotbar.
     Container { size: u8 },
+    /// An anvil, enchanting table or other workstation: inputs, result, then the player's inventory.
+    Station(Station),
 }
 
 impl Layout {
@@ -27,17 +31,27 @@ impl Layout {
         match self {
             Layout::Player | Layout::Table => 46,
             Layout::Container { size } => i16::from(size) + 36,
+            Layout::Station(station) => station.len(),
         }
     }
 
-    pub fn crafts(self) -> bool {
-        matches!(self, Layout::Player | Layout::Table)
+    /// The Java slot of the result, which acacia has no slot for.
+    pub fn result(self) -> Option<i16> {
+        match self {
+            Layout::Player | Layout::Table => Some(RESULT),
+            Layout::Container { .. } => None,
+            Layout::Station(station) => station.result(),
+        }
     }
 
-    /// `None` for slots acacia has no counterpart for: the craft result (see `RESULT`).
+    /// `None` for slots acacia has no counterpart for: the result (see `result`).
     pub fn slot(self, java: i16) -> Option<SlotRef> {
+        if let Layout::Station(station) = self {
+            return station.slot(java);
+        }
         let i = u8::try_from(java).ok()?;
         Some(match self {
+            Layout::Station(_) => return None,
             Layout::Player => match i {
                 1..=4 => SlotRef::Ui(ui::CRAFTING_2X2 + i - 1),
                 5..=8 => SlotRef::Armor(i - 5),
@@ -64,8 +78,12 @@ impl Layout {
 
 /// The Java menu showing a Bedrock window, its layout and default title; `None` for windows not shown (yet: a
 /// chest's slot count is only known once its contents arrived).
-// TODO: anvil, enchanting, brewing, villager trades
+// TODO: brewing, villager trades, beacon
 pub fn menu(container: &Container) -> Option<(MenuKind, Layout, &'static str)> {
+    if let Some(station) = Station::of(container.window_type) {
+        let (kind, title) = station.menu();
+        return Some((kind, Layout::Station(station), title));
+    }
     let container_of = |size| Layout::Container { size };
     Some(match container.window_type {
         WindowType::Container | WindowType::MinecartChest | WindowType::ChestBoat => match container.slots.len() {

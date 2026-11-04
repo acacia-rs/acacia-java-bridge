@@ -4,7 +4,9 @@ use std::{collections::HashMap, str::FromStr, sync::LazyLock};
 
 use azalea_registry::builtin::ItemKind;
 
-static TABLE: LazyLock<Table> = LazyLock::new(|| Table::parse(include_str!("../data/items.tsv")));
+pub mod components;
+
+static TABLE: LazyLock<Table> = LazyLock::new(|| Table::parse(include_str!("../../data/items.tsv")));
 
 struct Table {
     exact: HashMap<(&'static str, u32), ItemKind>,
@@ -25,6 +27,11 @@ impl Table {
     }
 }
 
+/// Every Bedrock item name with the Java item it maps to (metadata 0 or the first row).
+pub fn all() -> impl Iterator<Item = (&'static str, ItemKind)> {
+    TABLE.by_name.iter().map(|(&name, &kind)| (name, kind))
+}
+
 /// The Java item for a Bedrock item name and metadata. Some of Geyser's metadata are legacy (planks, stone
 /// variants) while current Bedrock sends 0, so a metadata miss falls back to the name alone.
 pub fn java(bedrock: &str, metadata: u32) -> Option<ItemKind> {
@@ -37,7 +44,7 @@ mod tests {
 
     #[test]
     fn every_java_name_parses() {
-        let tsv = include_str!("../data/items.tsv");
+        let tsv = include_str!("../../data/items.tsv");
         let unknown: Vec<_> = tsv.lines().filter_map(|l| l.split('\t').nth(2)).filter(|j| ItemKind::from_str(j).is_err()).collect();
         assert!(unknown.is_empty(), "not in azalea's 26.3 items: {unknown:?}");
     }
