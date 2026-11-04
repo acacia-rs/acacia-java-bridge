@@ -3,6 +3,8 @@
 
 mod clicks;
 mod layout;
+mod recipes;
+mod station;
 mod window;
 
 use std::collections::HashSet;
@@ -17,6 +19,7 @@ use azalea_protocol::packets::game::{
 };
 pub use clicks::{Move, run};
 use layout::Layout;
+use station::{Picks, Station};
 use window::WindowSync;
 
 use crate::items;
@@ -37,6 +40,7 @@ pub enum Inbound {
 struct Open {
     bedrock_id: i32,
     window: WindowSync,
+    picks: Picks,
 }
 
 pub struct InventorySync {
@@ -75,13 +79,31 @@ impl InventorySync {
                 Inbound::Handled
             }
             ServerboundGamePacket::ContainerClick(p) => {
+                let picks = self.open.as_ref().filter(|o| o.window.id == p.container_id).map(|o| o.picks.clone()).unwrap_or_default();
                 let Some(window) = self.window(p.container_id) else { return Inbound::Handled };
                 window.resend();
                 let layout = window.layout;
-                match clicks::parse(p, layout, &mut self.drag) {
+                match clicks::parse(p, layout, &mut self.drag, picks) {
                     Some(m) => Inbound::Move(m),
                     None => Inbound::Handled,
                 }
+            }
+            ServerboundGamePacket::ContainerButtonClick(p) => {
+                let Some(open) = self.open.as_mut().filter(|o| o.window.id == p.container_id) else { return Inbound::Handled };
+                match open.window.layout {
+                    Layout::Station(Station::Enchanting) => Inbound::Move(Move::Enchant(p.button_id as usize)),
+                    Layout::Station(Station::Stonecutter | Station::Loom) => {
+                        open.picks.selected = Some(p.button_id as usize);
+                        Inbound::Handled
+                    }
+                    _ => Inbound::Handled,
+                }
+            }
+            ServerboundGamePacket::RenameItem(p) => {
+                if let Some(open) = self.open.as_mut() {
+                    open.picks.rename = Some(p.name.clone()).filter(|n| !n.is_empty());
+                }
+                Inbound::Handled
             }
             ServerboundGamePacket::ContainerClose(p) if self.open.as_ref().is_some_and(|o| o.window.id == p.container_id) => {
                 self.open = None;
@@ -95,17 +117,27 @@ impl InventorySync {
     pub fn poll(&mut self, bot: &Bot) -> Vec<ClientboundGamePacket> {
         let mut out = self.open_or_close(bot);
         if let (Some(open), Some(container)) = (self.open.as_mut(), bot.open_container()) {
-            out.extend(open.window.diff_properties(layout::properties(container, &bot.state().containers.data)));
+            let properties = match open.window.layout {
+                Layout::Station(station) => station.properties(bot, &open.picks),
+                _ => layout::properties(container, &bot.state().containers.data),
+            };
+            out.extend(open.window.diff_properties(properties));
         }
         let cursor = self.stacks.java_at(bot, Some(acacia_bot::items::SlotRef::Cursor));
         let crafted = bot.grid_recipe().and_then(|r| r.outputs.first()).map(|s| self.stacks.java(bot, s)).unwrap_or(ItemStack::Empty);
         // the table's grid is the one in use while it is open
         let crafting = if self.open.as_ref().is_some_and(|o| o.window.layout == Layout::Table) { Layout::Table } else { Layout::Player };
+        let made = self.open.as_ref().and_then(|o| match o.window.layout {
+            Layout::Station(station) => Some(station.result_stack(bot, &o.picks)),
+            _ => None,
+        });
+        let made = made.map(|stack| stack.map_or(ItemStack::Empty, |s| self.stacks.java(bot, &s)));
         for window in std::iter::once(&mut self.player).chain(self.open.as_mut().map(|o| &mut o.window)) {
             let layout = window.layout;
             let slots = (0..layout.len())
                 .map(|i| match layout.slot(i) {
-                    None if i == layout::RESULT && layout == crafting => crafted.clone(),
+                    None if layout.result() == Some(i) && matches!(layout, Layout::Station(_)) => made.clone().unwrap_or_default(),
+                    None if layout.result() == Some(i) && layout == crafting => crafted.clone(),
                     slot => self.stacks.java_at(bot, slot),
                 })
                 .collect();
@@ -134,7 +166,9 @@ impl InventorySync {
     fn open_or_close(&mut self, bot: &Bot) -> Vec<ClientboundGamePacket> {
         let mut out = Vec::new();
         // contents follow the open in their own packet; Java's screen needs the slot count (a table has none)
-        let now = bot.open_container().filter(|c| !c.slots.is_empty() || c.window_type == WindowType::Workbench);
+        let now = bot
+            .open_container()
+            .filter(|c| !c.slots.is_empty() || c.window_type == WindowType::Workbench || Station::of(c.window_type).is_some());
         if let Some(open) = self.open.take_if(|o| now.is_none_or(|c| c.window_id != o.bedrock_id)) {
             out.push(ClientboundGamePacket::ContainerClose(ClientboundContainerClose { container_id: open.window.id }));
         }
@@ -150,6 +184,9 @@ impl InventorySync {
             tracing::debug!(window_type = ?container.window_type, slots = container.slots.len(), "container Java can't show");
             return out;
         };
+        if matches!(layout, Layout::Station(Station::Stonecutter | Station::Smithing)) {
+            out.push(recipes::update(bot));
+        }
         self.last_java_id = self.last_java_id % 100 + 1;
         let title = match &container.title {
             Some(custom) => FormattedText::from(custom.as_str()),
@@ -157,7 +194,7 @@ impl InventorySync {
         };
         out.push(ClientboundGamePacket::OpenScreen(ClientboundOpenScreen { container_id: self.last_java_id, menu_type, title }));
         let window = WindowSync::new(self.last_java_id, layout);
-        self.open = Some(Open { bedrock_id: container.window_id, window });
+        self.open = Some(Open { bedrock_id: container.window_id, window, picks: Picks::default() });
         out
     }
 }
@@ -176,14 +213,14 @@ impl Stacks {
         }
     }
 
-    // TODO: components (durability, enchantments, names, potion contents)
+    // TODO: potion contents, banner patterns, book text
     fn java(&mut self, bot: &Bot, stack: &BedrockStack) -> ItemStack {
         if stack.is_empty() {
             return ItemStack::Empty;
         }
         let name = bot.state().items.name(stack.network_id).unwrap_or("?");
         match items::java(name, stack.metadata) {
-            Some(kind) => ItemStack::Present(ItemStackData::new(kind, stack.count.into())),
+            Some(kind) => items::components::apply(ItemStack::Present(ItemStackData::new(kind, stack.count.into())), stack),
             None => {
                 if self.unmapped.insert(name.to_owned()) {
                     tracing::debug!(name, "no Java item");

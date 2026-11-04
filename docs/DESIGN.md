@@ -120,6 +120,23 @@ channel `acacia_bridge:form`; `forms.rs` is the bridge end. The payload is one U
   `effects=trace` every sound and level event received.
 - Oracle test: diff our tables against ViaBedrock's data and list disagreements; never ship its files.
 
+## Items and workstations
+
+- `items/components.rs`: Bedrock stack NBT → Java components on every stack sent: custom name, lore, Damage (only
+  for items Java gives durability, below max), Enchantments (Bedrock id → Java registry id via `data/config.bin`;
+  enchanted books use StoredEnchantments + glint), DyedColor. Java → Bedrock needs none: clicks are acacia moves.
+- Workstations (`inventory/station.rs`, `recipes.rs`): anvil, enchanting table, smithing table, grindstone,
+  stonecutter, loom, cartography table. Java slot order = inputs, result, 27 inventory, 9 hotbar. The result slot is
+  computed by acacia (`station_result`, `stonecutter_choices`, `loom_result`); clicking it runs `take_*`. Shift-click
+  from the inventory fills the right input (`Fill`). Anvil: `RenameItem` text + cost property; enchanting:
+  `ContainerButtonClick` → `take_enchant`, option costs and clues as properties; stonecutter and loom: button =
+  index into acacia's choice list. `UpdateRecipes` (stonecutter list, smithing slot sets) is sent on open.
+- Probe: `PROBE_ARGS=items|anvil|enchant|grind|smith|stonecut|loom|cartography`. Verified on BDS: items, anvil
+  repair, enchant option, grindstone, smithing upgrade, stonecutter, cartography copy slot.
+- Open: loom unverified (probe's banner give failed); anvil rename taken result unchecked; shift-click out of a
+  station result is `all`; enchant names (galactic seed property 3 is 0), potions, banner patterns, book text, trims,
+  brewing, trades, beacon; number-key/drag on result slots; client-side anvil cost for creative.
+
 ## Milestones
 
 1. **M0 join**: mod spawns bridge (local path), offline Bedrock to the acacia test BDS, Java client reaches play
@@ -150,7 +167,7 @@ channel `acacia_bridge:form`; `forms.rs` is the bridge end. The payload is one U
    health and other players' swings come back; verified with `PROBE_ARGS=fight`), open: attack cooldown and
    sweep (Bedrock sends neither), crit only where `Animate` reports it, hit direction on the tilt, mob hurt
    animation on non-lethal hits unchecked, riding and offhand interact,
-   crafting output, furnace progress, other workstations, item components (durability, enchantments, names), Bedrock translation keys in
+   Items and workstations: see Items below. Open: Bedrock translation keys in
    chat (Java has no `commands.give.successRecipient`; Bedrock's en_US.lang is Mojang's, not shippable).
 4. **M3 accounts and shipping**: account screen with device code, binary download with SHA-256, release CI.
    Built: accounts screen and join picker, `BridgeInstaller` (hashes baked into the jar by
