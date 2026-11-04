@@ -146,7 +146,8 @@ channel `acacia_bridge:form`; `forms.rs` is the bridge end. The payload is one U
 
 ## Testing
 
-- `tools/smoke.sh`: builds, leases a BDS from acacia's `tools/bds-pool.sh`, runs the bridge and
+- `tools/smoke.sh`: builds only the bridge and the probe (plus the walker with `SCENE=1`; `TIMES=1` prints
+  per-phase seconds; dev profile keeps line tables only, no debuginfo for dependencies), leases a BDS from acacia's `tools/bds-pool.sh`, runs the bridge and
   `examples/java_probe` (headless Java client) and prints the packets it got.
 - `tools/client-shot.sh <png>`: the real modded client under Xvfb, quick-playing into the bridge, screenshotted.
   `mod/run/options.txt` must have the first-launch screens off (`onboardAccessibility:false`).

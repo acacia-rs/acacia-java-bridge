@@ -11,7 +11,8 @@ exec flock -o "${HEAVY_LOCK:-/tmp/acacia-java-bridge-heavy.lock}" bash "$POOL" r
   . "$repo/tools/scene.sh"
   "$repo/target/debug/acacia-java-bridge" --offline Bridge --server "127.0.0.1:$BDS_PORT" > "$out" 2> "$out.err" &
   bridge=$!
-  for _ in $(seq 120); do grep -q event "$out" && break; sleep 0.5; done
+  . "$repo/tools/lib.sh"
+  wait_for "$out" event 120
   cat "$out"
   port=$(grep -o "\"port\":[0-9]*" "$out" | cut -d: -f2)
   if [ -n "$port" ]; then
@@ -19,7 +20,7 @@ exec flock -o "${HEAVY_LOCK:-/tmp/acacia-java-bridge-heavy.lock}" bash "$POOL" r
     rm -f "$repo/mod/run/logs/latest.log"
     Xvfb :97 -screen 0 1280x720x24 +extension GLX +render -nolisten tcp -noreset 2> "$out.xvfb" &
     xvfb=$!
-    sleep 1
+    for _ in $(seq 50); do [ -S /tmp/.X11-unix/X97 ] && break; sleep 0.1; done
     DISPLAY=:97 LIBGL_ALWAYS_SOFTWARE=1 setsid "$repo/mod/gradlew" -p "$repo/mod" runClient --console=plain -q \
       --args="--quickPlayMultiplayer 127.0.0.1:$port" > "$out.client" 2>&1 &
     client=$!
@@ -32,7 +33,9 @@ exec flock -o "${HEAVY_LOCK:-/tmp/acacia-java-bridge-heavy.lock}" bash "$POOL" r
       sleep "$wait"
     fi
     ffmpeg -loglevel error -y -f x11grab -video_size 1280x720 -i :97 -frames:v 1 "$shot"
-    kill -- -$client 2>/dev/null; sleep 2; kill -9 -- -$client 2>/dev/null; kill $xvfb
+    kill -- -$client 2>/dev/null
+    for _ in $(seq 20); do kill -0 $client 2>/dev/null || break; sleep 0.1; done
+    kill -9 -- -$client 2>/dev/null; kill $xvfb
     echo "--- client log (filtered)"
     grep -E "ERROR|Exception|Disconnect|disconnect|Connecting|kicked|lost connection" "$repo/mod/run/logs/latest.log" | cut -c1-300 | head -20
     tail -n 5 "$out.client" | cut -c1-300
