@@ -22,7 +22,7 @@ use azalea_protocol::{
             s_client_command::{Action as ClientCommand, ServerboundClientCommand},
             s_container_click::{HashedStack, ServerboundContainerClick},
             s_container_close::ServerboundContainerClose,
-            s_interact::InteractionHand,
+            s_attack::ServerboundAttack, s_interact::InteractionHand,
             s_player_action::{Action, ServerboundPlayerAction},
             s_use_item_on::{BlockHit, ServerboundUseItemOn},
             s_player_input::ServerboundPlayerInput,
@@ -54,6 +54,8 @@ enum Step {
     /// A left click in a window (0 is the player's inventory): window id, slot.
     Click(i32, i16, ClickType),
     Close(i32),
+    /// Face the newest mob and hit it.
+    Attack,
 }
 
 /// Dies, then respawns: the bridge should answer with a Java respawn (undecodable #84 for azalea), a teleport
@@ -82,6 +84,16 @@ const CHEST: &[(u64, Step)] = &[
     (9, Step::Close(1)),
 ];
 
+/// A chicken two blocks south, hit with strength: hurt animation, health, death event, then its removal.
+const FIGHT: &[(u64, Step)] = &[
+    (3, Step::Command("effect @s strength 60 5 true")),
+    (3, Step::Command("summon chicken ~ ~ ~2")),
+    (5, Step::Attack),
+    (6, Step::Attack),
+    (7, Step::Attack),
+    (9, Step::Command("damage @s 2")),
+];
+
 /// Primed TNT two blocks south: the blast should push the player (a motion packet for entity 1).
 const BLAST: &[(u64, Step)] = &[(4, Step::Command("summon tnt ~ ~ ~2"))];
 
@@ -107,6 +119,7 @@ async fn main() -> anyhow::Result<()> {
         Some("inv") => INV,
         Some("chest") => CHEST,
         Some("dim") => DIM,
+        Some("fight") => FIGHT,
         _ => &[],
     };
 
@@ -155,6 +168,7 @@ async fn main() -> anyhow::Result<()> {
     let mut script = script.iter().peekable();
     let started = tokio::time::Instant::now();
     let mut spawn = None;
+    let mut mobs = Vec::<(azalea_core::entity_id::MinecraftEntityId, Vec3)>::new();
     loop {
         let next_step = script.peek().map(|(at, _)| started + Duration::from_secs(*at));
         let frame = tokio::select! {
@@ -185,6 +199,16 @@ async fn main() -> anyhow::Result<()> {
                         conn.write(ServerboundUseItemOn { hand: InteractionHand::MainHand, block_hit, seq: 2 }).await?
                     }
                     Step::Respawn => conn.write(ServerboundClientCommand { action: ClientCommand::PerformRespawn }).await?,
+                    Step::Attack => {
+                        let (id, at) = *mobs.last().context("no mob to attack")?;
+                        let me = spawn.context("no spawn teleport")?;
+                        println!("attack {} at {:?}", id.0, at);
+                        let (dx, dz, dy) = (at.x - me.x, at.z - me.z, at.y + 0.5 - (me.y + 1.62));
+                        let yaw = (-dx.atan2(dz)).to_degrees() as f32;
+                        let pitch = (-dy.atan2(dx.hypot(dz))).to_degrees() as f32;
+                        conn.write(ServerboundMovePlayerRot { look_direction: LookDirection::new(yaw, pitch), flags: MoveFlags::default() }).await?;
+                        conn.write(ServerboundAttack { entity_id: id }).await?
+                    }
                     Step::Close(container_id) => conn.write(ServerboundContainerClose { container_id: *container_id }).await?,
                     Step::Click(container_id, slot_num, click_type) => {
                         // the bridge ignores the client's predicted slots and cursor
@@ -242,7 +266,17 @@ async fn main() -> anyhow::Result<()> {
             ClientboundGamePacket::ForgetLevelChunk(p) => {
                 loaded.remove(&(p.pos.x, p.pos.z));
             }
-            ClientboundGamePacket::AddEntity(p) => *spawned.entry(format!("{:?}", p.entity_type)).or_default() += 1,
+            ClientboundGamePacket::AddEntity(p) => {
+                if !matches!(p.entity_type, azalea_registry::builtin::EntityKind::Player) {
+                    mobs.push((p.id, p.position));
+                }
+                *spawned.entry(format!("{:?}", p.entity_type)).or_default() += 1
+            }
+            ClientboundGamePacket::HurtAnimation(p) => println!("hurt animation {}", p.id.0),
+            ClientboundGamePacket::EntityEvent(p) => println!("entity event {} on {}", p.event_id, p.entity_id.0),
+            ClientboundGamePacket::Animate(p) => println!("animate {:?} on {}", p.action, p.id.0),
+            ClientboundGamePacket::SetEntityData(p) => println!("entity data {} {:?}", p.id.0, p.packed_items.0),
+            ClientboundGamePacket::RemoveEntities(p) => println!("removed {:?}", p.entity_ids),
             ClientboundGamePacket::PlayerInfoUpdate(p) => listed.extend(p.entries.iter().map(|e| e.profile.name.clone())),
             ClientboundGamePacket::SystemChat(p) => println!("chat: {}", p.content),
             ClientboundGamePacket::BlockUpdate(p) => println!("block {:?} = {:?}", p.pos, p.block_state),

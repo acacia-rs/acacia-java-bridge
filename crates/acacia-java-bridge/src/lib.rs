@@ -6,6 +6,7 @@ mod args;
 mod bedrock;
 mod blocks;
 mod chat;
+mod combat;
 mod chunks;
 mod entities;
 mod inventory;

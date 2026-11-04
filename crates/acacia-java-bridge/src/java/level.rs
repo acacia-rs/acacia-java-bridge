@@ -1,15 +1,16 @@
 //! Everything the client keeps per level. A `Respawn` gives the client a new, empty level, so the bridge
 //! rebuilds this and resends it all; the tab list and movement outlive it.
 
-use acacia_bot::Bot;
+use acacia_bot::{Bot, proto::RawPacket};
 use azalea_protocol::packets::game::{
-    ClientboundGamePacket,
+    ClientboundGamePacket, ServerboundGamePacket,
     c_game_event::{ClientboundGameEvent, EventType},
     c_set_chunk_cache_center::ClientboundSetChunkCacheCenter,
 };
 
 use super::recorded::Registries;
 use crate::{
+    combat::{self, CombatSync},
     entities::EntitySync, inventory::InventorySync, players::PlayerListSync, time::TimeSync, vitals::VitalsSync,
 };
 
@@ -19,6 +20,7 @@ pub struct LevelSync {
     entities: EntitySync,
     pub inventory: InventorySync,
     vitals: VitalsSync,
+    combat: CombatSync,
 }
 
 impl LevelSync {
@@ -32,8 +34,17 @@ impl LevelSync {
             entities: EntitySync::new(),
             inventory: InventorySync::new(),
             vitals: VitalsSync::default(),
+            combat: CombatSync::default(),
         };
         Ok((level, [wait, center_packet(center)]))
+    }
+
+    pub fn combat_inbound(&mut self, packet: &ServerboundGamePacket, bot: &mut Bot) -> bool {
+        self.combat.inbound(packet, bot, &self.entities)
+    }
+
+    pub fn animation(&self, packet: &RawPacket, bot: &Bot) -> Option<ClientboundGamePacket> {
+        combat::animate(packet, bot, &self.entities)
     }
 
     pub fn poll(&mut self, bot: &Bot, players: &PlayerListSync) -> Vec<ClientboundGamePacket> {
@@ -46,6 +57,7 @@ impl LevelSync {
         out.extend(self.entities.poll(bot, players));
         out.extend(self.inventory.poll(bot));
         out.extend(self.vitals.poll(bot));
+        out.extend(self.combat.poll(bot, &self.entities));
         out
     }
 }

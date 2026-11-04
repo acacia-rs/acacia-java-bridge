@@ -42,6 +42,18 @@ impl EntitySync {
         Self { sent: HashMap::new(), next_id: FIRST_ID }
     }
 
+    pub fn tracked(&self) -> impl Iterator<Item = (u64, MinecraftEntityId)> + '_ {
+        self.sent.iter().map(|(runtime_id, s)| (*runtime_id, s.id))
+    }
+
+    pub fn runtime_id(&self, id: MinecraftEntityId) -> Option<u64> {
+        self.sent.iter().find(|(_, s)| s.id == id).map(|(runtime_id, _)| *runtime_id)
+    }
+
+    pub fn java_id(&self, runtime_id: u64) -> Option<MinecraftEntityId> {
+        self.sent.get(&runtime_id).map(|s| s.id)
+    }
+
     /// Players spawn only once listed (the Java client drops a player entity it has no profile for), so poll
     /// `players` first.
     pub fn poll(&mut self, bot: &Bot, players: &PlayerListSync) -> Vec<ClientboundGamePacket> {
