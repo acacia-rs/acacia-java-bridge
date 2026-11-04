@@ -23,6 +23,11 @@ pub fn changed(bot: &Bot, known: i32) -> bool {
     player.dimension != known && player.position.y < PLACEHOLDER_Y
 }
 
+/// The bot has moved to another dimension and the client has not been switched yet.
+pub fn pending(bot: &Bot, known: i32) -> bool {
+    bot.state().player.dimension != known
+}
+
 pub fn identifier(dim: &JavaDimension) -> Identifier {
     Identifier::new(format!("minecraft:{}", dim.name))
 }

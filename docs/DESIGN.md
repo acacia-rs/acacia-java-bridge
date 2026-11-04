@@ -53,7 +53,12 @@ Java 26.3 client ──Java protocol 777 (127.0.0.1:<port>)──► bridge (Rus
   levels and spawns in the current one. When `player.dimension` changes (and the position is real: leaving the
   End first names y 32767), the play loop sends a Respawn like a death does (`restart_level`); acacia runs the
   Bedrock loading-screen handshake itself. Chunks are held while the bot's dimension is not the client's, and
-  each respawn bumps a chunk epoch so columns the worker built for the old level are dropped, not sent after it.
+  each respawn bumps a chunk epoch so columns the worker built for the old level are dropped, not sent after it;
+  the worker sends under the epoch lock and the `Respawn` is sent under it too, so no old-level packet follows it.
+  While the bot's dimension differs from the client's, entity, time, movement and effect packets are held as well,
+  so nothing for the new level overtakes its `Respawn`. Joining while the bot is in the Nether or End logs in
+  straight into that level. The world clock follows the dimension type's default clock: overworld and End send
+  theirs, the Nether (no clock, fixed time) only the game time.
 - Block actions (`blocks.rs`) borrow the bot until the server answers, so one runs nested in the loop; Java
   packets that arrive meanwhile are queued, then handled in order. The changed blocks go out before the
   `BlockChangedAck`, or the client reverts its prediction for a frame.
@@ -187,10 +192,12 @@ channel `acacia_bridge:form`; `forms.rs` is the bridge end. The payload is one U
   second player (see `tools/scene.sh`). Both always set peaceful (slimes knock the player around) and give dirt.
 - `tools/ui-shot.sh <wait> <steps>`: the client's menus without a server (`click=x,y`, `shot=png` steps). The
   854x480 window sits at (213,120) in the 1280x720 display at GUI scale 2: pixel = (213 + 2x, 120 + 2y).
-- `PROBE_ARGS=walk|dig|die|blast|inv|chest|dim|fight|fx|form` scripts the probe (walk + `/say`; break + place;
+- `PROBE_ARGS=walk|dig|die|blast|inv|chest|dim|end|endexit|fight|fx|form` scripts the probe (walk + `/say`; break + place;
   `/kill` + respawn; TNT knockback; inventory clicks; open a chest, shift-click, close; to the Nether and back,
   printing the light masks of the columns that arrive; hit a summoned chicken; sounds and particles, printing
   each Sound, LevelParticles and LevelEvent; answer forms). `CONSOLE_AFTER=<s> CONSOLE=<cmd>` on
+  `PRE_CONSOLE=<cmd>` on `smoke.sh` runs a BDS command before the client joins (join while in the Nether or End);
+  the probe prints the level each Login/Respawn names and each SetTime's clocks; `endexit` falls through an end portal.
   `client-shot.sh` runs one BDS console command after the client joined (e.g. `execute in nether run tp Bridge 30 70 30`).
   It prints `UNDECODED #id` for any frame azalea can't read: a broken hand-written packet. `KEYS="w=3 look=0,500 mouse1=1.5"`
   on `client-shot.sh` drives the real client through XTEST (`tools/xkeys.py`); `RUST_LOG=…movement=trace`

@@ -8,7 +8,7 @@ use azalea_protocol::packets::game::{
     c_set_chunk_cache_center::ClientboundSetChunkCacheCenter,
 };
 
-use super::recorded::Registries;
+use super::{dimension, recorded::Registries};
 use crate::{
     combat::{self, CombatSync},
     entities::EntitySync, inventory::InventorySync, players::PlayerListSync, time::TimeSync, vitals::VitalsSync,
@@ -30,7 +30,7 @@ impl LevelSync {
         let wait = ClientboundGamePacket::GameEvent(ClientboundGameEvent { event: EventType::WaitForLevelChunks, param: 0.0 });
         let level = Self {
             center,
-            time: TimeSync::new(registries)?,
+            time: TimeSync::new(&dimension::current(bot), registries)?,
             entities: EntitySync::new(registries),
             inventory: InventorySync::new(),
             vitals: VitalsSync::default(),
