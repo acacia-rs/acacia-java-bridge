@@ -48,6 +48,12 @@ Java 26.3 client ──Java protocol 777 (127.0.0.1:<port>)──► bridge (Rus
 - A Java `Respawn` gives the client a new, empty level: `java/level.rs` holds the per-level syncs, rebuilt on
   each respawn, and every chunk is sent again (without `ForgetLevelChunk`: its queued light clear can land
   after the resent light and leave the ground black). acacia's `auto_respawn` is off; Java's button respawns.
+- Dimensions (`java/dimension.rs`): the bot's Bedrock dimension id picks the Java type (`acacia_anvil::dimension`:
+  the nether is 16 sections in Java, 8 in Bedrock, padded with air; the End has sky light). Login lists all three
+  levels and spawns in the current one. When `player.dimension` changes (and the position is real: leaving the
+  End first names y 32767), the play loop sends a Respawn like a death does (`restart_level`); acacia runs the
+  Bedrock loading-screen handshake itself. Chunks are held while the bot's dimension is not the client's, and
+  each respawn bumps a chunk epoch so columns the worker built for the old level are dropped, not sent after it.
 - Block actions (`blocks.rs`) borrow the bot until the server answers, so one runs nested in the loop; Java
   packets that arrive meanwhile are queued, then handled in order. The changed blocks go out before the
   `BlockChangedAck`, or the client reverts its prediction for a frame.
@@ -90,7 +96,7 @@ One module per concern, each Bedrock → Java and Java → Bedrock: `chunks`, `e
 1. **M0 join**: mod spawns bridge (local path), offline Bedrock to the acacia test BDS, Java client reaches play
    in a void world.
 2. **M1 see**: chunks with light, player list, other players and mobs moving. Working; open: heightmaps, block
-   entities, entity metadata (items, variants, babies), skins, dimension changes, chunk resend cost (a change
+   entities, entity metadata (items, variants, babies), skins, chunk resend cost (a change
    resends its 3×3).
 3. **M2 play**: movement via key state and correction, chat and commands, break and place, hotbar. First
    playable milestone. Working: movement, knockback, chat and command output, break, place and use, the
@@ -115,8 +121,10 @@ One module per concern, each Bedrock → Java and Java → Bedrock: `chunks`, `e
   second player (see `tools/scene.sh`). Both always set peaceful (slimes knock the player around) and give dirt.
 - `tools/ui-shot.sh <wait> <steps>`: the client's menus without a server (`click=x,y`, `shot=png` steps). The
   854x480 window sits at (213,120) in the 1280x720 display at GUI scale 2: pixel = (213 + 2x, 120 + 2y).
-- `PROBE_ARGS=walk|dig|die|blast|inv|chest` scripts the probe (walk + `/say`; break + place; `/kill` +
-  respawn; TNT knockback; inventory clicks; open a chest, shift-click, close). It prints `UNDECODED #id` for any frame azalea can't read: a broken hand-written packet. `KEYS="w=3 look=0,500 mouse1=1.5"`
+- `PROBE_ARGS=walk|dig|die|blast|inv|chest|dim` scripts the probe (walk + `/say`; break + place; `/kill` +
+  respawn; TNT knockback; inventory clicks; open a chest, shift-click, close; to the Nether and back, printing
+  the light masks of the columns that arrive). `CONSOLE_AFTER=<s> CONSOLE=<cmd>` on `client-shot.sh` runs one BDS
+  console command after the client joined (e.g. `execute in nether run tp Bridge 30 70 30`). It prints `UNDECODED #id` for any frame azalea can't read: a broken hand-written packet. `KEYS="w=3 look=0,500 mouse1=1.5"`
   on `client-shot.sh` drives the real client through XTEST (`tools/xkeys.py`); `RUST_LOG=…movement=trace`
   logs client vs simulated positions per poll.
 - Movement drift: record corrections per scenario (walk, jump, stairs, water, sneak edge); count must not grow.

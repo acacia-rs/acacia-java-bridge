@@ -1,6 +1,7 @@
 //! The Java-protocol side: one client, handshake → login → configuration → play.
 
 mod config;
+mod dimension;
 pub mod io;
 mod level;
 mod login;

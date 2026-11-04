@@ -11,10 +11,11 @@ use azalea_protocol::{
     },
     read::ReadPacketError,
 };
-use azalea_registry::{DataRegistry, data::DimensionKind, identifier::Identifier};
+use azalea_registry::identifier::Identifier;
 
 use super::{
     config::GameConn,
+    dimension,
     io::{self, Outgoing},
     level::LevelSync,
     packets::{Login, OptionalGameMode, Respawn, SpawnInfo},
@@ -44,6 +45,7 @@ pub async fn play(conn: GameConn, profile: GameProfile, mut bot: Bot, registries
         send(packet.into())?;
     }
 
+    let mut level_dimension = bot.state().player.dimension;
     let mut chunks = chunks::spawn(registries, outbox.clone())?;
     let mut players = PlayerListSync::new(&profile);
     let mut sync = tokio::time::interval(SYNC_POLL);
@@ -56,7 +58,7 @@ pub async fn play(conn: GameConn, profile: GameProfile, mut bot: Bot, registries
                 if let Some(action) = blocks::action(&packet) {
                     let ack = blocks::run(&mut bot, action, &mut inbox, &mut backlog).await;
                     // the changed blocks first: on the ack the client drops its prediction for what it was last sent
-                    chunks.poll(&bot);
+                    poll_chunks(&mut chunks, &bot, level_dimension);
                     send(ack.into())?;
                 } else if let ServerboundGamePacket::ClientCommand(p) = &packet {
                     if p.action == ClientCommand::PerformRespawn {
@@ -90,14 +92,12 @@ pub async fn play(conn: GameConn, profile: GameProfile, mut bot: Bot, registries
                     break;
                 }
                 Some(BotEvent::Respawned) => {
-                    send(Outgoing::Frame(Respawn { spawn: spawn_info(&bot, registries)?, data_to_keep: 0 }.frame()?))?;
-                    send(movement.teleport(&bot).into())?;
+                    level_dimension = bot.state().player.dimension;
                     let opening;
-                    (level, opening) = LevelSync::new(&bot, registries)?;
-                    for packet in opening {
-                        send(packet.into())?;
+                    (level, opening) = restart_level(&bot, registries, &mut movement, &mut chunks)?;
+                    for out in opening {
+                        send(out)?;
                     }
-                    chunks.resend();
                 }
                 Some(BotEvent::Chat(m)) => send(chat::outbound(&m).into())?,
                 Some(BotEvent::Packet(p)) => {
@@ -109,11 +109,19 @@ pub async fn play(conn: GameConn, profile: GameProfile, mut bot: Bot, registries
                 None => break,
             },
             _ = sync.tick() => {
+                if dimension::changed(&bot, level_dimension) {
+                    level_dimension = bot.state().player.dimension;
+                    let opening;
+                    (level, opening) = restart_level(&bot, registries, &mut movement, &mut chunks)?;
+                    for out in opening {
+                        send(out)?;
+                    }
+                }
                 let out = movement.poll(&bot).into_iter().chain(players.poll(&bot)).chain(level.poll(&bot, &players));
                 for packet in out {
                     send(packet.into())?;
                 }
-                chunks.poll(&bot);
+                poll_chunks(&mut chunks, &bot, level_dimension);
             }
             _ = keep_alive.tick() => {
                 let id = std::time::UNIX_EPOCH.elapsed()?.as_millis() as u64;
@@ -125,6 +133,29 @@ pub async fn play(conn: GameConn, profile: GameProfile, mut bot: Bot, registries
     drop((outbox, chunks));
     bot.disconnect().await;
     writing.await?
+}
+
+/// A new Java level for the bot's current dimension or life: the respawn, the client's position, the level's
+/// opening packets; every chunk is sent again.
+fn restart_level(
+    bot: &Bot,
+    registries: &Registries,
+    movement: &mut MovementSync,
+    chunks: &mut chunks::ChunkFeed,
+) -> anyhow::Result<(LevelSync, Vec<Outgoing>)> {
+    let mut out = vec![Outgoing::Frame(Respawn { spawn: spawn_info(bot, registries)?, data_to_keep: 0 }.frame()?)];
+    out.push(movement.teleport(bot).into());
+    let (level, opening) = LevelSync::new(bot, registries)?;
+    out.extend(opening.into_iter().map(Outgoing::from));
+    chunks.resend();
+    Ok((level, out))
+}
+
+/// Columns of a dimension the client has not been switched to would not fit its level's height.
+fn poll_chunks(chunks: &mut chunks::ChunkFeed, bot: &Bot, level_dimension: i32) {
+    if bot.state().player.dimension == level_dimension {
+        chunks.poll(bot);
+    }
 }
 
 /// Packets held back during a block action come first. `None` once the client is gone.
@@ -142,7 +173,7 @@ fn login(bot: &Bot, registries: &Registries) -> anyhow::Result<Login> {
     Ok(Login {
         player_id: PLAYER_ID,
         hardcore: false,
-        levels: vec![Identifier::new("minecraft:overworld")],
+        levels: dimension::LEVELS.map(Identifier::new).to_vec(),
         max_players: 1,
         chunk_radius: CHUNK_RADIUS as u32,
         simulation_distance: CHUNK_RADIUS as u32,
@@ -155,11 +186,11 @@ fn login(bot: &Bot, registries: &Registries) -> anyhow::Result<Login> {
     })
 }
 
-// TODO: the Nether and the End (dimension changes)
 fn spawn_info(bot: &Bot, registries: &Registries) -> anyhow::Result<SpawnInfo> {
+    let dim = dimension::current(bot);
     Ok(SpawnInfo {
-        dimension_type: DimensionKind::new_raw(registries.id("minecraft:dimension_type", "minecraft:overworld")?),
-        dimension: Identifier::new("minecraft:overworld"),
+        dimension_type: dimension::kind(&dim, registries)?,
+        dimension: dimension::identifier(&dim),
         seed: 0,
         game_type: game_mode(&bot.state().player.game_mode),
         previous_game_type: OptionalGameMode(None),
@@ -168,7 +199,7 @@ fn spawn_info(bot: &Bot, registries: &Registries) -> anyhow::Result<SpawnInfo> {
         is_flat: true,
         last_death_location: None,
         portal_cooldown: 0,
-        sea_level: 63,
+        sea_level: dimension::sea_level(&dim),
     })
 }
 
