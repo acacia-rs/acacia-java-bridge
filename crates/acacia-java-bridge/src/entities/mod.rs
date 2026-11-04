@@ -60,6 +60,12 @@ impl EntitySync {
         Self { sent: HashMap::new(), next_id: FIRST_ID, variants: Variants::new(registries), falling: FallingBlocks::default() }
     }
 
+    /// Removes everything the client holds: a Respawn into the same dimension keeps the client's entities.
+    pub fn remove_all(&self) -> Option<ClientboundGamePacket> {
+        let entity_ids: Vec<_> = self.sent.values().map(|s| s.id).collect();
+        (!entity_ids.is_empty()).then(|| ClientboundGamePacket::RemoveEntities(ClientboundRemoveEntities { entity_ids }))
+    }
+
     pub fn tracked(&self) -> impl Iterator<Item = (u64, MinecraftEntityId)> + '_ {
         self.sent.iter().map(|(runtime_id, s)| (*runtime_id, s.id))
     }

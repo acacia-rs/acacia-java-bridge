@@ -78,6 +78,47 @@ pub fn spawn_frame(id: u32, frame: &[u8]) -> Option<String> {
     Some(format!("{} (levels {})", spawn_line("login", &mut c)?, levels.len()))
 }
 
+/// LevelParticles as vanilla 26.3 writes it (javap on `ClientboundLevelParticlesPacket.STREAM_CODEC`: the particle
+/// first, three max speeds, a VarInt count and a randomization type); azalea's layout is older, so read it by hand.
+/// A frame with bytes left over, or one that doesn't parse, is reported as BAD.
+pub fn particle_frame(id: u32, frame: &[u8]) -> Option<String> {
+    use azalea_buf::{AzBuf, AzBufVar};
+    use azalea_protocol::packets::{ProtocolPacket, game::{ClientboundGamePacket, c_level_particles::ClientboundLevelParticles}};
+    let sample = ClientboundLevelParticles {
+        override_limiter: false,
+        always_show: false,
+        pos: Default::default(),
+        x_dist: 0.0,
+        y_dist: 0.0,
+        z_dist: 0.0,
+        max_speed: 0.0,
+        count: 0,
+        particle: azalea_entity::particle::Particle::Heart,
+    };
+    if id != ClientboundGamePacket::LevelParticles(sample).id() {
+        return None;
+    }
+    let mut c = std::io::Cursor::new(frame);
+    let parsed = (|| -> Option<String> {
+        let _: u32 = AzBufVar::azalea_read_var(&mut c).ok()?;
+        let particle = azalea_entity::particle::Particle::azalea_read(&mut c).ok()?;
+        let _ = (bool::azalea_read(&mut c).ok()?, bool::azalea_read(&mut c).ok()?);
+        let pos = [f64::azalea_read(&mut c).ok()?, f64::azalea_read(&mut c).ok()?, f64::azalea_read(&mut c).ok()?];
+        for _ in 0..6 {
+            f32::azalea_read(&mut c).ok()?;
+        }
+        let count: u32 = AzBufVar::azalea_read_var(&mut c).ok()?;
+        let randomization: u32 = AzBufVar::azalea_read_var(&mut c).ok()?;
+        Some(format!("particle {particle:?} at {pos:?} x{count} randomization {randomization}"))
+    })();
+    let left = frame.len() as u64 - c.position().min(frame.len() as u64);
+    Some(match parsed {
+        Some(line) if left == 0 => line,
+        Some(line) => format!("BAD level_particles frame, {left} bytes left: {line}"),
+        None => "BAD level_particles frame: does not parse".to_owned(),
+    })
+}
+
 fn spawn_line(what: &str, c: &mut std::io::Cursor<&[u8]>) -> Option<String> {
     use azalea_buf::{AzBuf, AzBufVar};
     let kind: u32 = AzBufVar::azalea_read_var(c).ok()?;

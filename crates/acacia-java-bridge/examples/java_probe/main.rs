@@ -191,6 +191,11 @@ async fn main() -> anyhow::Result<()> {
             *play.entry(format!("spawn frame #{id}")).or_default() += 1;
             continue;
         }
+        if let Some(line) = report::particle_frame(id, &frame) {
+            println!("{line}");
+            *play.entry("level_particles".into()).or_default() += 1;
+            continue;
+        }
         let Ok(packet) = ClientboundGamePacket::read(id, &mut cursor) else {
             if !play.contains_key(&format!("undecoded #{id}")) {
                 println!("UNDECODED #{id} ({} B)", frame.len());

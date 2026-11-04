@@ -8,7 +8,7 @@ use azalea_protocol::{
 };
 use tokio::{sync::mpsc, task::JoinHandle};
 
-use super::config::GameConn;
+use super::{config::GameConn, packets};
 
 pub enum Outgoing {
     Packet(ClientboundGamePacket),
@@ -18,7 +18,11 @@ pub enum Outgoing {
 
 impl From<ClientboundGamePacket> for Outgoing {
     fn from(packet: ClientboundGamePacket) -> Self {
-        Self::Packet(packet)
+        match &packet {
+            // azalea's layout of this one is stale; see `packets::level_particles_frame`
+            ClientboundGamePacket::LevelParticles(p) => packets::level_particles_frame(p).map_or(Self::Packet(packet), Self::Frame),
+            _ => Self::Packet(packet),
+        }
     }
 }
 

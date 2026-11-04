@@ -103,8 +103,12 @@ pub async fn play(conn: GameConn, profile: GameProfile, mut bot: Bot, registries
                 }
                 Some(BotEvent::Respawned) => {
                     level_dimension = bot.state().player.dimension;
+                    let stale = level.entities().remove_all();
                     let opening;
                     (level, opening) = restart_level(&bot, registries, &outbox, &mut movement, &mut chunks)?;
+                    if let Some(removal) = stale {
+                        send(removal.into())?;
+                    }
                     for out in opening {
                         send(out)?;
                     }
