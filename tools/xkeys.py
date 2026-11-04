@@ -10,10 +10,12 @@ Steps run in order:
   drag=<x1>,<y1>,<x2>,<y2>  press at 1, move to 2 in steps, release (scroll bars)
   mouse4=<s> / mouse5=<s>   scroll wheel up / down (one notch per hold)
   shot=<png>         screenshot the display now
+  cmd=<command>       a BDS console command inside a pool job ($BDS_DIR set); `+` stands for a space
   wait=<seconds>      sleep
 Example: `:97 w=3 look=0,300 mouse1=1.5`.
 """
 
+import os
 import subprocess
 import sys
 import time
@@ -33,9 +35,13 @@ def hold(d: display.Display, press: int, release: int, detail: int, seconds: flo
 def main() -> None:
     d = display.Display(sys.argv[1])
     for step in sys.argv[2:]:
-        name, value = step.split("=")
+        name, value = step.split("=", 1)
         if name == "wait":
             time.sleep(float(value))
+        elif name == "cmd":
+            with open(os.path.join(os.environ["BDS_DIR"], "console"), "w") as console:
+                console.write(value.replace("+", " ") + "\n")
+            time.sleep(0.4)  # BDS reads one console line per poll; back-to-back writes get lost
         elif name == "look":
             # in small steps: the client reads motion per frame and recentres a grabbed pointer
             dx, dy = (int(v) for v in value.split(","))

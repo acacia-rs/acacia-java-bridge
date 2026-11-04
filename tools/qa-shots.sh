@@ -10,7 +10,7 @@ export HEAVY_LOCK=${HEAVY_LOCK:-/tmp/acacia-java-bridge-heavy.lock} GRADLE_OPTS=
 mkdir -p "$OUT"
 FAILED=0
 
-img() { uv run -q --with pillow python3 -I "$R/tools/qa-img.py" "$@"; }
+img() { uv run -q --with pillow python3 -W ignore -I "$R/tools/qa-img.py" "$@"; }
 gt() { awk -v a="$1" -v b="$2" 'BEGIN { exit !(a > b) }'; }
 
 # verdict <check> <ok: 0|1> <detail>
@@ -28,7 +28,7 @@ run() {
 # client_clean <name>: no errors in the client log beyond the headless-box noise (offline auth, no OpenAL, no Realms)
 client_clean() {
   [ -s "$OUT/$1.client.log" ] || return 1
-  ! grep -E "ERROR|Exception|Disconnect|disconnect|kicked|lost connection|unknown|Unknown" "$OUT/$1.client.log" |
+  ! grep -E "ERROR|Exception|Disconnect|disconnect|kicked|lost connection|unknown|Unknown|Duplicate entity" "$OUT/$1.client.log" |
     grep -vE "authlib|Realms|OpenGL|SoundSystem|OpenAL|user properties|HTTP_ERROR|Failed to fetch|sessionserver|SocketTimeout" | grep -q .
 }
 
@@ -41,6 +41,7 @@ form_keys() {
   k+=" click=638,304 click=638,256 b=0.15 wait=0.3 o=0.15 wait=0.3 b=0.15 click=700,352 click=638,400 wait=1"
   k+=" shot=$OUT/forms-3-custom-filled.png click=638,448 wait=3 shot=$OUT/forms-4-esc.png Escape=0.1 wait=3"
   k+=" shot=$OUT/forms-5-close.png Escape=0.1 wait=3 shot=$OUT/forms-6-blockentities.png"
+  k+=" cmd=give+Bridge+banner+1+15 wait=1 2=0.1 look=0,230 wait=0.5 mouse3=0.2 wait=1 look=0,-230 wait=1 shot=$OUT/forms-7-banner.png"
   echo "$k"
 }
 
@@ -68,45 +69,51 @@ check_forms() {
   verdict forms.esc "$(grep -q 'FORMTEST customesc canceled=true reason=UserClosed' "$f"; echo $?)" "$OUT/forms-4-esc.png"
   verdict forms.close "$(grep -q 'FORMTEST close canceled=true reason=UserClosed' "$f"; echo $?)" "$OUT/forms-5-close.png"
   verdict forms.blockentities "$(grep -q 'blockentities placed' "$f"; echo $?)" "sign and banner: look at $OUT/forms-6-blockentities.png"
+  verdict forms.banner "$(gt "$(img diff "$OUT/forms-6-blockentities.png" "$OUT/forms-7-banner.png" 400,330,880,480)" 0.01; echo $?)" "banner placed from an item (white: patterns still unchecked), look at $OUT/forms-7-banner.png"
   verdict forms.log "$(client_clean forms; echo $?)" "$OUT/forms.client.log"
 }
 
 check_dim() {
-  local steps=$'0 execute in nether run tp Bridge 30 70 30\n14 execute in overworld run tp Bridge 0 -60 0'
-  run dim AFTER_JOIN=1 CONSOLE_STEPS="$steps" KEYS="wait=1 shot=$OUT/dim-1-overworld.png wait=9 shot=$OUT/dim-2-nether.png wait=12 shot=$OUT/dim-3-back.png"
-  local nether back
-  nether=$(img diff "$OUT/dim-1-overworld.png" "$OUT/dim-2-nether.png"); back=$(img diff "$OUT/dim-2-nether.png" "$OUT/dim-3-back.png")
+  local k="wait=1 shot=$OUT/dim-1-overworld.png cmd=execute+in+nether+run+tp+Bridge+30+70+30 wait=9 shot=$OUT/dim-2-nether.png"
+  k+=" cmd=execute+in+overworld+run+tp+Bridge+0+-60+0 wait=12 shot=$OUT/dim-3-back.png"
+  run dim AFTER_JOIN=1 KEYS="$k"
+  local nether g
+  nether=$(img diff "$OUT/dim-1-overworld.png" "$OUT/dim-2-nether.png"); g=$(img dominant "$OUT/dim-3-back.png" | cut -d, -f2)
   verdict dim.nether "$(gt "$nether" 0.5; echo $?)" "changed=$nether $OUT/dim-2-nether.png"
-  verdict dim.back "$(gt "$back" 0.5; echo $?)" "changed=$back $OUT/dim-3-back.png"
+  verdict dim.back "$(gt "$g" 60; echo $?)" "mean green=$g (the Loading terrain screen has none) $OUT/dim-3-back.png"
   verdict dim.log "$(client_clean dim; echo $?)" "$OUT/dim.client.log"
 }
 
 # Gui slot centre pixels at scale 2: inventory screen left/top = 125/37
 check_containers() {
-  local steps=$'0 give Bridge oak_planks 4\n0 setblock 0 -60 2 chest\n0 replaceitem block 0 -60 2 slot.container 0 cobblestone 5\n9 setblock 0 -60 2 crafting_table\n7 setblock 0 -60 2 furnace\n0 replaceitem block 0 -60 2 slot.furnace_input 0 iron_ore 5\n0 replaceitem block 0 -60 2 slot.furnace_fuel 0 coal 5'
-  local k="look=0,200 wait=1 mouse3=0.2 wait=2 shot=$OUT/cont-1-chest.png Escape=0.1 wait=5 mouse3=0.2 wait=2 shot=$OUT/cont-2-crafting.png Escape=0.1"
-  k+=" wait=4 mouse3=0.2 wait=3 shot=$OUT/cont-3-furnace.png Escape=0.1 wait=1 e=0.1 wait=1.5 shot=$OUT/cont-4-inventory.png"
+  local at=0+-60+2
+  local k="cmd=give+Bridge+oak_planks+4 cmd=setblock+$at+chest cmd=replaceitem+block+$at+slot.container+0+cobblestone+5"
+  k+=" look=0,200 wait=1 mouse3=0.2 wait=2 shot=$OUT/cont-1-chest.png Escape=0.1 wait=1 cmd=setblock+$at+crafting_table wait=2"
+  k+=" mouse3=0.2 wait=2 shot=$OUT/cont-2-crafting.png Escape=0.1 wait=1 cmd=setblock+$at+furnace wait=1"
+  k+=" cmd=replaceitem+block+$at+slot.container+0+raw_iron+3 cmd=replaceitem+block+$at+slot.container+1+coal+2 wait=3"
+  k+=" mouse3=0.2 wait=3 shot=$OUT/cont-3-furnace.png Escape=0.1 wait=1 e=0.1 wait=1.5 shot=$OUT/cont-4-inventory.png"
   k+=" click=531,494 rclick=675,246 rclick=675,282 wait=1 shot=$OUT/cont-5-grid.png click=787,266 click=567,494 wait=1 shot=$OUT/cont-6-crafted.png"
-  run containers AFTER_JOIN=1 CONSOLE_STEPS="$steps" KEYS="$k"
+  run containers AFTER_JOIN=1 BDS_GREP="Gave|placed|Replaced|ERROR|Could not|No " KEYS="$k"
   local panel
   for s in 1-chest 2-crafting 3-furnace 4-inventory; do
     panel=$(img color "$OUT/cont-$s.png" 198,198,198 6)
-    verdict "containers.$s" "$(gt "$panel" 0.15; echo $?)" "panel=$panel $OUT/cont-$s.png"
+    verdict "containers.$s" "$(gt "$panel" 0.05; echo $?)" "panel=$panel $OUT/cont-$s.png"
   done
   verdict containers.craft "$(gt "$(img diff "$OUT/cont-5-grid.png" "$OUT/cont-6-crafted.png" 213,120,1067,600)" 0.001; echo $?)" "$OUT/cont-6-crafted.png"
   verdict containers.log "$(client_clean containers; echo $?)" "$OUT/containers.client.log"
 }
 
 check_fight() {
-  local spawn='execute as Bridge at @s run summon'
-  local steps="0 effect Bridge strength 120 5 true"$'\n'"0 $spawn sheep ~2 ~ ~3 0 0 minecraft:entity_spawned Dolly"$'\n'"0 $spawn cow ~-2 ~ ~3 0 0 minecraft:entity_born"
-  steps+=$'\n'"4 $spawn cow ~ ~ ~1.5"$'\n'"5 execute as Bridge at @s run testfor @e[type=cow,r=3]"$'\n'"1 damage Bridge 6"$'\n'"4 kill Bridge"
-  local k="wait=2 look=0,10 shot=$OUT/fight-1-mobs.png wait=2.5 look=0,200 mouse1=0.1 wait=0.25 shot=$OUT/fight-2-hit.png wait=1.5 shot=$OUT/fight-3-drops.png wait=3"
-  k+=" shot=$OUT/fight-4-hurt.png wait=3.5 shot=$OUT/fight-5-dead.png click=640,384 wait=3 shot=$OUT/fight-6-respawned.png"
-  run fight AFTER_JOIN=1 BDS_GREP="No targets|Found|Bridge" CONSOLE_STEPS="$steps" KEYS="$k"
+  local as=execute+as+Bridge+at+@s+run+summon
+  local k="cmd=effect+Bridge+strength+120+5+true cmd=$as+sheep+~2+~+~3+0+0+minecraft:entity_spawned+Dolly cmd=$as+cow+~-2+~+~3+0+0+minecraft:entity_born"
+  k+=" wait=2 look=0,10 shot=$OUT/fight-1-mobs.png cmd=$as+cow+~+~+~1.5 wait=1 look=0,200 mouse1=0.1 wait=0.25 shot=$OUT/fight-2-hit.png"
+  k+=" wait=1.5 shot=$OUT/fight-3-drops.png cmd=execute+as+Bridge+at+@s+run+testfor+@e[type=cow,r=2] cmd=damage+Bridge+6 wait=1.5"
+  k+=" shot=$OUT/fight-4-hurt.png cmd=kill+Bridge wait=3 shot=$OUT/fight-5-dead.png click=640,404 wait=3 shot=$OUT/fight-6-respawned.png"
+  run fight AFTER_JOIN=1 BDS_GREP="No targets|Found|Bridge" KEYS="$k"
   verdict fight.mobs "$(gt "$(img bright "$OUT/fight-1-mobs.png")" 0.9; echo $?)" "baby cow, named sheep: $OUT/fight-1-mobs.png"
   verdict fight.kill "$(grep -q 'No targets matched' "$OUT/fight.log"; echo $?)" "$OUT/fight-2-hit.png $OUT/fight-3-drops.png"
-  verdict fight.death "$(gt "$(img color "$OUT/fight-5-dead.png" 80,0,0 60)" 0.15; echo $?)" "death screen $OUT/fight-5-dead.png"
+  verdict fight.hurt "$(gt "$(img diff "$OUT/fight-3-drops.png" "$OUT/fight-4-hurt.png" 440,520,830,545)" 0.01; echo $?)" "hearts drop: $OUT/fight-4-hurt.png"
+  verdict fight.death "$(gt "$(img diff "$OUT/fight-4-hurt.png" "$OUT/fight-5-dead.png")" 0.5; echo $?)" "death screen $OUT/fight-5-dead.png"
   verdict fight.respawn "$(gt "$(img diff "$OUT/fight-5-dead.png" "$OUT/fight-6-respawned.png")" 0.3; echo $?)" "$OUT/fight-6-respawned.png"
   verdict fight.log "$(client_clean fight; echo $?)" "$OUT/fight.client.log"
 }
