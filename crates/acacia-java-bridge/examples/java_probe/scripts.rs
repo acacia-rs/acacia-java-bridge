@@ -2,6 +2,10 @@
 
 use azalea_inventory::operations::ClickType;
 
+mod dims;
+mod fx;
+use dims::{DIE, DIM, END, END_EXIT};
+
 #[derive(Debug)]
 pub enum Step {
     Keys(bool),
@@ -48,7 +52,9 @@ pub fn script(name: Option<&str>) -> Script {
         Some("endexit") => END_EXIT,
         Some("fight") => FIGHT,
         Some("hurt") => HURT,
-        Some("fx") => FX,
+        Some("fx") => fx::FX,
+        Some("fxmore") => fx::FX_MORE,
+        Some("fxblocks") => fx::FX_BLOCKS,
         Some("mobs") => MOBS,
         Some("items") => ITEMS,
         Some("anvil") => ANVIL,
@@ -171,29 +177,6 @@ const CARTOGRAPHY: Script = &[
     (8, Step::Shift(1, 32)),
 ];
 
-/// Dies, then respawns: the bridge should answer with a Java respawn (undecodable #84 for azalea), a teleport
-/// and the chunks again.
-const DIE: Script = &[(4, Step::Command("kill")), (7, Step::Respawn)];
-
-/// To the Nether and back: a Java respawn into the nether (type, short column), then the overworld again.
-/// To the End and back. The overworld teleport follows the End exit's placeholder position (y 32767).
-const END: Script = &[
-    (4, Step::Command("execute in the_end run tp @s 100 50 0")),
-    (14, Step::Command("execute in overworld run tp @s 0 -60 0")),
-    (24, Step::Command("execute in the_end run tp @s 100 50 0")),
-];
-
-/// Falls through an end portal: the real End exit, which names y 32767 before the credits and the overworld spawn.
-const END_EXIT: Script = &[
-    (4, Step::Command("execute in the_end run tp @s 0 75 0")),
-    (8, Step::Command("execute in the_end run fill -1 70 -1 1 70 1 end_portal")),
-];
-
-const DIM: Script = &[
-    (4, Step::Command("execute in nether run tp @s 30 70 30")),
-    (14, Step::Command("execute in overworld run tp @s 0 -60 0")),
-];
-
 /// Moves the scene's dirt from hotbar slot 0 (Java 36) into the main inventory (Java 9), then shift-clicks it back.
 const INV: Script = &[
     (4, Step::Click(0, 36, ClickType::Pickup)),
@@ -244,21 +227,6 @@ const FIGHT: Script = &[
     (6, Step::Attack),
     (7, Step::Attack),
     (9, Step::Command("damage @s 2")),
-];
-
-/// Sounds and particles from the server: a block broken by command, a hurt cow, a named sound, two particles
-/// and a TNT blast. Prints each `Sound`, `LevelParticles` and `LevelEvent` the bridge sends.
-const FX: Script = &[
-    (4, Step::Command("setblock 0 -61 2 air destroy")),
-    (5, Step::Command("summon cow ~ ~ ~4")),
-    (6, Step::Command("damage @e[type=cow,c=1] 1")),
-    (6, Step::Command("kill @e[type=cow,c=1]")),
-    (6, Step::Command("setblock 1 -61 2 stone")),
-    (7, Step::Command("setblock 1 -61 2 air destroy")),
-    (7, Step::Command("playsound mob.pig.say @a")),
-    (8, Step::Command("particle minecraft:heart_particle ~ ~2 ~")),
-    (8, Step::Command("particle minecraft:villager_happy ~ ~2 ~")),
-    (9, Step::Command("summon tnt ~ ~ ~6")),
 ];
 
 /// Entity metadata: a baby cow, a named sheep, a cat and a rabbit; killing the sheep drops its wool and mutton.

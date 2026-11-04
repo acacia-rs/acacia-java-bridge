@@ -22,7 +22,22 @@ pub fn show(stack: &azalea_inventory::ItemStack) -> String {
     out
 }
 
-pub type Counts = (BTreeMap<String, u32>, BTreeMap<String, usize>);
+/// One line for each sound, particle and level-event packet; `None` for any other.
+pub fn effect(packet: &azalea_protocol::packets::game::ClientboundGamePacket) -> Option<String> {
+    use azalea_protocol::packets::game::ClientboundGamePacket as P;
+    Some(match packet {
+        P::Sound(p) => {
+            let (x, y, z) = (p.x as f32 / 8.0, p.y as f32 / 8.0, p.z as f32 / 8.0);
+            format!("sound {:?} {:?} at ({x:.1}, {y:.1}, {z:.1}) vol {} pitch {}", p.sound, p.source, p.volume, p.pitch)
+        }
+        P::SoundEntity(p) => format!("sound {:?} {:?} on entity {} vol {} pitch {}", p.sound, p.source, p.id.0, p.volume, p.pitch),
+        P::LevelParticles(p) => format!("particle {:?} at {:?} x{}", p.particle, p.pos, p.count),
+        P::LevelEvent(p) => format!("level event {} at {:?} data {}", p.event_type, p.pos, p.data),
+        _ => return None,
+    })
+}
+
+pub type Counts =(BTreeMap<String, u32>, BTreeMap<String, usize>);
 
 /// Packets and bytes of the chunk-related kinds since the last report.
 pub fn report_traffic(play: &BTreeMap<String, u32>, sizes: &BTreeMap<String, usize>, last: &Counts) {

@@ -24,6 +24,10 @@ pub struct LevelSync {
 }
 
 impl LevelSync {
+    pub fn entities(&self) -> &EntitySync {
+        &self.entities
+    }
+
     /// With the packets that open the level: the chunk centre and the wait for its chunks.
     pub fn new(bot: &Bot, registries: &Registries) -> anyhow::Result<(Self, [ClientboundGamePacket; 2])> {
         let center = chunk_of(bot);

@@ -3,6 +3,7 @@
 //! counted; the counts are logged at debug level (target `effects`) when the connection ends.
 
 mod blocks;
+mod generic;
 mod particles;
 mod sounds;
 mod table;
@@ -14,16 +15,17 @@ use acacia_bot::{
     client::PacketFilter,
     proto::{
         Packet, RawPacket,
-        packets::{LevelEvent, LevelEventEvent, LevelEventGeneric, LevelSoundEvent, PlaySound, SpawnParticleEffect},
+        packets::{EntityEvent, LevelEvent, LevelEventGeneric, LevelSoundEvent, PlaySound, SpawnParticleEffect},
     },
 };
 use azalea_protocol::packets::game::ClientboundGamePacket;
 
+use crate::entities::EntitySync;
 use sounds::Miss;
 
 /// The Bedrock packets this module translates, for the bot's subscription.
 pub fn packets() -> PacketFilter {
-    [LevelSoundEvent::ID, PlaySound::ID, LevelEvent::ID, LevelEventGeneric::ID, SpawnParticleEffect::ID]
+    [LevelSoundEvent::ID, PlaySound::ID, LevelEvent::ID, LevelEventGeneric::ID, SpawnParticleEffect::ID, EntityEvent::ID]
         .into_iter()
         .fold(PacketFilter::none(), PacketFilter::with)
 }
@@ -35,12 +37,12 @@ pub struct Effects {
 }
 
 impl Effects {
-    pub fn translate(&mut self, packet: &RawPacket, bot: &Bot) -> Option<ClientboundGamePacket> {
+    pub fn translate(&mut self, packet: &RawPacket, bot: &Bot, entities: &EntitySync) -> Option<ClientboundGamePacket> {
         let result = match packet.id {
             LevelSoundEvent::ID => {
                 let p: LevelSoundEvent = packet.decode().ok()?;
                 tracing::trace!(target: "effects", ?p, "level sound");
-                sounds::level_sound(bot, &p)
+                sounds::level_sound(bot, entities, &p)
             }
             PlaySound::ID => sounds::named(&packet.decode().ok()?),
             SpawnParticleEffect::ID => particles::named(&packet.decode().ok()?),
@@ -49,7 +51,12 @@ impl Effects {
                 tracing::trace!(target: "effects", ?p, "level event");
                 particles::level_event(bot, &p).or_else(|| sounds::level_event(&p))?
             }
-            LevelEventGeneric::ID => Err(generic(&packet.decode().ok()?)),
+            LevelEventGeneric::ID => {
+                let p: LevelEventGeneric = packet.decode().ok()?;
+                tracing::trace!(target: "effects", ?p, "generic event");
+                generic::translate(&p)
+            }
+            EntityEvent::ID => sounds::hurt(bot, entities, &packet.decode().ok()?)?,
             _ => return None,
         };
         match result {
@@ -73,10 +80,4 @@ impl Drop for Effects {
             tracing::debug!(target: "effects", count, "unmapped: {miss}");
         }
     }
-}
-
-/// acacia reads the id as a plain varint, but the wire carries it zigzag-encoded (9801 shows as 19602).
-fn generic(p: &LevelEventGeneric) -> Miss {
-    let id = i64::from((p.event_id >> 1) as i32 ^ -((p.event_id & 1) as i32));
-    format!("generic {:?} ({id})", LevelEventEvent::from_raw(id))
 }

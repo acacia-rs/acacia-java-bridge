@@ -47,3 +47,15 @@ lparticle	ParticleSculkShriek		minecraft:sculk_charge_pop
 entity	explode		minecraft:entity.generic.explode
 entity	pop		minecraft:entity.item.pickup
 entity	pop	minecraft:player	minecraft:entity.item.pickup
+mute	attack	minecraft:zombie	-
+mute	spawn		-
+mute	disappeared		-
+mute	reappeared		-
+mute	mob.warning		-
+mute	glass		-
+entity	fizz		minecraft:block.fire.extinguish
+entity	launch		minecraft:entity.firework_rocket.launch
+entity	splash		minecraft:entity.generic.splash
+lgeneric	AddParticleSmashAttackGroundDust		minecraft:poof
+lgeneric	AnimationVaultActivate		minecraft:small_flame
+lparticle	ParticleFizzEffect		minecraft:large_smoke
