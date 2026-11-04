@@ -10,6 +10,7 @@
 	"entrypoints": {
 		"client": ["dev.acacia.bridge.AcaciaBridgeClient"]
 	},
+	"mixins": ["acacia_bridge.skins.mixins.json"],
 	"depends": {
 		"fabricloader": ">=0.20.1",
 		"minecraft": "~26.3",

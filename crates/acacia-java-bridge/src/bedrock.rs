@@ -19,7 +19,7 @@ pub async fn connect(server: &str, login: &Login) -> anyhow::Result<Bot> {
         Login::Offline(name) => client.offline(name),
         Login::Online(account) => account::online(client, account).await?,
     };
-    let trackers = Trackers { entities: true, ..Trackers::default() };
+    let trackers = Trackers { entities: true, skins: true, ..Trackers::default() };
     let config = BotConfig {
         physics: true,
         mouse_input: true,

@@ -165,15 +165,32 @@ channel `acacia_bridge:form`; `forms.rs` is the bridge end. The payload is one U
 
 1. **M0 join**: mod spawns bridge (local path), offline Bedrock to the acacia test BDS, Java client reaches play
    in a void world.
-2. **M1 see**: chunks with light, player list, other players and mobs moving. Working; open: equipment, villager
-   professions, skins, skull owner/type data, hanging-sign check, banner patterns unverified live.
-   Entity metadata (`entities/metadata.rs`, `variants.rs`): after each spawn and on change the bridge sends
-   `SetEntityData` built from Bedrock metadata: flags (fire, sneak, sprint, invisible, glide), pose, custom
-   name, dropped-item stacks, baby (ageable mobs), sheep colour/shear, cat and wolf variants (by recorded
-   registry id), horse, rabbit, villager biome type. Indices are Java 26.3's per type chain. Verified with
-   `PROBE_ARGS=mobs`; wolf variant order and horse variant packing are unchecked against live Java.
-   Skins: players keep the offline profile without a textures property, so the Java client draws the default
-   Steve/Alex by UUID. Real skins need a Mojang-signed textures property, so they stay open.
+2. **M1 see**: chunks with light, player list, other players and mobs moving. Working; open: skull owner/type
+   data, hanging-sign check, banner patterns, armor stand pose, painting variants, boat woods past mangrove/bamboo.
+   Entity metadata (`entities/metadata.rs`, `variants.rs`, `villagers.rs`): after each spawn and on change the
+   bridge sends `SetEntityData` built from Bedrock metadata: flags (fire, sneak, sprint, invisible, glide), pose,
+   custom name, dropped-item stacks, baby (ageable mobs, `_v2` names normalised), sheep colour/shear, cat and wolf
+   variants (by recorded registry id), horse, rabbit, villager and zombie villager data. Indices are Java 26.3's
+   per type chain. Bedrock numbering was read from the BDS 1.26.52 entity files (`minecraft:variant` /
+   `mark_variant` component groups, see the bds-packs-in-brarchives note): wolf and cat orders match the tables;
+   horse `Variant | MarkVariant << 8` matches `Horse.getVariant`/`getMarkings` (javap); villager_v2 keeps the
+   profession in `Variant` (0 none ... 14 nitwit) and the biome in `MarkVariant`, `TradeTier` = level - 1.
+   Equipment (`equipment.rs`): acacia's tracked `Equipment` (main/off hand, 4 armour, body) → `SetEquipment` for
+   mobs and players, diffed per slot, items through `items::components::apply`. Verified live on an armor stand
+   (helmet, chestplate, sword drawn). Boat wood comes from `Variant` at spawn (`kinds.rs`, 7 = bamboo raft per
+   the pack); falling blocks send the Java state of the runtime id in `Variant` as spawn data (`falling.rs`,
+   unverified live).
+   Skins (`skins/`, `players.rs`, `mod/.../mixin/SkinDomainMixin`): investigated in the 26.3 jar. The client does
+   not require a signature: `SkinManager$1.load` only logs on `SignatureState.INVALID` and keeps the textures, and
+   an unsigned property is `UNSIGNED`. The one gate is `MinecraftServicesDiscoveryService.isAllowedTextureDomain`
+   (Mojang hosts only), checked in `unpackTextures`. So the bridge serves each skin as a PNG from a loopback HTTP
+   endpoint (`http://127.0.0.1:<port>/acacia-skin/<hash>.png`, one per session) and puts an unsigned `textures`
+   property in the player-info entry; the mod's mixin allows exactly that URL shape. Bedrock skin images (acacia
+   `trackers.skins`) are 64x64 as is, 64x32 as is, 128x128 (any 64-multiple square) box-filtered to 64x64; slim
+   arms become `metadata.model = slim`. Persona skins without a baked texture and custom geometry are not
+   handled (default skin / base texture only), capes are not sent. The PNG is written without compression
+   (`skins/png.rs`). Verified live: a second Bedrock player draws with its own (non-Steve) skin in the client.
+   Entry hash is content-based, so the client's disk cache stays valid across sessions.
    Chunk data (`chunks/`): a changed column is diffed against what the client
    holds (`diff.rs`) and sent as block update / section blocks update; neighbours get fixup edits as block updates
    and a `light_update` for the sections whose light hash changed; a full column goes out only when new, or when
