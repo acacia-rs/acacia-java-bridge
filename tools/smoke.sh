@@ -8,7 +8,7 @@ log=$(mktemp)
 status=$?
 grep -E "error|warning|Finished" "$log" | cut -c1-300 | head -30
 [ $status = 0 ] || exit 1
-POOL=/srv/agents/work/acacia/acacia/tools/bds-pool.sh
+POOL=${POOL:-/srv/agents/work/acacia/acacia/tools/bds-pool.sh}
 exec bash "$POOL" run bash -c '
   repo=$1 seconds=$2 out=$(mktemp)
   . "$repo/tools/scene.sh"

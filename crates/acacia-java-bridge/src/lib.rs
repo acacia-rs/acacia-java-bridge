@@ -8,6 +8,7 @@ mod blocks;
 mod chat;
 mod chunks;
 mod entities;
+mod forms;
 mod inventory;
 mod items;
 pub mod events;

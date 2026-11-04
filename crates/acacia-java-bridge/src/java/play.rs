@@ -22,7 +22,7 @@ use super::{
 };
 use crate::{
     bedrock::CHUNK_RADIUS,
-    blocks, chat, chunks,
+    blocks, chat, chunks, forms,
     entities::PLAYER_ID,
     inventory::{self, Inbound},
     movement::{self, MovementSync},
@@ -44,6 +44,10 @@ pub async fn play(conn: GameConn, profile: GameProfile, mut bot: Bot, registries
         send(packet.into())?;
     }
 
+    for form in bot.state().forms.open() {
+        send(forms::open(form).into())?;
+    }
+
     let mut chunks = chunks::spawn(registries, outbox.clone())?;
     let mut players = PlayerListSync::new(&profile);
     let mut sync = tokio::time::interval(SYNC_POLL);
@@ -58,6 +62,8 @@ pub async fn play(conn: GameConn, profile: GameProfile, mut bot: Bot, registries
                     // the changed blocks first: on the ack the client drops its prediction for what it was last sent
                     chunks.poll(&bot);
                     send(ack.into())?;
+                } else if let ServerboundGamePacket::CustomPayload(p) = &packet {
+                    forms::inbound(p, &mut bot);
                 } else if let ServerboundGamePacket::ClientCommand(p) = &packet {
                     if p.action == ClientCommand::PerformRespawn {
                         bot.respawn();
@@ -100,8 +106,10 @@ pub async fn play(conn: GameConn, profile: GameProfile, mut bot: Bot, registries
                     chunks.resend();
                 }
                 Some(BotEvent::Chat(m)) => send(chat::outbound(&m).into())?,
+                Some(BotEvent::Form(form)) => send(forms::open(&form).into())?,
                 Some(BotEvent::Packet(p)) => {
-                    for packet in chat::command_output(&p).into_iter().chain(movement::knockback(&p, &bot)) {
+                    let closed = forms::closed_by(&p);
+                    for packet in chat::command_output(&p).into_iter().chain(movement::knockback(&p, &bot)).chain(closed) {
                         send(packet.into())?;
                     }
                 }

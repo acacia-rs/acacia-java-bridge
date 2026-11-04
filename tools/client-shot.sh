@@ -5,7 +5,7 @@
 # (tools/xkeys.py), starting KEYS_SECONDS (default 10) before the shot.
 # Build the bridge first (tools/smoke.sh builds it). Heavy: takes HEAVY_LOCK for the whole run.
 R=$(cd "$(dirname "$0")/.." && pwd)
-POOL=/srv/agents/work/acacia/acacia/tools/bds-pool.sh
+POOL=${POOL:-/srv/agents/work/acacia/acacia/tools/bds-pool.sh}
 exec flock -o "${HEAVY_LOCK:-/tmp/acacia-java-bridge-heavy.lock}" bash "$POOL" run bash -c '
   repo=$1 shot=$2 wait=$3 out=$(mktemp)
   . "$repo/tools/scene.sh"
