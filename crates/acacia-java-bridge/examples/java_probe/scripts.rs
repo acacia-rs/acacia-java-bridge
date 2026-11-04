@@ -45,10 +45,12 @@ pub fn script(name: Option<&str>) -> Script {
         Some("craft") => CRAFT,
         Some("dim") => DIM,
         Some("fight") => FIGHT,
+        Some("hurt") => HURT,
         Some("fx") => FX,
         Some("mobs") => MOBS,
         Some("items") => ITEMS,
         Some("anvil") => ANVIL,
+        Some("rename") => RENAME,
         Some("enchant") => ENCHANT,
         Some("grind") => GRIND,
         Some("smith") => SMITH,
@@ -83,10 +85,25 @@ const ANVIL: Script = &[
     (12, Step::Rename("Excalibur")),
 ];
 
-/// A sword and lapis in an enchanting table (hotbar 1 and 2 are Java 30 and 31), option 0 clicked.
+/// A sword alone in an anvil (hotbar 1 is Java 31), renamed, the result taken with number key 3 (a Swap click is sent with button 2): its name should show in the result
+/// slot and on the stack that lands in the inventory.
+const RENAME: Script = &[
+    (3, Step::Command("xp 30L @s")),
+    (3, Step::Command("setblock 0 -60 2 anvil")),
+    (3, Step::Command("give @s diamond_sword")),
+    (5, Step::Use([0, -60, 2])),
+    (7, Step::Shift(1, 31)),
+    (8, Step::Rename("Excalibur")),
+    (10, Step::Click(1, 2, ClickType::Swap)),
+];
+
+/// A sword and lapis in an enchanting table ringed by bookshelves (hotbar 1 and 2 are Java 30 and 31), option 0 clicked.
 /// Shift-clicks: sword 30, lapis 31.
 const ENCHANT: Script = &[
     (3, Step::Command("xp 30L @s")),
+    (2, Step::Command("fill -2 -60 1 2 -59 3 bookshelf")),
+    (2, Step::Command("fill -1 -60 4 1 -59 4 bookshelf")),
+    (3, Step::Command("fill -1 -60 1 1 -59 3 air")),
     (3, Step::Command("setblock 0 -60 2 enchanting_table")),
     (3, Step::Command("give @s diamond_sword")),
     (3, Step::Command("give @s lapis_lazuli 3")),
@@ -133,7 +150,7 @@ const STONECUT: Script = &[
 /// Shift-clicks: banner 32, dye 33.
 const LOOM: Script = &[
     (3, Step::Command("setblock 0 -60 2 loom")),
-    (3, Step::Command("give @s white_banner")),
+    (3, Step::Command("give @s banner 1 15")),
     (3, Step::Command("give @s red_dye")),
     (5, Step::Use([0, -60, 2])),
     (7, Step::Shift(1, 32)),
@@ -194,6 +211,14 @@ const FURNACE: Script = &[
     (4, Step::Command("replaceitem block 0 -60 2 slot.container 0 raw_iron 3")),
     (4, Step::Command("replaceitem block 0 -60 2 slot.container 1 coal 2")),
     (5, Step::Use([0, -60, 2])),
+];
+
+/// A cow hit bare-handed (it survives) and the player hurt: hurt animations with the direction of the attacker.
+const HURT: Script = &[
+    (3, Step::Command("summon cow ~ ~ ~2")),
+    (5, Step::Attack),
+    (6, Step::Attack),
+    (8, Step::Command("damage @s 1")),
 ];
 
 /// A chicken two blocks south, hit with strength: hurt animation, health, death event, then its removal.

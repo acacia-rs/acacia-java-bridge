@@ -131,11 +131,15 @@ channel `acacia_bridge:form`; `forms.rs` is the bridge end. The payload is one U
   from the inventory fills the right input (`Fill`). Anvil: `RenameItem` text + cost property; enchanting:
   `ContainerButtonClick` → `take_enchant`, option costs and clues as properties; stonecutter and loom: button =
   index into acacia's choice list. `UpdateRecipes` (stonecutter list, smithing slot sets) is sent on open.
-- Probe: `PROBE_ARGS=items|anvil|enchant|grind|smith|stonecut|loom|cartography`. Verified on BDS: items, anvil
+- Probe: `PROBE_ARGS=items|anvil|rename|enchant|grind|smith|stonecut|loom|cartography|hurt`. Verified on BDS: items, anvil
   repair, enchant option, grindstone, smithing upgrade, stonecutter, cartography copy slot.
-- Open: loom unverified (probe's banner give failed); anvil rename taken result unchecked; shift-click out of a
-  station result is `all`; enchant names (galactic seed property 3 is 0), potions, banner patterns, book text, trims,
-  brewing, trades, beacon; number-key/drag on result slots; client-side anvil cost for creative.
+- Verified: loom (`give @s banner 1 15`; Bedrock's banner is one item with the colour as data), anvil rename
+  (`PROBE_ARGS=rename`: result named, cost 1, taken), enchanting with bookshelves (`PROBE_ARGS=enchant`: costs 7/15/30
+  and clues arrive once an item is in; 0/65535 before is correct), number key on a result (`Move::ResultTo`, into an
+  empty hotbar slot only).
+- Open: loom result lacks the BannerPatterns component (shows a plain banner); shift-click out of a station result
+  is `all`; enchant names (galactic seed property 3 is 0), potions, book text, trims, brewing, trades, beacon;
+  drops and drags on result slots; client-side anvil cost for creative.
 
 ## Milestones
 
@@ -165,10 +169,16 @@ channel `acacia_bridge:form`; `forms.rs` is the bridge end. The payload is one U
    dispensers, droppers and furnaces (`inventory/layout.rs`), health, hunger, XP, death and respawn. Open:
    combat (`combat.rs`: attack, interact and swing become acacia entity clicks; hurt animation, death event, mob
    health and other players' swings come back; verified with `PROBE_ARGS=fight`), open: attack cooldown and
-   sweep (Bedrock sends neither), crit only where `Animate` reports it, hit direction on the tilt, mob hurt
-   animation on non-lethal hits unchecked, riding and offhand interact,
-   Items and workstations: see Items below. Open: Bedrock translation keys in
-   chat (Java has no `commands.give.successRecipient`; Bedrock's en_US.lang is Mojang's, not shippable).
+   sweep (Bedrock sends neither), crit only where `Animate` reports it, riding and offhand interact. Hurt animation
+   carries Java's hit direction (`hurt_dir`: Bedrock names no attacker, so the clicked mob's attacker is the player,
+   else the nearest entity within 8 blocks); non-lethal mob hurt verified with `PROBE_ARGS=hurt`.
+   Chat keys (`chat/keys.rs`): only key names and parameter order, never Mojang's lang. `death.*`,
+   `multiplayer.player.*`, `chat.type.*` and a few command keys pass through as Java translatables (with a readable
+   fallback), a hand table remaps and reorders others (`commands.give.success`), `%entity.x.name` style arguments
+   become Java entity/item/block keys, and everything else becomes readable text from the last key segments plus
+   arguments ("Give success recipient"). Bare keys sent as Raw text are caught too, and Bedrock-only `§` colour
+   letters are mapped to Java ones. Extend the tables as keys turn up in the probe's `chat:` lines.
+   Items and workstations: see Items below.
 4. **M3 accounts and shipping**: account screen with device code, binary download with SHA-256, release CI.
    Built: accounts screen and join picker, `BridgeInstaller` (hashes baked into the jar by
    `.github/workflows/release.yml` on a `v*` tag), `ci.yml`. Open: a first tagged release; downloads need the

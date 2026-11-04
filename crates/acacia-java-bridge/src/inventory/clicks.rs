@@ -31,6 +31,8 @@ pub enum Move {
     Take { station: Station, picks: Picks, all: bool },
     /// A click on one of the enchanting table's options.
     Enchant(usize),
+    /// A number key on a result: the result onto the cursor, then into that hotbar slot if it is empty.
+    ResultTo(Box<Move>, SlotRef),
     /// A shift-click on an inventory stack: into the station's input slot it fits.
     Fill { station: Station, from: SlotRef },
 }
@@ -46,15 +48,20 @@ pub struct Drag {
 pub fn parse(click: &ServerboundContainerClick, layout: Layout, drag: &mut Drag, picks: Picks) -> Option<Move> {
     let target = layout.slot(click.slot_num);
     if layout.result() == Some(click.slot_num) {
-        let (times, to_cursor) = match click.click_type {
-            ClickType::Pickup => (1, true),
-            ClickType::QuickMove => (u8::MAX, false),
-            // TODO: number keys, drops and drags on the result
+        let (times, to_cursor, key) = match (click.click_type, click.button_num) {
+            (ClickType::Pickup, _) => (1, true, None),
+            (ClickType::QuickMove, _) => (u8::MAX, false, None),
+            (ClickType::Swap, n @ 0..=8) => (1, true, Some(SlotRef::Main(n))),
+            // TODO: drops and drags on the result
             _ => return None,
         };
-        return Some(match layout {
+        let take = match layout {
             Layout::Station(station) => Move::Take { station, picks, all: !to_cursor },
             _ => Move::Craft { times, to_cursor },
+        };
+        return Some(match key {
+            Some(key) => Move::ResultTo(Box::new(take), key),
+            None => take,
         });
     }
     match click.click_type {
@@ -110,6 +117,16 @@ async fn take(bot: &mut Bot, station: Station, picks: &Picks, all: bool) -> Resu
 
 pub async fn run(bot: &mut Bot, m: Move) -> Result<(), ActionError> {
     match m {
+        Move::ResultTo(take, key) => {
+            let free = key.stack(bot.state()).is_none_or(|s| s.is_empty());
+            let cursor_free = SlotRef::Cursor.stack(bot.state()).is_none_or(|s| s.is_empty());
+            if !(free && cursor_free) {
+                return Ok(());
+            }
+            Box::pin(run(bot, *take)).await?;
+            let held = SlotRef::Cursor.stack(bot.state()).map_or(0, |s| s.count);
+            bot.move_item(SlotRef::Cursor, key, u8::try_from(held).unwrap_or(u8::MAX)).await
+        }
         Move::Click(slot, click) => bot.click_slot(slot, click).await,
         Move::Craft { times, to_cursor } => bot.craft_grid(times, to_cursor).await.map(|_| ()),
         Move::Take { station, picks, all } => take(bot, station, &picks, all).await,
