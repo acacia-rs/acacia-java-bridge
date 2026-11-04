@@ -2,6 +2,12 @@
 members = ["crates/*"]
 resolver = "3"
 
+[profile.dev]
+debug = "line-tables-only"
+
+[profile.dev.package."*"]
+debug = false
+
 [workspace.package]
 edition = "2024"
 license = "MIT"
