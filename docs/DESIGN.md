@@ -89,7 +89,8 @@ Java 26.3 client ──Java protocol 777 (127.0.0.1:<port>)──► bridge (Rus
 - Movement (`movement.rs`): `PlayerInput` keys, sprint commands, flying and rotation set acacia's controls;
   acacia's physics walks the Bedrock player on its own ticks. The client's positions are only compared.
 - Correction: teleport the client to acacia's position when the two disagree by more than 0.6 blocks against
-  every position in the other's last second (lag on either side), three polls in a row.
+  every position in the other's last second (lag on either side), three polls in a row. Height counts 0.3 in that
+  distance: Java and Bedrock jump arcs and water bobbing differ in phase by up to a block.
 
 ## Translation modules
 
@@ -312,4 +313,10 @@ channel `acacia_bridge:form`; `forms.rs` is the bridge end. The payload is one U
 - Client facts: window 854x480 at (213,120) in the 1280x720 display, GUI scale 2; mouse sensitivity 100 px = 15 degrees.
   The harness starts the BDS commands from the keys, not a timer; BDS drops console lines written back to back
   (`cmd=` sleeps 0.4 s).
-- Movement drift: record corrections per scenario (walk, jump, stairs, water, sneak edge); count must not grow.
+- Movement drift: `flock -o /tmp/jb-heavy.lock tools/phys-measure.sh [scenario ...]` (walk sprint jump sprintjump
+  sneak sneakedge swim ladder stairs ice) runs one real-client session; `say` markers bracket each scenario and
+  `tools/phys-report.py` prints corrections and position error from the `movement` trace. Count must not grow.
+  Baseline 2026-11-05 (corrections, before -> after the vertical weight): sprintjump 4 -> 0, sneak 1 -> 0,
+  swim 6 -> 5 at the pool edge (edge water flows and drifts acacia sideways; the harness now swims in the
+  centre: 0 corrections, no before run), ladder 2 -> 1 (acacia climbs faster than Java
+  predicts, so a long climb still drifts), walk, sprint, jump, sneakedge, stairs, ice 0 -> 0.

@@ -26,6 +26,9 @@ use crate::entities::PLAYER_ID;
 /// Blocks between the client and every recent simulated position before it is corrected. Java and Bedrock
 /// physics differ in small ways (jump arcs, step-ups); only real disagreement should snap the player.
 const DRIFT: f64 = 0.6;
+/// Jump arcs and surface bobbing have a different phase in Java and Bedrock (1 block apart is normal), so
+/// height counts for less than distance along the ground.
+const VERTICAL_WEIGHT: f64 = 0.3;
 /// Polls of positions kept on each side (1 s): acacia applies an input after the client predicts it (300 ms
 /// seen on a loaded box), so either can be ahead along the same path. A real desync is far from all of them.
 const HISTORY: usize = 20;
@@ -111,8 +114,10 @@ impl MovementSync {
         tracing::trace!(client = ?self.client.map(|c| (c.y, c.z)), simulated = ?(simulated.y, simulated.z), controls = ?bot.movement().map(|m| m.controls), awaiting = self.awaiting, "movement");
         let client = self.client.filter(|_| self.awaiting.is_none())?;
         push(&mut self.recent_client, client);
-        let near = |p: Vec3, recent: &VecDeque<Vec3>| recent.iter().any(|q| q.distance_to(p) <= DRIFT);
-        if near(client, &self.recent_simulated) || near(simulated, &self.recent_client) {
+        let gap = |p: Vec3, recent: &VecDeque<Vec3>| recent.iter().map(|q| separation(*q, p)).fold(f64::MAX, f64::min);
+        let err = gap(client, &self.recent_simulated).min(gap(simulated, &self.recent_client));
+        tracing::trace!(err, raw = client.distance_to(simulated), "movement error");
+        if err <= DRIFT {
             self.drifting = 0;
             return None;
         }
@@ -145,6 +150,11 @@ fn simulated(bot: &Bot) -> Vec3 {
     let p = bot.movement().and_then(|m| m.position());
     let [x, y, z] = p.map_or_else(|| { let p = &bot.state().player.position; [p.x, p.y, p.z] }, |p| [p[0], p[1], p[2]]);
     Vec3 { x: x.into(), y: y.into(), z: z.into() }
+}
+
+/// Distance with the vertical part scaled by `VERTICAL_WEIGHT`.
+fn separation(a: Vec3, b: Vec3) -> f64 {
+    (a.x - b.x).hypot(a.z - b.z).hypot((a.y - b.y) * VERTICAL_WEIGHT)
 }
 
 fn push(recent: &mut VecDeque<Vec3>, p: Vec3) {

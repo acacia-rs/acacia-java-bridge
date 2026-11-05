@@ -2,7 +2,7 @@
 
 usage: uv run --with python-xlib tools/xkeys.py <display> <step> [...]
 Steps run in order:
-  <key>=<seconds>     hold a key (X keysym name: w, space, Shift_L, ...)
+  <key>=<seconds>     hold a key (X keysym name: w, space, Shift_L, ...); `Control_L+w=3` holds several together
   mouse<n>=<seconds>  hold mouse button n (1 left: break, 3 right: use/place)
   look=<dx>,<dy>      move the mouse by pixels (turns the camera; +dy looks down)
   click=<x>,<y>       left-click at a screen pixel (menus; at 1280x720 the GUI scale is 3)
@@ -29,6 +29,16 @@ def hold(d: display.Display, press: int, release: int, detail: int, seconds: flo
     d.sync()
     time.sleep(seconds)
     xtest.fake_input(d, release, detail)
+    d.sync()
+
+
+def combo(d: display.Display, codes: list[int], seconds: float) -> None:
+    for code in codes:
+        xtest.fake_input(d, X.KeyPress, code)
+    d.sync()
+    time.sleep(seconds)
+    for code in reversed(codes):
+        xtest.fake_input(d, X.KeyRelease, code)
     d.sync()
 
 
@@ -82,7 +92,7 @@ def main() -> None:
         elif name.startswith("mouse"):
             hold(d, X.ButtonPress, X.ButtonRelease, int(name[5:]), float(value))
         else:
-            hold(d, X.KeyPress, X.KeyRelease, d.keysym_to_keycode(XK.string_to_keysym(name)), float(value))
+            combo(d, [d.keysym_to_keycode(XK.string_to_keysym(k)) for k in name.split("+")], float(value))
         print(step, flush=True)
 
 
