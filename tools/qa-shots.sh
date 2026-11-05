@@ -1,7 +1,7 @@
 #!/bin/bash
 # Repeatable real-client pass: runs tools/client-shot.sh scenarios (Xvfb, quick-play into the bridge, XTEST input)
 # and prints one PASS/FAIL line per check with the screenshot paths. Usage: tools/qa-shots.sh [check ...]
-# Checks: world forms dim containers fight protocol sounds (default all). Shots land in $OUT (default target/qa-shots).
+# Checks: world forms dim chat containers fight protocol sounds (default all). Shots land in $OUT (default target/qa-shots).
 # PASS only means the metrics held (screenshot changed as expected, server saw the answers, client log clean):
 # read the pngs too. Heavy: every scenario is one client run under HEAVY_LOCK; needs python3 http.server and ffmpeg.
 R=$(cd "$(dirname "$0")/.." && pwd)
@@ -84,6 +84,19 @@ check_dim() {
   verdict dim.log "$(client_clean dim; echo $?)" "$OUT/dim.client.log"
 }
 
+# Chat: the client logs each chat line as "[CHAT] text", so translations are checked in its log (translated keys show
+# Java's English, a key left untranslated shows as the key)
+check_chat() {
+  local k="cmd=give+Bridge+diamond+3 wait=1 cmd=gamemode+creative+Bridge wait=1"
+  k+=" cmd=tellraw+Bridge+{\"rawtext\":[{\"text\":\"commands.give.successRecipient\"}]} wait=1 shot=$OUT/chat-1.png"
+  run chat AFTER_JOIN=1 KEYS="$k"
+  local c=$OUT/chat.client.log
+  verdict chat.recipient "$(grep -q 'You were given 3 Diamond' "$c"; echo $?)" "$c"
+  verdict chat.gamemode "$(grep -q 'Your game mode has been updated to Creative Mode' "$c"; echo $?)" "$c"
+  verdict chat.plain_key "$(grep -q 'CHAT\].*commands.give.successRecipient' "$c"; echo $?)" "$OUT/chat-1.png"
+  verdict chat.log "$(client_clean chat; echo $?)" "$c"
+}
+
 # Gui slot centre pixels at scale 2: inventory screen left/top = 125/37
 check_containers() {
   local at=0+-60+2
@@ -147,7 +160,7 @@ python3 -m http.server 19199 --bind 127.0.0.1 --directory "$R/tools/formtest-pac
 http=$!
 trap 'kill $http 2> /dev/null' EXIT
 
-for c in "${@:-world forms dim containers fight protocol sounds}"; do
+for c in "${@:-world forms dim chat containers fight protocol sounds}"; do
   for one in $c; do "check_$one"; done
 done
 exit $FAILED

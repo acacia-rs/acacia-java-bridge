@@ -6,12 +6,15 @@ use acacia_bot::state::ItemStack as BedrockStack;
 use azalea_chat::FormattedText;
 use azalea_inventory::{
     ItemStack,
-    components::{CustomName, Damage, DyedColor, EnchantmentGlintOverride, Enchantments, Lore, MaxDamage, StoredEnchantments},
+    components::{
+        BannerPatternLayer, BannerPatterns, CustomName, Damage, DyedColor, EnchantmentGlintOverride, Enchantments, Lore, MaxDamage,
+        StoredEnchantments,
+    },
     default_components::get_default_component,
 };
 use azalea_registry::{DataRegistry, builtin::ItemKind, data::Enchantment};
 
-use crate::java::recorded::Registries;
+use crate::{chunks::banner, java::recorded::Registries};
 
 /// Java enchantment names by Bedrock enchantment id (0-40).
 const ENCHANTMENTS: [&str; 41] = [
@@ -27,6 +30,12 @@ static IDS: LazyLock<HashMap<i16, u32>> = LazyLock::new(|| {
     let registries = Registries::load().expect("data/config.bin is embedded");
     let ids: HashMap<&str, u32> = registries.entries("minecraft:enchantment").collect();
     (0i16..).zip(ENCHANTMENTS).filter_map(|(bedrock, name)| Some((bedrock, *ids.get(format!("minecraft:{name}").as_str())?))).collect()
+});
+
+/// Java banner pattern name (`cross`) → registry id, from the recorded `minecraft:banner_pattern` registry.
+static BANNER_PATTERNS: LazyLock<HashMap<String, u32>> = LazyLock::new(|| {
+    let registries = Registries::load().expect("data/config.bin is embedded");
+    registries.entries("minecraft:banner_pattern").filter_map(|(name, id)| Some((name.strip_prefix("minecraft:")?.to_owned(), id))).collect()
 });
 
 pub fn java_enchantment_id(bedrock: i16) -> Option<u32> {
@@ -49,6 +58,10 @@ pub fn apply(stack: ItemStack, bedrock: &BedrockStack) -> ItemStack {
     if let Some([r, g, b]) = bedrock.custom_color() {
         stack = stack.with_component(DyedColor { rgb: i32::from_be_bytes([0, r, g, b]) });
     }
+    let patterns = banner_layers(bedrock);
+    if !patterns.is_empty() {
+        stack = stack.with_component(BannerPatterns { patterns });
+    }
     let levels = enchantments(bedrock);
     if levels.is_empty() {
         return stack;
@@ -64,6 +77,18 @@ pub fn apply(stack: ItemStack, bedrock: &BedrockStack) -> ItemStack {
 fn damage(kind: ItemKind, damage: i32) -> Option<i32> {
     let max = get_default_component::<MaxDamage>(kind)?.amount;
     (damage > 0).then(|| damage.min(max - 1))
+}
+
+/// Java's registry holder is the entry id plus one on the wire (0 means an inline value).
+fn banner_layers(bedrock: &BedrockStack) -> Vec<BannerPatternLayer> {
+    let Some(nbt) = &bedrock.nbt else { return Vec::new() };
+    banner::layers(&nbt.value)
+        .into_iter()
+        .filter_map(|(pattern, dye)| {
+            let id = BANNER_PATTERNS.get(pattern)?;
+            Some(BannerPatternLayer { pattern: *id as i32 + 1, color: dye as i32 })
+        })
+        .collect()
 }
 
 fn enchantments(bedrock: &BedrockStack) -> HashMap<Enchantment, i32> {
@@ -82,6 +107,26 @@ mod tests {
     #[test]
     fn every_bedrock_enchantment_has_a_java_id() {
         assert_eq!(IDS.len(), ENCHANTMENTS.len());
+    }
+
+    #[test]
+    fn every_banner_pattern_has_a_java_id() {
+        for (_, java) in banner::PATTERNS {
+            assert!(BANNER_PATTERNS.contains_key(java), "{java}");
+        }
+    }
+
+    #[test]
+    fn loom_result_layers_become_a_component() {
+        use acacia_bot::proto::nbt::{List, Nbt, Value};
+        let layer = Value::Compound(vec![("Color".into(), Value::Int(1)), ("Pattern".into(), Value::String("cr".into()))]);
+        let nbt = Nbt {
+            name: String::new(),
+            value: Value::Compound(vec![("Patterns".into(), Value::List(List { tag: 10, items: vec![layer] }))]),
+        };
+        let stack = BedrockStack { network_id: 1, count: 1, nbt: Some(nbt), ..Default::default() };
+        let layers = banner_layers(&stack);
+        assert_eq!(layers, vec![BannerPatternLayer { pattern: BANNER_PATTERNS["cross"] as i32 + 1, color: 14 }]);
     }
 
     #[test]

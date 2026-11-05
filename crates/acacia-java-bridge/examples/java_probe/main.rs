@@ -254,7 +254,7 @@ async fn main() -> anyhow::Result<()> {
             ClientboundGamePacket::SetEntityData(p) => println!("entity data {} {:?}", p.id.0, p.packed_items.0),
             ClientboundGamePacket::RemoveEntities(p) => println!("removed {:?}", p.entity_ids),
             ClientboundGamePacket::PlayerInfoUpdate(p) => listed.extend(p.entries.iter().map(|e| e.profile.name.clone())),
-            ClientboundGamePacket::SystemChat(p) => println!("chat: {}", p.content),
+            ClientboundGamePacket::SystemChat(p) => println!("chat: {} {:?}", p.content, p.content),
             ClientboundGamePacket::SectionBlocksUpdate(p) => println!("section blocks {:?} x{}", p.section_pos, p.states.len()),
             ClientboundGamePacket::BlockEntityData(p) => println!("block entity {:?} {:?} {:?}", p.pos, p.block_entity_type, p.tag),
             ClientboundGamePacket::BlockUpdate(p) => println!("block {:?} = {:?}", p.pos, p.block_state),

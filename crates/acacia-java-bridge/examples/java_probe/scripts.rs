@@ -2,6 +2,7 @@
 
 use azalea_inventory::operations::ClickType;
 
+mod chat;
 mod dims;
 mod fx;
 use dims::{DIE, DIM, DIM_LOOP, END, END_EXIT, NETHER_SLOW};
@@ -37,6 +38,7 @@ pub type Script = &'static [(u64, Step)];
 
 pub fn script(name: Option<&str>) -> Script {
     match name {
+        Some("chat") => chat::CHAT,
         Some("walk") => WALK,
         Some("dig") => DIG,
         Some("edit") => EDIT,

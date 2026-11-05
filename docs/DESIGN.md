@@ -176,9 +176,15 @@ channel `acacia_bridge:form`; `forms.rs` is the bridge end. The payload is one U
   (`PROBE_ARGS=rename`: result named, cost 1, taken), enchanting with bookshelves (`PROBE_ARGS=enchant`: costs 7/15/30
   and clues arrive once an item is in; 0/65535 before is correct), number key on a result (`Move::ResultTo`, into an
   empty hotbar slot only).
-- Open: loom result lacks the BannerPatterns component (shows a plain banner); shift-click out of a station result
-  is `all`; enchant names (galactic seed property 3 is 0), potions, book text, trims, brewing, trades, beacon;
-  drops and drags on result slots; client-side anvil cost for creative.
+- Banner stacks carry `BannerPatterns` (`items/components.rs`, layers from `chunks/banner::layers`: Java registry
+  id + 1 as a holder, dye id 15 - Bedrock colour; layout checked with javap on `ByteBufCodecs$33`), so the loom
+  result shows its patterns.
+- Enchanting seed (property 3) is a 16-bit hash of the option words Bedrock sends, so the galactic text is stable per
+  option set (Bedrock sends no seed).
+- Result slots (`clicks::result_move`): pickup, shift, number keys and the offhand key take the result; the drop key
+  takes one craft and drops it (ctrl: repeats up to 64); drags, double-click and middle-click on it do nothing.
+- Open: shift-click out of a station result is `all`; potions, book text, trims, brewing, trades, beacon;
+  client-side anvil cost for creative; picking up a result onto a cursor already holding the same item.
 
 ## Milestones
 
@@ -231,9 +237,16 @@ channel `acacia_bridge:form`; `forms.rs` is the bridge end. The payload is one U
    Chat keys (`chat/keys.rs`): only key names and parameter order, never Mojang's lang. `death.*`,
    `multiplayer.player.*`, `chat.type.*` and a few command keys pass through as Java translatables (with a readable
    fallback), a hand table remaps and reorders others (`commands.give.success`), `%entity.x.name` style arguments
-   become Java entity/item/block keys, and everything else becomes readable text from the last key segments plus
-   arguments ("Give success recipient"). Bare keys sent as Raw text are caught too, and Bedrock-only `§` colour
-   letters are mapped to Java ones. Extend the tables as keys turn up in the probe's `chat:` lines.
+   become Java entity/item/block keys, our own wording covers messages Java never shows (`PHRASES`: give
+   recipient, teleport victim), and everything else becomes readable text from the last key segments plus
+   arguments. BDS sends the target's notice (and tellraw) as JSON: acacia keeps it in `ChatMessage::rawtext`, and
+   `chat/rawtext.rs` translates only its `translate` parts; plain text is never treated as a key, so a chat line
+   that looks like one stays as is. Bedrock-only `§` colour letters are mapped to Java ones. Extend the tables as
+   keys turn up in `RUST_LOG=chat=debug` (every Bedrock chat and command output line) and the probe's `chat:` lines
+   (`PROBE_ARGS=chat`; `tools/qa-shots.sh chat` checks the real client's log).
+   Login says `enforces_secure_chat: true`: with false the client toasts "Chat messages can't be verified" (the
+   one-off "Chat mes... Message: modified"; it is not a chat packet problem, we send no player chat). The client
+   only honours the flag when it can validate profile keys, so the toast shows regardless on an offline account.
    Items and workstations: see Items below.
 4. **M3 accounts and shipping**: account screen with device code, binary download with SHA-256, release CI.
    Built: accounts screen and join picker, `BridgeInstaller` (hashes baked into the jar by

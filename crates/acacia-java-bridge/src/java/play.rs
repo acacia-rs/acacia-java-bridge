@@ -232,7 +232,8 @@ fn login(bot: &Bot, registries: &Registries) -> anyhow::Result<Login> {
         do_limited_crafting: false,
         spawn: spawn_info(bot, registries)?,
         online_mode: false,
-        enforces_secure_chat: false,
+        // false makes the client toast "Chat messages can't be verified" (only when it has profile keys)
+        enforces_secure_chat: true,
     })
 }
 

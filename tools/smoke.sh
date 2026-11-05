@@ -31,5 +31,5 @@ exec bash "$POOL" run bash -c '
   scene_stop "$out"
   kill $bridge 2>/dev/null; wait $bridge 2>/dev/null
   [ -z "$KEEP_ERR" ] || cp "$out.err" "$KEEP_ERR"
-  echo "--- bridge stderr (tail)"; tail -n 15 "$out.err" | cut -c1-300
+  echo "--- bridge stderr (tail)"; tail -n "${BRIDGE_LOG_LINES:-15}" "$out.err" | cut -c1-"${BRIDGE_LOG_WIDTH:-300}"
 ' _ "$R" "${1:-5}"

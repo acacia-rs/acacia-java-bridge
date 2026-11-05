@@ -2,6 +2,7 @@
 //! Java system chat.
 
 mod keys;
+mod rawtext;
 
 use acacia_bot::{
     Bot,
@@ -28,12 +29,14 @@ pub fn inbound(packet: &ServerboundGamePacket, bot: &Bot) -> bool {
 }
 
 pub fn outbound(m: &ChatMessage) -> ClientboundGamePacket {
+    tracing::debug!(target: "chat", ?m, "bedrock chat");
     let sender = m.sender.as_deref().unwrap_or_default();
-    let content = match m.kind {
-        ChatKind::Chat => java_colours(&format!("<{sender}> {}", m.message)).into(),
-        ChatKind::Whisper => java_colours(&format!("§7§o{sender} whispers to you: {}", m.message)).into(),
-        ChatKind::Translation => translated(m.message.trim_start_matches('%'), &m.params),
-        _ if keys::is_key(&m.message) => translated(&m.message, &m.params),
+    let json = m.rawtext.as_deref().and_then(rawtext::from_json);
+    let content = match (m.kind, json) {
+        (_, Some(plan)) => component(plan),
+        (ChatKind::Chat, _) => java_colours(&format!("<{sender}> {}", m.message)).into(),
+        (ChatKind::Whisper, _) => java_colours(&format!("§7§o{sender} whispers to you: {}", m.message)).into(),
+        (ChatKind::Translation, _) => translated(&m.message, &m.params),
         _ => java_colours(&m.message).into(),
     };
     let overlay = matches!(m.kind, ChatKind::Popup | ChatKind::JukeboxPopup | ChatKind::Tip);
@@ -50,6 +53,7 @@ pub fn command_output(packet: &RawPacket) -> Vec<ClientboundGamePacket> {
         .output
         .iter()
         .map(|line| {
+            tracing::debug!(target: "chat", ?line, "bedrock command output");
             let mut text = translated(&line.message_id, &line.parameters);
             if !line.success {
                 text.get_base_mut().style.apply_formatting(&ChatFormatting::Red);
@@ -66,6 +70,11 @@ fn translated(key: &str, params: &[String]) -> FormattedText {
 fn component(plan: Plan) -> FormattedText {
     match plan {
         Plan::Literal(text) => text.as_str().into(),
+        Plan::Seq(parts) => {
+            let mut whole = FormattedText::from("");
+            whole.get_base_mut().siblings.extend(parts.into_iter().map(component));
+            whole
+        }
         Plan::Translate { key, args, fallback } => {
             let args = args.into_iter().map(|a| PrimitiveOrComponent::FormattedText(component(a))).collect();
             let mut component = TranslatableComponent::new(key, args);
