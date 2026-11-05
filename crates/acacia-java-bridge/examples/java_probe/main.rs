@@ -13,35 +13,25 @@ use azalea_protocol::{
     connect::Connection,
     packets::{
         ClientIntention, PROTOCOL_VERSION, ProtocolPacket,
-        config::{
-            ClientboundConfigPacket, s_finish_configuration::ServerboundFinishConfiguration,
-            s_select_known_packs::ServerboundSelectKnownPacks,
-        },
+        config::{ClientboundConfigPacket, s_finish_configuration::ServerboundFinishConfiguration, s_select_known_packs::ServerboundSelectKnownPacks},
         game::{
-            ClientboundGamePacket, c_game_event::EventType, s_player_loaded::ServerboundPlayerLoaded,
-            s_accept_teleportation::ServerboundAcceptTeleportation,
-            s_keep_alive::ServerboundKeepAlive, s_move_player_pos::ServerboundMovePlayerPos,
-            s_chat_command::ServerboundChatCommand, s_move_player_rot::ServerboundMovePlayerRot,
+            ClientboundGamePacket, c_game_event::EventType, s_accept_teleportation::ServerboundAcceptTeleportation,
+            s_attack::ServerboundAttack, s_chat_command::ServerboundChatCommand,
             s_client_command::{Action as ClientCommand, ServerboundClientCommand},
-            s_container_click::{HashedStack, ServerboundContainerClick},
-            s_container_button_click::ServerboundContainerButtonClick,
-            s_container_close::ServerboundContainerClose, s_rename_item::ServerboundRenameItem,
-            s_attack::ServerboundAttack, s_custom_payload::ServerboundCustomPayload,
-            s_interact::{InteractionHand, ServerboundInteract},
-            s_player_action::{Action, ServerboundPlayerAction},
+            s_container_button_click::ServerboundContainerButtonClick, s_container_close::ServerboundContainerClose,
+            s_container_click::{HashedStack, ServerboundContainerClick}, s_custom_payload::ServerboundCustomPayload,
+            s_interact::{InteractionHand, ServerboundInteract}, s_keep_alive::ServerboundKeepAlive,
+            s_move_player_pos::ServerboundMovePlayerPos, s_move_player_rot::ServerboundMovePlayerRot,
+            s_player_action::{Action, ServerboundPlayerAction}, s_player_input::ServerboundPlayerInput,
+            s_player_loaded::ServerboundPlayerLoaded, s_rename_item::ServerboundRenameItem,
             s_use_item_on::{BlockHit, ServerboundUseItemOn},
-            s_player_input::ServerboundPlayerInput,
         },
         handshake::s_intention::ServerboundIntention,
         login::{ClientboundLoginPacket, s_hello::ServerboundHello, s_login_acknowledged::ServerboundLoginAcknowledged},
     },
 };
 use azalea_buf::UnsizedByteArray;
-use azalea_core::{
-    delta::LpVec3,
-    direction::Direction,
-    position::{BlockPos, Vec3},
-};
+use azalea_core::{delta::LpVec3, direction::Direction, position::{BlockPos, Vec3}};
 use azalea_entity::LookDirection;
 use azalea_inventory::operations::ClickType;
 use azalea_protocol::common::movements::MoveFlags;
