@@ -37,6 +37,18 @@ pub fn effect(packet: &azalea_protocol::packets::game::ClientboundGamePacket) ->
     })
 }
 
+/// Every chunk packet received, and the columns the client holds at the end.
+pub fn chunk_summary(chunks: &mut [(i32, i32)], loaded: &std::collections::HashSet<(i32, i32)>) {
+    if chunks.is_empty() {
+        return;
+    }
+    chunks.sort();
+    let (xs, zs): (Vec<i32>, Vec<i32>) = chunks.iter().copied().unzip();
+    let range = |v: &[i32]| (*v.iter().min().unwrap(), *v.iter().max().unwrap());
+    println!("chunks: {} in x {:?} z {:?}, has (0,0): {}", chunks.len(), range(&xs), range(&zs), chunks.contains(&(0, 0)));
+    println!("loaded at the end: {}, has (0,0): {}", loaded.len(), loaded.contains(&(0, 0)));
+}
+
 pub type Counts =(BTreeMap<String, u32>, BTreeMap<String, usize>);
 
 /// Packets and bytes of the chunk-related kinds since the last report.

@@ -26,9 +26,10 @@ exec bash "$POOL" run bash -c '
   phase bridge-ready "$t"; t=$(now)
   port=$(grep -o "\"port\":[0-9]*" "$out" | cut -d: -f2)
   [ -n "$port" ] && scene_start "$repo" "$out"
-  [ -n "$port" ] && timeout 60 "$repo/target/debug/examples/java_probe" "127.0.0.1:$port" "$seconds" $PROBE_ARGS
+  [ -n "$port" ] && timeout "${PROBE_TIMEOUT:-60}" "$repo/target/debug/examples/java_probe" "127.0.0.1:$port" "$seconds" $PROBE_ARGS
   phase probe "$t"
   scene_stop "$out"
   kill $bridge 2>/dev/null; wait $bridge 2>/dev/null
+  [ -z "$KEEP_ERR" ] || cp "$out.err" "$KEEP_ERR"
   echo "--- bridge stderr (tail)"; tail -n 15 "$out.err" | cut -c1-300
 ' _ "$R" "${1:-5}"

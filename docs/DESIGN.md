@@ -59,6 +59,13 @@ Java 26.3 client ──Java protocol 777 (127.0.0.1:<port>)──► bridge (Rus
   so nothing for the new level overtakes its `Respawn`. Joining while the bot is in the Nether or End logs in
   straight into that level. The world clock follows the dimension type's default clock: overworld and End send
   theirs, the Nether (no clock, fixed time) only the game time.
+  The client leaves its loading screen once the chunk under the player is rendered (`LevelLoadTracker`: the
+  `WaitForLevelChunks` event after the `Respawn`, then that section compiled; it lets itself in after 30 s) and
+  then sends `PlayerLoaded`. A 1-in-4 "stuck on Loading terrain" after returning to the overworld was slowness, not a
+  hang: columns streamed in random order, so the player's own arrived late (8-11 s, over `qa-shots dim`'s 12 s).
+  Columns now go nearest the player first (feed and worker), 2-6 s. `java/loadwatch.rs` logs the load time and,
+  past 35 s (the client's own limit; `JAVA_BRIDGE_LOAD_RETRIES=0` to only log), sends the level again from the
+  `Respawn`; never seen needed. `tools/dim-loop.sh` runs the probe's `dimloop` with a model of these conditions.
 - Block actions (`blocks.rs`) borrow the bot until the server answers, so one runs nested in the loop; Java
   packets that arrive meanwhile are queued, then handled in order. The changed blocks go out before the
   `BlockChangedAck`, or the client reverts its prediction for a frame.

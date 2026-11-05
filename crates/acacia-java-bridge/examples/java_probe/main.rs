@@ -19,7 +19,8 @@ use azalea_protocol::{
             s_select_known_packs::ServerboundSelectKnownPacks,
         },
         game::{
-            ClientboundGamePacket, s_accept_teleportation::ServerboundAcceptTeleportation,
+            ClientboundGamePacket, c_game_event::EventType, s_player_loaded::ServerboundPlayerLoaded,
+            s_accept_teleportation::ServerboundAcceptTeleportation,
             s_keep_alive::ServerboundKeepAlive, s_move_player_pos::ServerboundMovePlayerPos,
             s_chat_command::ServerboundChatCommand, s_move_player_rot::ServerboundMovePlayerRot,
             s_client_command::{Action as ClientCommand, ServerboundClientCommand},
@@ -46,8 +47,10 @@ use azalea_inventory::operations::ClickType;
 use azalea_protocol::common::movements::MoveFlags;
 use uuid::Uuid;
 
+mod loading;
 mod report;
 mod scripts;
+use loading::Loading;
 use report::{report_traffic, show};
 use scripts::{Script, Step, form_reply, script};
 
@@ -107,7 +110,7 @@ async fn main() -> anyhow::Result<()> {
     let mut script = script.iter().peekable();
     let started = tokio::time::Instant::now();
     let mut spawn = None;
-    let mut furnace = false;
+    let (mut furnace, mut loading) = (false, Loading::new());
     let mut mobs = Vec::<(azalea_core::entity_id::MinecraftEntityId, Vec3)>::new();
     loop {
         let next_step = script.peek().map(|(at, _)| started + Duration::from_secs(*at));
@@ -120,6 +123,7 @@ async fn main() -> anyhow::Result<()> {
                     Step::Report => {
                         report_traffic(&play, &sizes, &reported);
                         reported = (play.clone(), sizes.clone());
+                        loading.status();
                     }
                     Step::Keys(forward) => {
                         let input = ServerboundPlayerInput { forward: *forward, ..Default::default() };
@@ -187,7 +191,7 @@ async fn main() -> anyhow::Result<()> {
         // azalea misreads some vanilla encodings (light masks), so undecodable frames are counted, not fatal
         if let Some(line) = report::spawn_frame(id, &frame) {
             println!("{line}");
-            if id == 84 { loaded.clear() }
+            (loaded.clear(), loading.level());
             *play.entry(format!("spawn frame #{id}")).or_default() += 1;
             continue;
         }
@@ -209,6 +213,7 @@ async fn main() -> anyhow::Result<()> {
             ClientboundGamePacket::PlayerPosition(p) => {
                 println!("teleport {} to {:?}", p.id, p.change.pos);
                 spawn.get_or_insert(p.change.pos);
+                loading.position(p.change.pos.x, p.change.pos.z);
                 let direction = p.change.look_direction;
                 conn.write(ServerboundAcceptTeleportation { id: p.id, position: p.change.pos, direction }).await?;
             }
@@ -221,6 +226,7 @@ async fn main() -> anyhow::Result<()> {
                     println!("chunk ({}, {}): heightmaps {maps:?}, block entities {kinds:?}", p.x, p.z);
                 }
                 loaded.insert((p.x, p.z));
+                loading.chunk((p.x, p.z));
                 if (p.x, p.z) == (0, 0) || (p.x, p.z) == (1, 1) {
                     let l = &p.light_data;
                     let lit = l.sky_updates.iter().map(|s| s.iter().filter(|&&b| b != 0).count()).sum::<usize>();
@@ -228,8 +234,9 @@ async fn main() -> anyhow::Result<()> {
                 }
             }
             ClientboundGamePacket::ForgetLevelChunk(p) => {
-                loaded.remove(&(p.pos.x, p.pos.z));
+                (loaded.remove(&(p.pos.x, p.pos.z)), loading.forget((p.pos.x, p.pos.z)));
             }
+            ClientboundGamePacket::GameEvent(p) if p.event == EventType::WaitForLevelChunks => loading.wait_event(),
             ClientboundGamePacket::AddEntity(p) => {
                 if !matches!(p.entity_type, azalea_registry::builtin::EntityKind::Player) {
                     mobs.push((p.id, p.position));
@@ -280,16 +287,14 @@ async fn main() -> anyhow::Result<()> {
             ClientboundGamePacket::Disconnect(p) => bail!("disconnected: {}", p.reason),
             _ => {}
         }
+        if loading.poll() {
+            conn.write(ServerboundPlayerLoaded).await?;
+        }
     }
     println!("play: {play:?}");
     println!("listed: {listed:?}");
     println!("spawned: {spawned:?}");
-    if !chunks.is_empty() {
-        chunks.sort();
-        let (xs, zs): (Vec<i32>, Vec<i32>) = chunks.iter().copied().unzip();
-        let range = |v: &[i32]| (*v.iter().min().unwrap(), *v.iter().max().unwrap());
-        println!("chunks: {} in x {:?} z {:?}, has (0,0): {}", chunks.len(), range(&xs), range(&zs), chunks.contains(&(0, 0)));
-        println!("loaded at the end: {}, has (0,0): {}", loaded.len(), loaded.contains(&(0, 0)));
-    }
+    report::chunk_summary(&mut chunks, &loaded);
+    loading.summary();
     Ok(())
 }

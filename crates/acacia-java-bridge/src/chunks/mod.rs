@@ -41,6 +41,14 @@ struct Batch {
     updates: Vec<Update>,
     has_sky: bool,
     epoch: u32,
+    /// The player's column: what the client needs first, so columns go out nearest first.
+    center: Pos,
+}
+
+/// Squared distance in columns: the order columns are converted and sent in.
+fn distance((x, z): Pos, (cx, cz): Pos) -> i64 {
+    let (dx, dz) = (i64::from(x - cx), i64::from(z - cz));
+    dx * dx + dz * dz
 }
 
 /// Bumped on each Java respawn: the worker drops what it built for an earlier level, which would land after the
@@ -64,6 +72,7 @@ pub fn spawn(registries: &Registries, outbox: Outbox) -> anyhow::Result<ChunkFee
                 }
                 batch.updates.extend(more.updates);
                 batch.has_sky = more.has_sky;
+                batch.center = more.center;
             }
             let epoch = batch.epoch;
             let mut closed = false;

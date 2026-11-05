@@ -4,6 +4,7 @@ mod config;
 mod dimension;
 pub mod io;
 mod level;
+mod loadwatch;
 mod login;
 mod packets;
 mod play;

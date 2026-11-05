@@ -4,7 +4,7 @@ use azalea_inventory::operations::ClickType;
 
 mod dims;
 mod fx;
-use dims::{DIE, DIM, END, END_EXIT};
+use dims::{DIE, DIM, DIM_LOOP, END, END_EXIT, NETHER_SLOW};
 
 #[derive(Debug)]
 pub enum Step {
@@ -48,6 +48,8 @@ pub fn script(name: Option<&str>) -> Script {
         Some("furnace") => FURNACE,
         Some("craft") => CRAFT,
         Some("dim") => DIM,
+        Some("dimloop") => DIM_LOOP,
+        Some("nether") => NETHER_SLOW,
         Some("end") => END,
         Some("endexit") => END_EXIT,
         Some("fight") => FIGHT,

@@ -16,7 +16,7 @@ use acacia_anvil::{
 use acacia_bot::Bot;
 use acacia_world::{ChunkChange, World};
 
-use super::{Batch, Converted, Epoch, Pos, Update, blockentity, watch::Watch};
+use super::{Batch, Converted, Epoch, Pos, Update, blockentity, distance, watch::Watch};
 
 /// Columns converted per poll: conversion runs on the play loop, which must keep ticking the bot.
 const MAX_COLUMNS_PER_POLL: usize = 4;
@@ -59,9 +59,10 @@ impl ChunkFeed {
         let mut updates = Vec::new();
         if self.world.as_ref().is_none_or(|(w, ..)| !Arc::ptr_eq(w, &world)) {
             updates.push(Update::Reset);
+            // subscribe first: a column created between the two calls would be missed by both and never sent
+            let changes = world.subscribe();
             self.dirty = world.chunk_positions().into_iter().collect();
             self.watch = Watch::default();
-            let changes = world.subscribe();
             let converter = Converter::new(world.registry());
             self.world = Some((world, changes, converter));
         }
@@ -74,13 +75,21 @@ impl ChunkFeed {
         }
         self.dirty.extend(self.watch.changed(bot));
 
-        let batch: Vec<Pos> = self.dirty.iter().copied().take(MAX_COLUMNS_PER_POLL).collect();
+        let center = {
+            let p = &bot.state().player.position;
+            ((p.x.floor() as i32) >> 4, (p.z.floor() as i32) >> 4)
+        };
+        let batch = nearest(&self.dirty, center, MAX_COLUMNS_PER_POLL);
         for pos in batch {
             self.dirty.remove(&pos);
             let col = world.get(pos.0, pos.1).and_then(|c| {
                 let c = c.read();
                 let complete = (0..c.section_count()).all(|i| c.section_known(i));
-                (complete && !converter.is_filler(&c, &mut self.scratch)).then(|| converter.convert(&c, &mut self.scratch))
+                let filler = complete && converter.is_filler(&c, &mut self.scratch);
+                if !complete || filler {
+                    tracing::debug!(?pos, complete, filler, "column withheld");
+                }
+                (complete && !filler).then(|| converter.convert(&c, &mut self.scratch))
             });
             let converted = col.map(|mut col| {
                 let bes: Vec<_> =
@@ -94,7 +103,30 @@ impl ChunkFeed {
         if !updates.is_empty() {
             let has_sky = java_dimension(world.dimension()).has_sky;
             // the worker only stops with the bridge
-            let _ = self.batches.send(Batch { updates, has_sky, epoch: *self.epoch.lock().unwrap() });
+            let _ = self.batches.send(Batch { updates, has_sky, epoch: *self.epoch.lock().unwrap(), center });
         }
+    }
+}
+
+/// Up to `n` of `columns`, the ones nearest `center` first: random order left the client's own column to arrive
+/// anywhere in the first seconds of a level, and it will not leave its loading screen without it.
+fn nearest(columns: &HashSet<Pos>, center: Pos, n: usize) -> Vec<Pos> {
+    let mut all: Vec<Pos> = columns.iter().copied().collect();
+    all.sort_unstable_by_key(|&p| (distance(p, center), p));
+    all.truncate(n);
+    all
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_columns_nearest_the_player_come_first() {
+        let columns: HashSet<Pos> = (-6..=6).flat_map(|x| (-6..=6).map(move |z| (x, z))).collect();
+        let first = nearest(&columns, (2, -1), 4);
+        assert_eq!(first[0], (2, -1));
+        assert!(first[1..].iter().all(|&p| distance(p, (2, -1)) == 1), "then its four neighbours: {first:?}");
+        assert_eq!(nearest(&columns, (0, 0), 1000).len(), columns.len());
     }
 }

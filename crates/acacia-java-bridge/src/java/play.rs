@@ -1,4 +1,7 @@
-use std::{collections::VecDeque, time::Duration};
+use std::{
+    collections::VecDeque,
+    time::{Duration, Instant},
+};
 
 use acacia_bot::{Bot, BotEvent, proto::types::GameMode as BedrockGameMode};
 use anyhow::{Context, anyhow};
@@ -18,6 +21,7 @@ use super::{
     dimension,
     io::{self, Outgoing},
     level::LevelSync,
+    loadwatch::LoadWatch,
     packets::{Login, OptionalGameMode, Respawn, SpawnInfo},
     recorded::Registries,
 };
@@ -59,6 +63,7 @@ pub async fn play(conn: GameConn, profile: GameProfile, mut bot: Bot, registries
     let mut sync = tokio::time::interval(SYNC_POLL);
     let mut keep_alive = tokio::time::interval(KEEP_ALIVE);
     let mut backlog = VecDeque::new();
+    let mut watch = LoadWatch::default();
     loop {
         tokio::select! {
             packet = next_inbound(&mut backlog, &mut inbox) => {
@@ -68,6 +73,8 @@ pub async fn play(conn: GameConn, profile: GameProfile, mut bot: Bot, registries
                     // the changed blocks first: on the ack the client drops its prediction for what it was last sent
                     poll_chunks(&mut chunks, &bot, level_dimension);
                     send(ack.into())?;
+                } else if matches!(packet, ServerboundGamePacket::PlayerLoaded(_)) {
+                    watch.loaded(Instant::now());
                 } else if let ServerboundGamePacket::CustomPayload(p) = &packet {
                     forms::inbound(p, &mut bot);
                 } else if let ServerboundGamePacket::ClientCommand(p) = &packet {
@@ -103,15 +110,8 @@ pub async fn play(conn: GameConn, profile: GameProfile, mut bot: Bot, registries
                 }
                 Some(BotEvent::Respawned) => {
                     level_dimension = bot.state().player.dimension;
-                    let stale = level.entities().remove_all();
-                    let opening;
-                    (level, opening) = restart_level(&bot, registries, &outbox, &mut movement, &mut chunks)?;
-                    if let Some(removal) = stale {
-                        send(removal.into())?;
-                    }
-                    for out in opening {
-                        send(out)?;
-                    }
+                    respawn_in_place(&bot, registries, &outbox, &mut movement, &mut chunks, &mut level)?;
+                    watch.started(Instant::now());
                 }
                 Some(BotEvent::Chat(m)) => send(chat::outbound(&m).into())?,
                 Some(BotEvent::Form(form)) => send(forms::open(&form).into())?,
@@ -137,6 +137,9 @@ pub async fn play(conn: GameConn, profile: GameProfile, mut bot: Bot, registries
                     for out in opening {
                         send(out)?;
                     }
+                    watch.started(Instant::now());
+                } else if !dimension::pending(&bot, level_dimension) && watch.overdue(Instant::now()) {
+                    respawn_in_place(&bot, registries, &outbox, &mut movement, &mut chunks, &mut level)?;
                 }
                 // nothing for the bot's new dimension goes out before its Respawn
                 if !dimension::pending(&bot, level_dimension) {
@@ -157,6 +160,25 @@ pub async fn play(conn: GameConn, profile: GameProfile, mut bot: Bot, registries
     drop((outbox, chunks));
     bot.disconnect().await;
     writing.await?
+}
+
+/// A fresh level over the one the client has (a death, or a level that would not finish loading): the entities it
+/// holds go first, since a Respawn into the same dimension keeps them.
+fn respawn_in_place(
+    bot: &Bot,
+    registries: &Registries,
+    outbox: &io::Outbox,
+    movement: &mut MovementSync,
+    chunks: &mut chunks::ChunkFeed,
+    level: &mut LevelSync,
+) -> anyhow::Result<()> {
+    let stale = level.entities().remove_all();
+    let (fresh, opening) = restart_level(bot, registries, outbox, movement, chunks)?;
+    *level = fresh;
+    for out in stale.map(Outgoing::from).into_iter().chain(opening) {
+        outbox.send(out).map_err(|_| anyhow!("the Java connection closed"))?;
+    }
+    Ok(())
 }
 
 /// A new Java level for the bot's current dimension or life: the respawn, the client's position, the level's

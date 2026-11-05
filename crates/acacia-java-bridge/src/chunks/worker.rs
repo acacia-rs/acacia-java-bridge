@@ -22,7 +22,7 @@ use azalea_protocol::{
 };
 
 use super::{
-    Batch, Converted, Pos, Update, blockentity::JavaBlockEntity, diff, encode::Encoder, light::{self, LightHash},
+    Batch, Converted, Pos, Update, blockentity::JavaBlockEntity, diff, distance, encode::Encoder, light::{self, LightHash},
 };
 use crate::java::recorded::Registries;
 
@@ -114,6 +114,7 @@ impl Worker {
         if self.resend_3x3 {
             full = affected.iter().copied().collect();
         }
+        full.sort_unstable_by_key(|&p| (distance(p, batch.center), p));
         let lit = self.send_light(&affected, &full, batch.has_sky, send);
         self.send_columns(&full, batch.has_sky, send);
         tracing::debug!(
