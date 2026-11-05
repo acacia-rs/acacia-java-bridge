@@ -80,9 +80,9 @@ check_paintings() {
 ride_run() {
   local name=ride$1 l=$OUT/ride$1.log
   run "$name" AFTER_JOIN=1 RUST_LOG=ride=debug,acacia_java_bridge::ride=debug,acacia_java_bridge::combat=debug,acacia_java_bridge::movement=debug BRIDGE_LOG_LINES=200 KEYS="$2"
-  verdict "$name.board" "$(plain "$l" | grep -q 'passengers.*riders=\[1\]'; echo $?)" "SetPassengers names the player: $OUT/$name-2-seated.png"
+  verdict "$name.board" "$(plain "$l" | grep -qE "passengers.*${RIDERS:-riders=\[1\]}"; echo $?)" "SetPassengers names the player: $OUT/$name-2-seated.png"
   verdict "$name.moved" "$(gt "$(img diff "$OUT/$name-2-seated.png" "$OUT/$name-3-moved.png")" 0.02; echo $?)" "the view moved with the vehicle: $OUT/$name-3-moved.png"
-  verdict "$name.left" "$(plain "$l" | grep -q 'passengers.*riders=\[\]'; echo $?)" "$OUT/$name-5-left.png"
+  verdict "$name.left" "$(plain "$l" | grep -qE "passengers.*${LEFT:-riders=\[\]}"; echo $?)" "$OUT/$name-5-left.png"
   verdict "$name.log" "$(client_clean "$name"; echo $?)" "$OUT/$name.client.log"
   echo "      vehicle corrections: $(plain "$l" | grep -c 'correcting the vehicle'), player corrections: $(plain "$l" | grep -c 'correcting drift')"
 }

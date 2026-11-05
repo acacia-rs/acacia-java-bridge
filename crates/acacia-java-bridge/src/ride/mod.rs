@@ -9,7 +9,7 @@ mod passengers;
 
 use std::time::{Duration, Instant};
 
-use acacia_bot::{Bot, proto::types::Vec3f};
+use acacia_bot::{Bot, proto::{RawPacket, types::Vec3f}};
 use azalea_core::position::Vec3;
 use azalea_entity::LookDirection;
 use azalea_protocol::packets::game::{
@@ -27,11 +27,14 @@ const DRIVING: Duration = Duration::from_millis(400);
 #[derive(Default)]
 pub struct RideSync {
     sent: passengers::Lists,
+    seats: passengers::Seats,
     /// The client's latest `MoveVehicle` position and when it arrived.
     client: Option<(Instant, Vec3)>,
     driving: Option<u64>,
     drift: Drift,
     shift: bool,
+    /// The forward key is held for the Java client (see `steer`).
+    forced: bool,
 }
 
 impl RideSync {
@@ -49,10 +52,27 @@ impl RideSync {
         false
     }
 
+    /// Keeps the order riders boarded in.
+    pub fn observe(&mut self, packet: &RawPacket) {
+        self.seats.observe(packet);
+    }
+
+    /// Java moves a pig or strider that its rider steers (carrot or fungus held, so the client sends `MoveVehicle`)
+    /// forward all the time (`getRiddenInput`); Bedrock only on the forward key. Holds the key for the client, or the
+    /// vehicle would be corrected back until the rider pressed it.
+    pub fn steer(&mut self, bot: &mut Bot) {
+        let steered = bot.vehicle().is_some_and(|v| v.driver && matches!(v.kind.as_deref(), Some("minecraft:pig" | "minecraft:strider")));
+        let forced = steered && self.driven();
+        if let Some(controls) = bot.controls().filter(|_| forced || self.forced) {
+            controls.forward = f32::from(forced);
+        }
+        self.forced = forced;
+    }
+
     /// `SetPassengers` for changed seats, then a `MoveVehicle` if the client's driven vehicle drifted. Run after
     /// the entity poll, so the entities exist on the client. Tells `entities` which positions the client owns.
     pub fn poll(&mut self, bot: &Bot, entities: &mut EntitySync) -> Vec<ClientboundGamePacket> {
-        let mut out = passengers::changes(&mut self.sent, passengers::current(bot, entities), entities);
+        let mut out = passengers::changes(&mut self.sent, passengers::current(bot, entities, &self.seats), entities);
         let driving = bot.vehicle().filter(|v| v.driver).and_then(|v| v.runtime_id);
         if driving != self.driving {
             (self.driving, self.client) = (driving, None);

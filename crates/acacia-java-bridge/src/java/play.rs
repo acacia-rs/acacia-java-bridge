@@ -171,6 +171,7 @@ pub async fn play(conn: GameConn, profile: GameProfile, mut bot: Bot, registries
                 }
                 // nothing for the bot's new dimension goes out before its Respawn
                 if !dimension::pending(&bot, level_dimension) {
+                    level.steer(&mut bot);
                     let out = movement.poll(&bot).into_iter().chain(players.poll(&bot)).map(Outgoing::from);
                     for packet in out.chain(level.poll(&bot, &players, &status)) {
                         send(packet)?;

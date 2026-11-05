@@ -392,10 +392,39 @@ the server. The bridge adds only the Java side:
   client (`tools/qa-shots.sh ride ridecart ridehorse`: boat paddled across a pool, a minecart launched on a powered rail, a tamed,
   saddled horse ridden; each boards, moves, is seen from outside and dismounts; shots read). Boat run: no vehicle corrections;
   horse: one while galloping.
-- Open: pig steering with a carrot on a stick (not run), llama/camel/strider (no run; camels are in acacia's predicted list), a
-  second rider (passenger seats are sent but untested), minecart on slopes or curves, boat with chest, offhand use and offhand
-  interact (Bedrock has no offhand use; a swap-use-swap would flicker the inventory), vehicle-specific metadata beyond saddle,
-  riding across a dimension change.
+- Seat order (`passengers::Seats`): acacia keeps only who rides what, so the raw `SetEntityLink` packets are watched for the
+  order of boarding and the Rider (driver) link type; `SetPassengers` lists the driver first, then boarding order (Java's first
+  passenger steers). BDS made the player the driver even when a villager boarded first (the boat answered the player's keys),
+  and the list followed.
+- Pigs and striders: Java moves a steered one forward all the time (`getRiddenInput` is (0,0,1), javap), Bedrock only on the forward
+  key. While the client drives one (`MoveVehicle` seen), `RideSync::steer` holds the forward key for acacia. Java also snaps the
+  pig to the rider's yaw at once while BDS turns it slowly, so a boarding shows about three corrections in the first second.
+- Mount health: the heart row over the hunger bar is the vehicle's health, which Java only learns from entity data index 9; sent
+  for the mount types in `entities/metadata.rs` (`MOUNTS`). A camel's row went from empty containers to full. The max (the
+  number of containers) stays Java's default for the type.
+- Level restart while seated: needs no code. acacia drops the links on `ChangeDimension` and BDS dismounts on `tp`/death, so
+  the new `LevelSync` starts with no seat and no `SetPassengers` goes out for the old vehicle (its entity went with the
+  `Respawn`); proved by the probe (`rideboatdim`, `ridehorsedim`, `rideboatdeath`) and on the client (`ridedim`: boat, Nether
+  on foot, walked, back, walked, no dismount hint). A same-dimension restart while still linked (the load-retry resend) would
+  send `SetPassengers` again once both ends are re-added, since `RideSync::sent` starts empty; not run.
+- Second pass (`tools/qa-rides.sh`, probes in `scripts/rides2.rs`): on the real client a pig with a carrot on a stick, a camel
+  (jump bar shown, dash not measured), a donkey, a strider with a warped fungus on a stick, a boat with a villager in the second
+  seat, a chest boat, a minecart over a slope and a curve, and the dimension change; on BDS and the probe also a mule, a
+  llama, the boat with the villager first, and death while seated. BDS quirks: a strider is saddled by
+  `event entity @e[type=strider] minecraft:on_saddled` (the right-click did nothing), a llama seats the rider after the tame
+  event but has no saddle slot use and does not move (vanilla llamas cannot be ridden; the bridge only mirrors the link), a
+  villager on a boat blocks the click on it (board first, then `ride ... start_riding`).
+- Minecart yaw needs no turn: Java's `OldMinecartBehavior` sets yaw to atan2(dz, dx) of the travel (javap), so a cart heading +x is 0,
+  heading +z 90; Bedrock reported 0 on the x rail and 270 heading south (the 180 flip does not show on the hull). Slope and curve:
+  on BDS the cart climbed the ramp and took the bend (probe `ridecartslope`), on the client it ended on the course with no vehicle
+  corrections (carts are streamed); the cart's pitch on the ramp was not looked at.
+- `qa-shots.sh` does not build the bridge: run `cargo build --bin acacia-java-bridge` first or the run uses a stale binary
+  (two runs of this pass did).
+- Open: a strider on land (BDS runs it at about 5 b/s, the Java client's cold strider at 1.8 b/s, so it is corrected back every
+  ~2 s; in lava untried), a camel's dash and its cooldown bar against the client's own prediction, two Java-side riders on one
+  vehicle (the bridge serves one Java player), a donkey's or horse's chest and armour slots, the vehicle's max health,
+  offhand use and offhand interact (Bedrock has no offhand use; a swap-use-swap would flicker the inventory), llama carpets
+  and caravans.
 
 ## Milestones
 

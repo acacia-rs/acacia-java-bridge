@@ -76,8 +76,14 @@ impl LevelSync {
         self.ride.inbound(packet, bot)
     }
 
+    /// Holds the keys a steered vehicle needs (`RideSync::steer`).
+    pub fn steer(&mut self, bot: &mut Bot) {
+        self.ride.steer(bot);
+    }
+
     pub fn observe(&mut self, packet: &RawPacket) {
         self.entities.observe(packet);
+        self.ride.observe(packet);
         self.inventory.observe(packet);
     }
 

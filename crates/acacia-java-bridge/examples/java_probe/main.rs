@@ -67,7 +67,7 @@ async fn main() -> anyhow::Result<()> {
     let (mut furnace, mut loading) = (false, Loading::new());
     let mut mobs = Vec::<(azalea_core::entity_id::MinecraftEntityId, Vec3)>::new();
     let mut sneaking = false;
-    let mut ride = ride::Ride::new(matches!(scenario.as_deref(), Some("rideboat" | "ridehorse")));
+    let mut ride = ride::Ride::new(scripts::drives(scenario.as_deref()));
     let mut echo = tokio::time::interval(Duration::from_millis(50));
     loop {
         let next_step = script.peek().map(|(at, _)| started + Duration::from_secs(*at));
@@ -136,6 +136,10 @@ async fn main() -> anyhow::Result<()> {
                     Step::Sneak(shift) => {
                         sneaking = *shift;
                         conn.write(ServerboundPlayerInput { shift: *shift, ..Default::default() }).await?
+                    }
+                    Step::Dash(on) => {
+                        let input = ServerboundPlayerInput { forward: true, sprint: *on, jump: *on, ..Default::default() };
+                        conn.write(input).await?
                     }
                     Step::Click(..) | Step::RightClick(..) | Step::Shift(..) => conn.write(step.container_click()).await?,
                 }
