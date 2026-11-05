@@ -190,8 +190,11 @@ channel `acacia_bridge:form`; `forms.rs` is the bridge end. The payload is one U
 
 1. **M0 join**: mod spawns bridge (local path), offline Bedrock to the acacia test BDS, Java client reaches play
    in a void world.
-2. **M1 see**: chunks with light, player list, other players and mobs moving. Working; open: skull owner/type
-   data, hanging-sign check, banner patterns, armor stand pose, painting variants, boat woods past mangrove/bamboo.
+2. **M1 see**: chunks with light, player list, other players and mobs moving. Working; open: banner patterns,
+   skull owners (Bedrock heads have none: they stay on the default skin), persona and cape skins, an armor stand
+   pose other than the default (the pose table is from the pack's animations; BDS never changed a stand's pose
+   index for the probe's right-click, so non-default rows and the yaw sign are unchecked), painting sizes beyond
+   the one placed (it matched its wall).
    Entity metadata (`entities/metadata.rs`, `variants.rs`, `villagers.rs`): after each spawn and on change the
    bridge sends `SetEntityData` built from Bedrock metadata: flags (fire, sneak, sprint, invisible, glide), pose,
    custom name, dropped-item stacks, baby (ageable mobs, `_v2` names normalised), sheep colour/shear, cat and wolf
@@ -202,9 +205,21 @@ channel `acacia_bridge:form`; `forms.rs` is the bridge end. The payload is one U
    profession in `Variant` (0 none ... 14 nitwit) and the biome in `MarkVariant`, `TradeTier` = level - 1.
    Equipment (`equipment.rs`): acacia's tracked `Equipment` (main/off hand, 4 armour, body) → `SetEquipment` for
    mobs and players, diffed per slot, items through `items::components::apply`. Verified live on an armor stand
-   (helmet, chestplate, sword drawn). Boat wood comes from `Variant` at spawn (`kinds.rs`, 7 = bamboo raft per
-   the pack); falling blocks send the Java state of the runtime id in `Variant` as spawn data (`falling.rs`,
-   unverified live).
+   (helmet, chestplate, sword drawn). Boat wood comes from `Variant` at spawn (`kinds.rs`: 0-6 the old woods, 7
+   bamboo raft, 8 cherry, 9 pale oak, read off BDS dispensers with `PROBE_ARGS=boats`; chest boats alike).
+   Falling blocks send the Java state as spawn data (`falling.rs`): BDS puts the block's network hash in `Variant`
+   (not the runtime id), so it goes through `BlockRegistry::runtime_id_from_hash`; verified live (sand, gravel,
+   red sand give their own states).
+   Armor stands (`armor_stand.rs`): client flags (always arms; small when the Bedrock scale is under 0.75) and
+   the six poses from `ArmorStandPoseIndex` (13 presets, rotations from the pack's `armor_stand.animation.json`).
+   Paintings (`paintings.rs`): Bedrock sends `AddPainting` (acacia's tracker ignores it) and `RemoveEntity`, so the
+   raw packets are subscribed and tracked separately from the bot's entity list, then spawned as Java paintings:
+   spawn data = direction (Bedrock 0 south, 1 west, 2 north, 3 east), entity data 8 direction and 9 variant from
+   the title (`SkullAndRoses` -> `skull_and_roses`, unknown -> `kebab`). Java's painting variant codec is a holder
+   (id + 1; `javap` on `PaintingVariant.STREAM_CODEC`), azalea writes the raw id. Verified in the real client
+   (`tools/qa-shots.sh ents`). Paintings of a level that changed under a pending dimension switch are lost (the
+   packet is held back by the pending-dimension guard, not queued).
+   `/summon painting` is refused by BDS: place one from the item (`UseNorth` in the probe).
    Skins (`skins/`, `players.rs`, `mod/.../mixin/SkinDomainMixin`): investigated in the 26.3 jar. The client does
    not require a signature: `SkinManager$1.load` only logs on `SignatureState.INVALID` and keeps the textures, and
    an unsigned property is `UNSIGNED`. The one gate is `MinecraftServicesDiscoveryService.isAllowedTextureDomain`
@@ -213,16 +228,20 @@ channel `acacia_bridge:form`; `forms.rs` is the bridge end. The payload is one U
    property in the player-info entry; the mod's mixin allows exactly that URL shape. Bedrock skin images (acacia
    `trackers.skins`) are 64x64 as is, 64x32 as is, 128x128 (any 64-multiple square) box-filtered to 64x64; slim
    arms become `metadata.model = slim`. Persona skins without a baked texture and custom geometry are not
-   handled (default skin / base texture only), capes are not sent. The PNG is written without compression
+   handled (default skin / base texture only), capes are not sent (not cheap: a second loopback PNG per player and a
+   `CAPE` entry in the textures property, plus acacia exposing the cape image, which was not checked; left). The PNG is written without compression
    (`skins/png.rs`). Verified live: a second Bedrock player draws with its own (non-Steve) skin in the client.
    Entry hash is content-based, so the client's disk cache stays valid across sessions.
    Chunk data (`chunks/`): a changed column is diffed against what the client
    holds (`diff.rs`) and sent as block update / section blocks update; neighbours get fixup edits as block updates
    and a `light_update` for the sections whose light hash changed; a full column goes out only when new, or when
    biomes or over 1024 blocks changed. Heightmaps (all four kinds) come from the column (`heightmap.rs`). Block
-   entities: signs (text, colour, glow, wax) and banner patterns are Java block entity data (chunk and
-   `block_entity_data`; `watch.rs` re-converts a column when one changes); beds, banner base colour, flower pots,
-   skulls (rotation only), shulker facing, lecterns and chests only change block states (acacia-anvil).
+   entities: signs and hanging signs (text, colour, glow, wax; `sign_kind` picks `Sign` or `HangingSign` from the
+   Java block name; hanging signs verified with `PROBE_ARGS=hanging`) and banner patterns are Java block entity
+   data (chunk and `block_entity_data`; `watch.rs` re-converts a column when one changes); beds, banner base
+   colour, flower pots, shulker facing, lecterns and chests only change block states (acacia-anvil). Skulls:
+   acacia-anvil maps the block to one skull and sets the rotation; `chunks/skull.rs` swaps it for the Java block
+   of the block entity's `SkullType` (floor or wall, properties kept; verified for zombie through piglin heads).
    `JAVA_BRIDGE_RESEND_3X3=1` restores the old resend. Probe: `PROBE_ARGS=edit|bes tools/smoke.sh` prints
    `TRAFFIC` per step.
 3. **M2 play**: movement via key state and correction, chat and commands, break and place, hotbar. First
@@ -276,7 +295,12 @@ channel `acacia_bridge:form`; `forms.rs` is the bridge end. The payload is one U
   It prints `UNDECODED #id` for any frame azalea can't read: a broken hand-written packet. `KEYS="w=3 look=0,500 mouse1=1.5"`
   on `client-shot.sh` drives the real client through XTEST (`tools/xkeys.py`); `RUST_LOG=…movement=trace`
   logs client vs simulated positions per poll.
-- `tools/qa-shots.sh [world forms dim containers fight sounds]`: the repeatable real-client pass. One client run per
+- Entity probes: `PROBE_ARGS=boats|stand|painting|fall|skulls|hanging` (`scripts/ents.rs`; dispensers, summons,
+  placed items), `chips` with `SCENE=1 WALKER_DIG=1,-61,0` (a second player breaks a block: block-chip particles and
+  level event 2001 arrive with the grass state, verified). `endexit` falls through an end portal from y 140 (portal
+  filled while falling): respawn into the overworld verified, no undecodable frame. `RUST_LOG=entities=debug`
+  logs each spawn with the Bedrock variant. In a probe the player's reach is short: `tp` next to what it uses.
+- `tools/qa-shots.sh [world forms dim containers fight ents sounds]`: the repeatable real-client pass. One client run per
   check, one `PASS|FAIL <check> <detail> <png>` line per metric (pixel diffs from `tools/qa-img.py`, BDS-side
   `FORMTEST` answers, a clean client log: no ERROR/Exception, no `Duplicate entity`), shots in `target/qa-shots`.
   PASS means the metrics held; read the pngs. `AFTER_JOIN=1` on `client-shot.sh` starts `KEYS` once the world renders

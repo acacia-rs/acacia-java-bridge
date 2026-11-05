@@ -10,7 +10,7 @@ use azalea_chat::FormattedText;
 use azalea_entity::{EntityDataItem, EntityDataValue, Pose};
 use azalea_inventory::{ItemStack, ItemStackData};
 
-use super::{variants::Variants, villagers};
+use super::{armor_stand, variants::Variants, villagers};
 use crate::items;
 
 const FLAGS: u8 = 0;
@@ -84,6 +84,7 @@ fn mob(name: &str, e: &Entity, flags: Flag, variants: &Variants) -> Vec<EntityDa
             }
         }
         "horse" => out.push(item(19, EntityDataValue::Int(bedrock_variant & 0xff | (m.int(Key::MarkVariant) & 0xff) << 8))),
+        "armor_stand" => out.extend(armor_stand::data(e)),
         "rabbit" => out.push(item(18, EntityDataValue::Int(bedrock_variant))),
         "villager" => out.extend(villagers::data(e).map(|d| item(19, EntityDataValue::VillagerData(d)))),
         "zombie_villager" => out.extend(villagers::data(e).map(|d| item(20, EntityDataValue::VillagerData(d)))),

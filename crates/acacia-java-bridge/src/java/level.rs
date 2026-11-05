@@ -47,6 +47,10 @@ impl LevelSync {
         self.combat.inbound(packet, bot, &self.entities)
     }
 
+    pub fn observe(&mut self, packet: &RawPacket) {
+        self.entities.observe(packet);
+    }
+
     pub fn animation(&self, packet: &RawPacket, bot: &Bot) -> Option<ClientboundGamePacket> {
         combat::animate(packet, bot, &self.entities)
     }

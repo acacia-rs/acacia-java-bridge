@@ -1,7 +1,7 @@
 #!/bin/bash
 # Repeatable real-client pass: runs tools/client-shot.sh scenarios (Xvfb, quick-play into the bridge, XTEST input)
 # and prints one PASS/FAIL line per check with the screenshot paths. Usage: tools/qa-shots.sh [check ...]
-# Checks: world forms dim chat containers fight protocol sounds (default all). Shots land in $OUT (default target/qa-shots).
+# Checks: world forms dim chat containers fight protocol ents sounds (default all). Shots land in $OUT (default target/qa-shots).
 # PASS only means the metrics held (screenshot changed as expected, server saw the answers, client log clean):
 # read the pngs too. Heavy: every scenario is one client run under HEAVY_LOCK; needs python3 http.server and ffmpeg.
 R=$(cd "$(dirname "$0")/.." && pwd)
@@ -148,6 +148,15 @@ check_protocol() {
   verdict protocol.log "$(client_clean protocol; echo $?)" "$OUT/protocol.client.log"
 }
 
+# Entities the real client has to decode: a painting placed on a wall, an armor stand, a boat, sand falling
+check_ents() {
+  local k="cmd=fill+-3+-60+4+3+-58+4+stone cmd=summon+armor_stand+-1.5+-60+2 cmd=summon+boat+1.5+-60+2 cmd=give+Bridge+painting+2"
+  k+=" wait=1 2=0.1 wait=0.5 mouse3=0.2 wait=1.5 cmd=setblock+0+-56+3+sand wait=2.5 shot=$OUT/ents-1.png look=0,-120 wait=1 shot=$OUT/ents-2-wall.png"
+  run ents AFTER_JOIN=1 BDS_GREP="Success|Summon|Give|painting" KEYS="$k"
+  verdict ents.render "$(gt "$(img bright "$OUT/ents-1.png")" 0.9; echo $?)" "stand, boat, sand, painting: $OUT/ents-1.png $OUT/ents-2-wall.png"
+  verdict ents.log "$(client_clean ents; echo $?)" "$OUT/ents.client.log"
+}
+
 # Sounds: no audio device here (OpenAL fails), so check every Java sound name the bridge can send against the client's sounds.json.
 check_sounds() {
   local out
@@ -160,7 +169,7 @@ python3 -m http.server 19199 --bind 127.0.0.1 --directory "$R/tools/formtest-pac
 http=$!
 trap 'kill $http 2> /dev/null' EXIT
 
-for c in "${@:-world forms dim chat containers fight protocol sounds}"; do
+for c in "${@:-world forms dim chat containers fight protocol ents sounds}"; do
   for one in $c; do "check_$one"; done
 done
 exit $FAILED

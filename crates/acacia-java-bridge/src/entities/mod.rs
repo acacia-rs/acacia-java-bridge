@@ -1,9 +1,11 @@
 //! Bedrock entities and other players → Java entities: spawns, moves and removals by diffing the bot's state.
 
+mod armor_stand;
 mod equipment;
 mod falling;
 mod kinds;
 mod metadata;
+mod paintings;
 mod variants;
 mod villagers;
 
@@ -26,7 +28,10 @@ use azalea_protocol::packets::game::{
 };
 use uuid::Uuid;
 
-use self::{falling::FallingBlocks, variants::Variants};
+pub use self::paintings::PACKETS as PAINTING_PACKETS;
+use self::{falling::FallingBlocks, paintings::Paintings, variants::Variants};
+use acacia_bot::proto::RawPacket;
+use azalea_registry::builtin::EntityKind;
 use crate::{
     java::recorded::Registries,
     players::{PlayerListSync, java_uuid},
@@ -53,16 +58,26 @@ pub struct EntitySync {
     next_id: i32,
     variants: Variants,
     falling: FallingBlocks,
+    paintings: Paintings,
+    /// Java id by Bedrock unique id of the paintings sent.
+    painted: HashMap<i64, MinecraftEntityId>,
 }
 
 impl EntitySync {
     pub fn new(registries: &Registries) -> Self {
-        Self { sent: HashMap::new(), next_id: FIRST_ID, variants: Variants::new(registries), falling: FallingBlocks::default() }
+        Self {
+            sent: HashMap::new(),
+            next_id: FIRST_ID,
+            variants: Variants::new(registries),
+            falling: FallingBlocks::default(),
+            paintings: Paintings::new(registries),
+            painted: HashMap::new(),
+        }
     }
 
     /// Removes everything the client holds: a Respawn into the same dimension keeps the client's entities.
     pub fn remove_all(&self) -> Option<ClientboundGamePacket> {
-        let entity_ids: Vec<_> = self.sent.values().map(|s| s.id).collect();
+        let entity_ids: Vec<_> = self.sent.values().map(|s| s.id).chain(self.painted.values().copied()).collect();
         (!entity_ids.is_empty()).then(|| ClientboundGamePacket::RemoveEntities(ClientboundRemoveEntities { entity_ids }))
     }
 
@@ -112,11 +127,48 @@ impl EntitySync {
                 }
             }
         }
+        out.extend(self.poll_paintings());
         out
     }
 
+    /// Spawns and removes the painting entities `paintings` tracks (they are not in the bot's entity list).
+    fn poll_paintings(&mut self) -> Vec<ClientboundGamePacket> {
+        let mut out = Vec::new();
+        let gone: Vec<i64> = self.painted.keys().filter(|id| !self.paintings.contains(**id)).copied().collect();
+        if !gone.is_empty() {
+            let entity_ids = gone.iter().filter_map(|id| self.painted.remove(id)).collect();
+            out.push(ClientboundGamePacket::RemoveEntities(ClientboundRemoveEntities { entity_ids }));
+        }
+        let fresh: Vec<_> = self.paintings.iter().filter(|(id, _)| !self.painted.contains_key(id)).collect();
+        for (unique_id, painting) in fresh {
+            let id = MinecraftEntityId(self.next_id);
+            self.next_id += 1;
+            self.painted.insert(unique_id, id);
+            out.push(ClientboundGamePacket::AddEntity(ClientboundAddEntity {
+                id,
+                uuid: Uuid::from_u64_pair(UUID_PREFIX, unique_id as u64),
+                entity_type: EntityKind::Painting,
+                position: painting.position,
+                movement: LpVec3::Zero,
+                x_rot: 0,
+                y_rot: 0,
+                y_head_rot: 0,
+                data: paintings::data_3d(painting.direction),
+            }));
+            out.extend(data_packet(id, painting.data.clone()));
+        }
+        out
+    }
+
+    /// Tracks the raw Bedrock packets that add and remove paintings.
+    pub fn observe(&mut self, packet: &RawPacket) {
+        self.paintings.observe(packet);
+    }
+
     fn spawn(&mut self, e: &Entity, bot: &Bot, players: &PlayerListSync) -> Option<ClientboundAddEntity> {
-        let entity_type = kinds::java(&e.kind, e.metadata.int(Key::Variant))?;
+        let entity_type = kinds::java(&e.kind, e.metadata.int(Key::Variant));
+        tracing::debug!(target: "entities", kind = %e.kind, variant = e.metadata.int(Key::Variant), java = ?entity_type, "spawn");
+        let entity_type = entity_type?;
         let uuid = match &e.uuid {
             Some(u) if e.is_player() => Some(java_uuid(u)).filter(|u| players.is_listed(u))?,
             _ => Uuid::from_u64_pair(UUID_PREFIX, e.unique_id as u64),

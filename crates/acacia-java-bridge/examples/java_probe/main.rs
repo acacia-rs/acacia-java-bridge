@@ -2,10 +2,9 @@
 //! summary of the play packets received in the first seconds.
 //! Usage: `cargo run --example java_probe -- <host:port> [seconds] [walk|dig|die|blast|inv|chest|dim|fight|fx|form]`
 //! plus the item and workstation scenarios `items|anvil|enchant|grind|smith|stonecut|loom|cartography`.
-//! `end` goes to the End and back; `PRE_CONSOLE` on tools/smoke.sh moves the bot before the client joins.
-//! `form` answers the forms of a BDS running tools/formtest-pack (see docs/DESIGN.md, Forms).
-//! `walk` holds forward facing +Z for 3 s, then reports the spawn position: the bridge should answer with a
-//! correction teleport to where acacia walked the player.
+//! Entity scenarios: `boats|stand|painting|fall|skulls|hanging|chips` (scripts/ents.rs). `end` goes to the End and
+//! back; `PRE_CONSOLE` on tools/smoke.sh moves the bot before the client joins. `form` answers tools/formtest-pack's
+//! forms. `walk` holds forward 3 s, then reports the spawn position (the bridge should correct to acacia's).
 
 use std::{collections::BTreeMap, io::Cursor, net::SocketAddr, time::Duration};
 
@@ -28,7 +27,7 @@ use azalea_protocol::{
             s_container_button_click::ServerboundContainerButtonClick,
             s_container_close::ServerboundContainerClose, s_rename_item::ServerboundRenameItem,
             s_attack::ServerboundAttack, s_custom_payload::ServerboundCustomPayload,
-            s_interact::InteractionHand,
+            s_interact::{InteractionHand, ServerboundInteract},
             s_player_action::{Action, ServerboundPlayerAction},
             s_use_item_on::{BlockHit, ServerboundUseItemOn},
             s_player_input::ServerboundPlayerInput,
@@ -39,6 +38,7 @@ use azalea_protocol::{
 };
 use azalea_buf::UnsizedByteArray;
 use azalea_core::{
+    delta::LpVec3,
     direction::Direction,
     position::{BlockPos, Vec3},
 };
@@ -137,30 +137,35 @@ async fn main() -> anyhow::Result<()> {
                     Step::Command(command) => conn.write(ServerboundChatCommand { command: (*command).into() }).await?,
                     Step::Break([x, y, z]) => {
                         let pos = BlockPos::new(*x, *y, *z);
-                        conn.write(ServerboundPlayerAction { action: Action::StartDestroyBlock, pos, direction: Direction::Up, seq: 1 })
-                            .await?
+                        conn.write(ServerboundPlayerAction { action: Action::StartDestroyBlock, pos, direction: Direction::Up, seq: 1 }).await?
                     }
-                    Step::Use([x, y, z]) => {
+                    Step::Use([x, y, z]) | Step::UseNorth([x, y, z]) => {
                         let block_pos = BlockPos::new(*x, *y, *z);
-                        let location = Vec3 { x: *x as f64 + 0.5, y: *y as f64 + 1.0, z: *z as f64 + 0.5 };
-                        let block_hit = BlockHit { block_pos, direction: Direction::Up, location, inside: false, world_border: false };
+                        let north = matches!(step, Step::UseNorth(_));
+                        let (dy, dz) = if north { (0.5, 0.0) } else { (1.0, 0.5) };
+                        let location = Vec3 { x: *x as f64 + 0.5, y: *y as f64 + dy, z: *z as f64 + dz };
+                        let direction = if north { Direction::North } else { Direction::Up };
+                        let block_hit = BlockHit { block_pos, direction, location, inside: false, world_border: false };
                         conn.write(ServerboundUseItemOn { hand: InteractionHand::MainHand, block_hit, seq: 2 }).await?
                     }
                     Step::Respawn => conn.write(ServerboundClientCommand { action: ClientCommand::PerformRespawn }).await?,
-                    Step::Attack => {
-                        let (id, at) = *mobs.last().context("no mob to attack")?;
+                    Step::Attack | Step::Interact => {
                         let me = spawn.context("no spawn teleport")?;
+                        let near = |m: &&(_, Vec3)| ((m.1.x - me.x).hypot(m.1.z - me.z) * 1000.0) as i64;
+                        let picked = if matches!(step, Step::Attack) { mobs.last() } else { mobs.iter().min_by_key(near) };
+                        let (id, at) = *picked.context("no mob to attack")?;
                         println!("attack {} at {:?}", id.0, at);
                         let (dx, dz, dy) = (at.x - me.x, at.z - me.z, at.y + 0.5 - (me.y + 1.62));
                         let yaw = (-dx.atan2(dz)).to_degrees() as f32;
                         let pitch = (-dy.atan2(dx.hypot(dz))).to_degrees() as f32;
                         conn.write(ServerboundMovePlayerRot { look_direction: LookDirection::new(yaw, pitch), flags: MoveFlags::default() }).await?;
-                        conn.write(ServerboundAttack { entity_id: id }).await?
+                        match step {
+                            Step::Attack => conn.write(ServerboundAttack { entity_id: id }).await?,
+                            _ => conn.write(ServerboundInteract { entity_id: id, hand: InteractionHand::MainHand, location: LpVec3::Zero, using_secondary_action: false }).await?,
+                        }
                     }
                     Step::Close(container_id) => conn.write(ServerboundContainerClose { container_id: *container_id }).await?,
-                    Step::Button(container_id, button_id) => {
-                        conn.write(ServerboundContainerButtonClick { container_id: *container_id, button_id: *button_id }).await?
-                    }
+                    Step::Button(container_id, button_id) => conn.write(ServerboundContainerButtonClick { container_id: *container_id, button_id: *button_id }).await?,
                     Step::Rename(name) => conn.write(ServerboundRenameItem { name: (*name).into() }).await?,
                     Step::Click(..) | Step::RightClick(..) | Step::Shift(..) => {
                         let (container_id, slot_num, click_type, button_num) = match step {
@@ -244,7 +249,7 @@ async fn main() -> anyhow::Result<()> {
             ClientboundGamePacket::AddEntity(p) => {
                 if !matches!(p.entity_type, azalea_registry::builtin::EntityKind::Player) {
                     mobs.push((p.id, p.position));
-                    println!("spawn {} {:?}", p.id.0, p.entity_type);
+                    println!("{}", report::added(&p));
                 }
                 *spawned.entry(format!("{:?}", p.entity_type)).or_default() += 1
             }

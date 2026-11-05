@@ -117,6 +117,7 @@ pub async fn play(conn: GameConn, profile: GameProfile, mut bot: Bot, registries
                 Some(BotEvent::Form(form)) => send(forms::open(&form).into())?,
                 Some(BotEvent::Packet(_)) if dimension::pending(&bot, level_dimension) => {}
                 Some(BotEvent::Packet(p)) => {
+                    level.observe(&p);
                     if let Some(packet) = effects.translate(&p, &bot, level.entities()) {
                         send(packet.into())?;
                     }

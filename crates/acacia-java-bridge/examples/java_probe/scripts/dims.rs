@@ -42,6 +42,6 @@ pub const END: Script = &[
 
 /// Falls through an end portal: the real End exit, which names y 32767 before the credits and the overworld spawn.
 pub const END_EXIT: Script = &[
-    (4, Step::Command("execute in the_end run tp @s 0 75 0")),
-    (8, Step::Command("execute in the_end run fill -1 70 -1 1 70 1 end_portal")),
+    (4, Step::Command("execute in the_end run tp @s 0 140 0")),
+    (6, Step::Command("execute in the_end run fill -1 70 -1 1 70 1 end_portal")),
 ];
