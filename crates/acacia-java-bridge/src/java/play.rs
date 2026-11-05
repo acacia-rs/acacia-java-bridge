@@ -35,6 +35,7 @@ use crate::{
     movement::{self, MovementSync},
     players::PlayerListSync,
     skins::SkinHost,
+    status::Tracker,
 };
 
 const KEEP_ALIVE: Duration = Duration::from_secs(10);
@@ -60,6 +61,7 @@ pub async fn play(conn: GameConn, profile: GameProfile, mut bot: Bot, registries
     let mut chunks = chunks::spawn(registries, outbox.clone())?;
     let mut players = PlayerListSync::new(&profile, SkinHost::start().await.context("starting the skin server")?);
     let mut effects = Effects::default();
+    let mut status = Tracker::new(&bot);
     let mut sync = tokio::time::interval(SYNC_POLL);
     let mut keep_alive = tokio::time::interval(KEEP_ALIVE);
     let mut backlog = VecDeque::new();
@@ -119,18 +121,21 @@ pub async fn play(conn: GameConn, profile: GameProfile, mut bot: Bot, registries
                 Some(BotEvent::Chat(m)) => send(chat::outbound(&m).into())?,
                 Some(BotEvent::Form(form)) => send(forms::open(&form).into())?,
                 Some(BotEvent::Packet(p)) if dimension::pending(&bot, level_dimension) => {
+                    status.observe(&p, &bot);
                     if entities::is_painting_packet(&p) {
                         held_paintings.push(p);
                     }
                 }
                 Some(BotEvent::Packet(p)) => {
                     level.observe(&p);
+                    status.observe(&p, &bot);
                     if let Some(packet) = effects.translate(&p, &bot, level.entities()) {
                         send(packet.into())?;
                     }
                     let closed = forms::closed_by(&p);
                     let animated = level.animation(&p, &bot);
-                    for packet in chat::command_output(&p).into_iter().chain(movement::knockback(&p, &bot)).chain(animated).chain(closed) {
+                    let pickup = level.pickup(&p, &bot);
+                    for packet in chat::command_output(&p).into_iter().chain(movement::knockback(&p, &bot)).chain(animated).chain(closed).chain(pickup) {
                         send(packet.into())?;
                     }
                 }
@@ -154,9 +159,9 @@ pub async fn play(conn: GameConn, profile: GameProfile, mut bot: Bot, registries
                 }
                 // nothing for the bot's new dimension goes out before its Respawn
                 if !dimension::pending(&bot, level_dimension) {
-                    let out = movement.poll(&bot).into_iter().chain(players.poll(&bot)).chain(level.poll(&bot, &players));
-                    for packet in out {
-                        send(packet.into())?;
+                    let out = movement.poll(&bot).into_iter().chain(players.poll(&bot)).map(Outgoing::from);
+                    for packet in out.chain(level.poll(&bot, &players, &status)) {
+                        send(packet)?;
                     }
                 }
                 poll_chunks(&mut chunks, &bot, level_dimension);

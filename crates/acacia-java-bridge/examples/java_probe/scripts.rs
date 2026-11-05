@@ -9,6 +9,7 @@ mod dims;
 mod ents;
 mod fx;
 mod paintings;
+mod status;
 use containers::{ANVIL, CARTOGRAPHY, ENCHANT, GRIND, ITEMS, LOOM, RENAME, SMITH, STONECUT};
 use dims::{DIE, DIM, DIM_LOOP, END, END_EXIT, NETHER_SLOW};
 
@@ -96,6 +97,8 @@ pub fn script(name: Option<&str>) -> Script {
         Some("standsneak") => ents::STAND_SNEAK,
         Some("paintsizes") => paintings::SIZES,
         Some("paintdim") => paintings::DIM,
+        Some("status") => status::STATUS,
+        Some("pickup") => status::PICKUP,
         Some("painting") => ents::PAINTING,
         Some("fall") => ents::FALL,
         Some("skulls") => ents::SKULLS,

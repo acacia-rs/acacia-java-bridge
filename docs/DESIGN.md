@@ -191,6 +191,53 @@ channel `acacia_bridge:form`; `forms.rs` is the bridge end. The payload is one U
 - Open: shift-click out of a station result is `all`; potions, book text, trims, brewing, trades, beacon;
   client-side anvil cost for creative; picking up a result onto a cursor already holding the same item.
 
+## Player status
+
+`status/` (mob effects, attributes, spawn), `maps/` and `entities/pickup.rs`. Each packet layout was read off the 26.3 jar
+(javap, `docs/PROTOCOL_AUDIT.md`). `status::Tracker` outlives Java levels (it keeps what only raw Bedrock packets say:
+world spawn, absorption); `StatusSync` and `MapSync` live in `LevelSync`, so a `Respawn` (new level, empty attributes,
+effects and map data) resends everything.
+
+- Effects (`status/effects.rs`): acacia's `player.effects` diffed into `UpdateMobEffect` / `RemoveMobEffect`, so the HUD
+  icons, names, levels and countdown match (`effect speed 120 2` shows "Speed III 01:37"). Bedrock effect id → Java effect
+  by name (`BEDROCK` table; fatal poison shows as poison; Bedrock has no glowing, luck, unluck, dolphin's grace). Flags: ambient
+  1, visible (Bedrock's `particles`) 2, show icon 4. Particles around the player are not part of the effect packet: Java reads
+  the `LivingEntity` entity data `effect_particles` (10, a list of `entity_effect` ARGB colours) and `effect_ambience` (11), so
+  the colours of the visible effects are sent as `SetEntityData` for the player. Colours come from `MobEffects` in the jar
+  (`tools/gen-status.py` writes `data/effect_colors.tsv`). A refresh to identical values is not resent (acacia's `Effect`
+  carries no new-packet marker), so the Java countdown can run ahead of Bedrock's after such a refresh.
+- Attributes (`status/attributes.rs`): `max_health` (hearts, base = Bedrock's max) and `movement_speed` (field of view). The
+  client applies effect modifiers only server side (`LivingEntity.onEffectAdded` skips them on a client), and an
+  `UpdateAttributes` removes every modifier it does not list, so the bridge sends base 0.1 plus one `bedrock_speed`
+  multiplier that makes the client's total equal Bedrock's finished speed, and re-lists vanilla's `sprinting` modifier while
+  the Java client sprints (its own toggle adds it, and would otherwise double). Absorption is `Player` entity data 17.
+  Verified in the probe: speed effect III gives modifier 0.8, health boost 2 gives max health 32, absorption 1 gives 8.0.
+  Bedrock's `movement` includes the sprint bonus (0.1 → 0.13, about 150 ms after the Java sprint flag; real-client log
+  `RUST_LOG=status=debug`), so the client's total always ends on Bedrock's value. The FOV itself was not screenshotted.
+- World spawn (compass): `SetSpawnPosition` (World type) → `SetDefaultSpawnPosition`, always named in the overworld because
+  Bedrock's compass only points there too. BDS leaves every coordinate at i32::MIN until a spawn is set; that is skipped.
+  Verified: `setworldspawn` turns the compass needle in hand.
+- Pickups (`entities/pickup.rs`): `TakeItemEntity` → Java's, with the item's count; it goes out before the item's removal
+  (entities leave the sent set on the next poll). Other players picking up items animate as well.
+- Maps (`maps/`): acacia keeps the picture per `map_uuid` (`Trackers::maps`); for every map in the player's inventory or on
+  the cursor, `MapItemData` is sent when acacia's picture changes (`Arc` identity) and after each `Respawn`. Java id =
+  low 31 bits of Bedrock's; the filled map item carries the `MapId` component (`items/components.rs`). Pixels are quantised
+  to Java's 61-colour, four-shade palette (`data/map_colors.tsv` from `MapColor`; nearest colour in RGB), unexplored stays
+  transparent. Decorations are Bedrock's types mapped to Java's `map_decoration_type` registry ids (including villages and
+  the jungle temple/swamp hut), x and y as acacia reports them (half pixels from the middle, the player pointer sits in the
+  middle on the real client). The frame is hand-written: azalea's decoration enum stops at `red_x`.
+- World border: Bedrock has no world border, so there is nothing to translate (`InitializeBorder` is never sent).
+- Verified on the real client (`tools/qa-shots.sh status`, read the shots in `target/qa-shots`): effect HUD and the inventory
+  effect panel, two heart rows plus golden absorption hearts, compass in hand turning with `setworldspawn`, a filled map in
+  hand with the three placed blocks (gold, lapis, redstone) in the right quadrants and the player pointer in the middle,
+  a pickup logged (`entities=debug` shows `pickup`), client log clean. Probe: `PROBE_ARGS=status|pickup`.
+- Open: effects of other entities and players (acacia has `Entity::effects`; they need the same diff plus particle data per
+  entity); attribute modifiers other than speed (armor, attack speed, reach); max absorption; map scale and locked flag
+  (acacia's `Maps` drops them; Java ignores scale for drawing), banner and named decorations, item-frame maps (frames are
+  not translated), maps of other players' hands, tracking of Bedrock's `MapInfoRequest` for maps first seen after the
+  server stops sending them; the particle list uses each effect's base colour, not Java's blended potion colour; Bedrock's
+  player spawn (bed) is ignored, only the world spawn is shown.
+
 ## Milestones
 
 1. **M0 join**: mod spawns bridge (local path), offline Bedrock to the acacia test BDS, Java client reaches play
@@ -354,6 +401,8 @@ channel `acacia_bridge:form`; `forms.rs` is the bridge end. The payload is one U
   It prints `UNDECODED #id` for any frame azalea can't read: a broken hand-written packet. `KEYS="w=3 look=0,500 mouse1=1.5"`
   on `client-shot.sh` drives the real client through XTEST (`tools/xkeys.py`); `RUST_LOG=…movement=trace`
   logs client vs simulated positions per poll.
+- Status probes: `PROBE_ARGS=status|pickup` (effects, attributes, world spawn, pickup; `map_frame` in `report.rs` reads
+  `MapItemData` by hand).
 - Entity probes: `PROBE_ARGS=boats|stand|standsneak|painting|fall|skulls|hanging` (`scripts/ents.rs`; `paintsizes|paintdim` in `scripts/paintings.rs`; dispensers, summons,
   placed items), `chips` with `SCENE=1 WALKER_DIG=1,-61,0` (a second player breaks a block: block-chip particles and
   level event 2001 arrive with the grass state, verified). `endexit` falls through an end portal from y 140 (portal
@@ -365,7 +414,7 @@ channel `acacia_bridge:form`; `forms.rs` is the bridge end. The payload is one U
   PASS means the metrics held; read the pngs. `AFTER_JOIN=1` on `client-shot.sh` starts `KEYS` once the world renders
   (not on a timer); `xkeys.py` steps: `cmd=<BDS console command, + for space>`, `rclick`, `drag`, `mouse4/5` (wheel).
   `BDS_GREP=<regex>` prints matching BDS log lines, `BRIDGE_LOG_LINES=n` more bridge stderr (with `RUST_LOG=debug`).
-- `tools/qa-extra.sh` (sourced by qa-shots, run by name): `stands`, `skulls`, `paintings`, `loadretry`, `toast`. Gotchas for
+- `tools/qa-extra.sh` (sourced by qa-shots, run by name): `stands`, `skulls`, `paintings`, `loadretry`, `toast`, `status`. Gotchas for
   writing scenes: a BDS `tp ... facing` works out the pitch from the feet, so aim at feet height (y -60) for a level view,
   and it only reaches the client when the position changes; `xkeys.py` `down=Shift_L` holds sneak across steps (the stand
   cycle); test hooks are env vars on the bridge (`JAVA_BRIDGE_TEST_SKIP_WAIT`, `JAVA_BRIDGE_TEST_INSECURE_CHAT`).

@@ -84,6 +84,13 @@ OK means field order, widths and VarInt/fixed choices agree with the vanilla cod
 | SoundEntity | OK | holder, source, VarInt entity id, 2 floats, long |
 | SystemChat | OK | component, bool |
 | UpdateRecipes | OK | map of property set key to item list; stonecutter list of (ingredient, slot display) |
+| UpdateMobEffect | OK | entity VarInt, `MobEffect.STREAM_CODEC` (`holderRegistry`: plain registry VarInt; ids agree with `reports/registries.json`), amplifier VarInt, duration VarInt, flags byte (ambient 1, visible 2, show icon 4, blend 8). `status::effects` test pins the bytes |
+| RemoveMobEffect | OK | entity VarInt, effect registry VarInt |
+| UpdateAttributes | OK | entity VarInt, list of snapshots: attribute (`holderRegistry`), double base, VarInt count of modifiers (identifier, double amount, operation VarInt: add_value 0, add_multiplied_base 1, add_multiplied_total 2). `status::attributes` test |
+| SetDefaultSpawnPosition | OK | `RespawnData.STREAM_CODEC`: `GlobalPos` (dimension identifier, block position long), float yaw, float pitch |
+| TakeItemEntity | OK | three VarInts: item, collector, amount |
+| MapItemData | hand-written | map id VarInt, byte scale, bool locked, optional decoration list (`MapDecorationType` registry VarInt, bytes x y rotation, optional name), optional patch (width, height, x, y bytes, VarInt-prefixed colours; a lone 0 byte for none). azalea's `DecorationType` ends at `red_x` (26) where the 26.3 registry has 40 entries, so `maps/mod.rs` writes the frame; the probe's `map_frame` reads it back independently |
+| Entity data, player | OK | `LivingEntity`: 8 flags, 9 health, 10 effect particles (list of particle options; `entity_effect` is an ARGB int), 11 effect ambience; `Avatar`: 15 main hand, 16 skin parts; `Player`: 17 absorption, 18 score |
 | Item stacks (everywhere) | OK, one cap added | count VarInt, item registry VarInt, patch (VarInt added, VarInt removed, entries). Components the bridge sets, each against its `DataComponents` lambda and codec class: custom name (`ComponentSerialization.STREAM_CODEC`), damage and max damage (VAR_INT), dyed colour (`DyedItemColor`: `ByteBufCodecs.INT`, four bytes), glint override (BOOL), enchantments and stored enchantments (`ItemEnchantments`: map of holder registry VarInt to VarInt), lore (`list(256)` of components, now capped), banner patterns (`BannerPatternLayers`: list of holder id + 1 and `DyeColor` VarInt); component ids agree with the registry. Test: `items/wire_tests.rs` |
 
 Login and configuration (all exercised by every real-client join):
@@ -161,6 +168,7 @@ frames the client would misread.
 - `tools/qa-shots.sh protocol` (real client, 2026-11-05) passed: seven particle commands, a teleport west and back,
   client log clean, still in the world. The shots show no visible particles, so colour and scale are unchecked;
   the check proves no disconnect, not appearance. The negative-x forget is covered by the unit test only.
+- `tools/qa-shots.sh status` (2026-11-05) passed on the real client with all of the packets above; shots read.
 - Real-client pass after the 2026-11-05 chunk, heightmap, hand-frame and chat-filter changes: `SCENE=1 tools/qa-shots.sh
   world forms chat protocol ents` all PASS (terrain lit, place and break, forms, chat, particles, entities, client
   logs clean), and `tools/smoke.sh` read 153 chunk frames through the independent reader with no `BAD chunk`. The flat

@@ -177,6 +177,11 @@ async fn main() -> anyhow::Result<()> {
             *play.entry(format!("spawn frame #{id}")).or_default() += 1;
             continue;
         }
+        if let Some(line) = report::map_frame(id, &frame) {
+            println!("{line}");
+            *play.entry("map_item_data".into()).or_default() += 1;
+            continue;
+        }
         if let Some(line) = report::particle_frame(id, &frame) {
             println!("{line}");
             *play.entry("level_particles".into()).or_default() += 1;
@@ -245,6 +250,16 @@ async fn main() -> anyhow::Result<()> {
             ClientboundGamePacket::BlockEntityData(p) => println!("block entity {:?} {:?} {:?}", p.pos, p.block_entity_type, p.tag),
             ClientboundGamePacket::BlockUpdate(p) => println!("block {:?} = {:?}", p.pos, p.block_state),
             ClientboundGamePacket::BlockChangedAck(p) => println!("ack {}", p.seq),
+            ClientboundGamePacket::UpdateMobEffect(p) => {
+                println!("effect + {:?} amplifier {} duration {} flags {:?}", p.mob_effect, p.data.amplifier, p.data.duration, p.data.flags)
+            }
+            ClientboundGamePacket::RemoveMobEffect(p) => println!("effect - {:?}", p.effect),
+            ClientboundGamePacket::UpdateAttributes(p) => {
+                let values: Vec<_> = p.values.iter().map(|v| format!("{:?} base {} modifiers {:?}", v.attribute, v.base, v.modifiers.iter().map(|m| (m.id.to_string(), m.amount)).collect::<Vec<_>>())).collect();
+                println!("attributes {values:?}")
+            }
+            ClientboundGamePacket::SetDefaultSpawnPosition(p) => println!("spawn point {:?}", p.global_pos),
+            ClientboundGamePacket::TakeItemEntity(p) => println!("take item {} by {} x{}", p.item_id, p.player_id.0, p.amount),
             ClientboundGamePacket::SetHealth(p) => println!("health {} food {}", p.health, p.food),
             ClientboundGamePacket::ContainerSetContent(p) => {
                 let held: Vec<_> = p.items.iter().enumerate().filter(|(_, s)| !s.is_empty()).map(|(i, s)| format!("{i}={}", show(s))).collect();
