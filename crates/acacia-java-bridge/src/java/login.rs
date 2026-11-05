@@ -17,7 +17,12 @@ use azalea_protocol::{
         },
     },
 };
-use tokio::net::TcpListener;
+use std::time::Duration;
+
+use tokio::{
+    net::{TcpListener, TcpStream},
+    time::timeout,
+};
 use uuid::Uuid;
 
 pub type ConfigConn = Connection<ServerboundConfigPacket, ClientboundConfigPacket>;
@@ -26,20 +31,34 @@ type StatusConn = Connection<ServerboundStatusPacket, ClientboundStatusPacket>;
 
 const COMPRESSION_THRESHOLD: i32 = 256;
 
-/// Answers status pings until a client logs in, then completes its login.
+/// A stray or stalled local connection must not end the session or block the real client.
+const CONNECTION_TIMEOUT: Duration = Duration::from_secs(10);
+
+/// Answers status pings until a client logs in, then completes its login. Bad connections are dropped, not fatal.
 pub async fn accept(listener: &TcpListener) -> anyhow::Result<(ConfigConn, GameProfile)> {
     loop {
         let (stream, _) = listener.accept().await?;
-        stream.set_nodelay(true)?;
-        let mut conn: Connection<ServerboundHandshakePacket, ClientboundHandshakePacket> = Connection::wrap(stream);
-        let ServerboundHandshakePacket::Intention(intent) = conn.read().await?;
-        match intent.intention {
-            ClientIntention::Status => {
-                tokio::spawn(answer_status(conn.status()));
-            }
-            ClientIntention::Login => return login(conn.login(), intent.protocol_version).await,
-            ClientIntention::Transfer => bail!("transfers into the bridge are not supported"),
+        match timeout(CONNECTION_TIMEOUT, handshake(stream)).await {
+            Ok(Ok(Some(joined))) => return Ok(joined),
+            Ok(Ok(None)) => {}
+            Ok(Err(e)) => tracing::debug!(error = %e, "dropped a connection"),
+            Err(_) => tracing::debug!("dropped a stalled connection"),
         }
+    }
+}
+
+async fn handshake(stream: TcpStream) -> anyhow::Result<Option<(ConfigConn, GameProfile)>> {
+    stream.set_nodelay(true)?;
+    let mut conn: Connection<ServerboundHandshakePacket, ClientboundHandshakePacket> = Connection::wrap(stream);
+    let ServerboundHandshakePacket::Intention(intent) = conn.read().await?;
+    match intent.intention {
+        ClientIntention::Status => {
+            let status = conn.status();
+            tokio::spawn(async move { timeout(CONNECTION_TIMEOUT, answer_status(status)).await });
+            Ok(None)
+        }
+        ClientIntention::Login => login(conn.login(), intent.protocol_version).await.map(Some),
+        ClientIntention::Transfer => bail!("transfers into the bridge are not supported"),
     }
 }
 

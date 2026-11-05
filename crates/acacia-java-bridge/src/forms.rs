@@ -92,10 +92,18 @@ fn simple_items(buttons: &[Button], elements: &[Element], positions: &[usize]) -
             items.push(element(&elements[next]));
             next += 1;
         }
-        items.push(json!({ "type": "button", "index": index, "text": button.text, "image": button.image }));
+        items.push(json!({ "type": "button", "index": index, "text": button.text, "image": safe_image(button.image.as_deref()) }));
     }
     items.extend(elements[next..].iter().map(element));
     items
+}
+
+/// The mod feeds non-URL images to `Identifier.withDefaultNamespace`, which throws (a render crash) outside this alphabet.
+fn safe_image(image: Option<&str>) -> Option<&str> {
+    let image = image?;
+    let is_url = image.starts_with("http://") || image.starts_with("https://");
+    let is_path = !image.contains("..") && image.chars().all(|c| matches!(c, 'a'..='z' | '0'..='9' | '/' | '_' | '-' | '.'));
+    (is_url || is_path).then_some(image)
 }
 
 fn element(e: &Element) -> Value {
@@ -192,6 +200,16 @@ mod tests {
         assert_eq!(got, want);
         assert_eq!(reply(&form, &json!({ "values": ["bob", "no", 12, 0] })), None);
         assert_eq!(reply(&form, &json!({ "values": ["bob"] })), None);
+    }
+
+    #[test]
+    fn only_urls_and_plain_resource_paths_reach_the_mod() {
+        assert_eq!(safe_image(Some("textures/items/apple")), Some("textures/items/apple"));
+        assert_eq!(safe_image(Some("https://x.example/a.png")), Some("https://x.example/a.png"));
+        assert_eq!(safe_image(Some("textures/Items/Apple")), None);
+        assert_eq!(safe_image(Some("textures/../../x")), None);
+        assert_eq!(safe_image(Some("file:///etc/passwd")), None);
+        assert_eq!(safe_image(None), None);
     }
 
     #[test]

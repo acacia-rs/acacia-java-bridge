@@ -13,8 +13,18 @@ use uuid::Uuid;
 
 use crate::skins::SkinHost;
 
-/// Vanilla's `PLAYER_NAME` codec rejects longer names.
+/// Vanilla's `PLAYER_NAME` codec rejects more than this many UTF-16 units (an emoji is two) and disconnects.
 const MAX_NAME: usize = 16;
+
+fn clip_name(name: &str) -> String {
+    let mut units = 0;
+    name.chars()
+        .take_while(|c| {
+            units += c.len_utf16();
+            units <= MAX_NAME
+        })
+        .collect()
+}
 
 /// What was last sent for a listed player; a change of either field re-sends the entry.
 #[derive(PartialEq)]
@@ -47,7 +57,7 @@ impl PlayerListSync {
             .iter()
             .map(|p| {
                 let uuid = if p.entity_unique_id == my_unique_id { self.me } else { java_uuid(&p.uuid) };
-                (uuid, (p.username.chars().take(MAX_NAME).collect(), &p.uuid))
+                (uuid, (clip_name(&p.username), &p.uuid))
             })
             .collect();
 
@@ -89,4 +99,17 @@ impl PlayerListSync {
 
 pub fn java_uuid(uuid: &BedrockUuid) -> Uuid {
     uuid.to_string().parse().expect("Bedrock UUIDs display canonically")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::clip_name;
+
+    #[test]
+    fn names_clip_to_sixteen_utf16_units() {
+        assert_eq!(clip_name("short"), "short");
+        assert_eq!(clip_name(&"a".repeat(20)), "a".repeat(16));
+        assert_eq!(clip_name(&"\u{1F600}".repeat(10)), "\u{1F600}".repeat(8));
+        assert_eq!(clip_name(&format!("{}\u{1F600}", "a".repeat(15))), "a".repeat(15));
+    }
 }

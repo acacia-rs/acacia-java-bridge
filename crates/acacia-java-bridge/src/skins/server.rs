@@ -50,10 +50,11 @@ impl Store {
 pub type Files = Arc<Mutex<Store>>;
 
 pub async fn serve(listener: TcpListener, files: Files) {
+    let port = listener.local_addr().map_or(0, |a| a.port());
     while let Ok((stream, _)) = listener.accept().await {
         let files = files.clone();
         tokio::spawn(async move {
-            let _ = timeout(REQUEST_TIMEOUT, respond(stream, files)).await;
+            let _ = timeout(REQUEST_TIMEOUT, respond(stream, files, port)).await;
         });
     }
 }
@@ -63,11 +64,21 @@ fn requested_file(request: &str) -> Option<&str> {
     request.lines().next()?.strip_prefix("GET ")?.split(' ').next()?.strip_prefix(PREFIX)?.strip_suffix(".png")
 }
 
-async fn respond(mut stream: TcpStream, files: Files) {
+/// A `Host` header that names anything but this endpoint is a DNS-rebinding page; a missing one is allowed.
+fn host_allowed(request: &str, port: u16) -> bool {
+    let host = request
+        .lines()
+        .skip(1)
+        .take_while(|line| !line.is_empty())
+        .find_map(|line| line.split_once(':').filter(|(name, _)| name.eq_ignore_ascii_case("host")).map(|(_, value)| value.trim()));
+    host.is_none_or(|host| host == format!("127.0.0.1:{port}") || host == format!("localhost:{port}"))
+}
+
+async fn respond(mut stream: TcpStream, files: Files, port: u16) {
     let mut buf = [0u8; 1024];
     let Ok(n) = stream.read(&mut buf).await else { return };
     let request = String::from_utf8_lossy(&buf[..n]);
-    let png = requested_file(&request).and_then(|name| files.lock().ok()?.get(name));
+    let png = if host_allowed(&request, port) { requested_file(&request).and_then(|name| files.lock().ok()?.get(name)) } else { None };
     tracing::debug!(found = png.is_some(), request = request.lines().next().unwrap_or(""), "skin request");
     let _ = match png {
         Some(png) => {
@@ -89,6 +100,15 @@ mod tests {
         assert_eq!(requested_file("GET /other/00ff.png HTTP/1.1"), None);
         assert_eq!(requested_file("POST /acacia-skin/00ff.png HTTP/1.1"), None);
         assert_eq!(requested_file("GET /acacia-skin/00ff HTTP/1.1"), None);
+    }
+
+    #[test]
+    fn a_foreign_host_header_is_refused() {
+        assert!(host_allowed("GET /x HTTP/1.1\r\nHost: 127.0.0.1:5000\r\n\r\n", 5000));
+        assert!(host_allowed("GET /x HTTP/1.1\r\nhost: localhost:5000\r\n\r\n", 5000));
+        assert!(host_allowed("GET /x HTTP/1.0\r\n\r\n", 5000));
+        assert!(!host_allowed("GET /x HTTP/1.1\r\nHost: evil.example:5000\r\n\r\n", 5000));
+        assert!(!host_allowed("GET /x HTTP/1.1\r\nHost: 127.0.0.1:5001\r\n\r\n", 5000));
     }
 
     #[test]
@@ -118,5 +138,10 @@ mod tests {
         assert!(hit.starts_with(b"HTTP/1.1 200") && hit.ends_with(&[1, 2, 3]));
         assert!(get("/acacia-skin/../../etc/passwd.png").await.starts_with(b"HTTP/1.1 404"));
         assert!(get("/acacia-skin/zz.png").await.starts_with(b"HTTP/1.1 404"));
+        let mut s = TcpStream::connect(addr).await.unwrap();
+        s.write_all(b"GET /acacia-skin/ab.png HTTP/1.1\r\nHost: evil.example\r\n\r\n").await.unwrap();
+        let mut out = Vec::new();
+        s.read_to_end(&mut out).await.unwrap();
+        assert!(out.starts_with(b"HTTP/1.1 404"));
     }
 }
