@@ -1,12 +1,14 @@
 //! Scripted probe scenarios: seconds after play starts → action.
 
 use azalea_inventory::operations::ClickType;
+use azalea_protocol::packets::game::s_container_click::{HashedStack, ServerboundContainerClick};
 
 mod chat;
 mod containers;
 mod dims;
 mod ents;
 mod fx;
+mod paintings;
 use containers::{ANVIL, CARTOGRAPHY, ENCHANT, GRIND, ITEMS, LOOM, RENAME, SMITH, STONECUT};
 use dims::{DIE, DIM, DIM_LOOP, END, END_EXIT, NETHER_SLOW};
 
@@ -39,6 +41,29 @@ pub enum Step {
     Attack,
     /// Face the newest mob and right-click it with the main hand.
     Interact,
+    /// Holds (or releases) sneak.
+    Sneak(bool),
+}
+
+impl Step {
+    /// The window click a `Click`, `RightClick` or `Shift` step sends (the bridge ignores the predicted slots and cursor).
+    pub fn container_click(&self) -> ServerboundContainerClick {
+        let (container_id, slot_num, click_type, button_num) = match self {
+            Step::Click(id, slot, click_type) => (*id, *slot, click_type.clone(), if matches!(click_type, ClickType::Swap) { 2 } else { 0 }),
+            Step::Shift(id, slot) => (*id, *slot, ClickType::QuickMove, 0),
+            Step::RightClick(id, slot) => (*id, *slot, ClickType::Pickup, 1),
+            _ => unreachable!("not a window click"),
+        };
+        ServerboundContainerClick {
+            container_id,
+            state_id: 0,
+            slot_num,
+            button_num,
+            click_type,
+            changed_slots: Default::default(),
+            carried_item: HashedStack(None),
+        }
+    }
 }
 
 pub type Script = &'static [(u64, Step)];
@@ -68,6 +93,9 @@ pub fn script(name: Option<&str>) -> Script {
         Some("fxblocks") => fx::FX_BLOCKS,
         Some("boats") => ents::BOATS,
         Some("stand") => ents::STAND,
+        Some("standsneak") => ents::STAND_SNEAK,
+        Some("paintsizes") => paintings::SIZES,
+        Some("paintdim") => paintings::DIM,
         Some("painting") => ents::PAINTING,
         Some("fall") => ents::FALL,
         Some("skulls") => ents::SKULLS,

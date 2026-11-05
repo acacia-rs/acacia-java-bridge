@@ -28,10 +28,11 @@ impl LevelSync {
         &self.entities
     }
 
-    /// With the packets that open the level: the chunk centre and the wait for its chunks.
-    pub fn new(bot: &Bot, registries: &Registries) -> anyhow::Result<(Self, [ClientboundGamePacket; 2])> {
+    /// With the packets that open the level: the wait for its chunks (unless `wait` is false, a test hook: see
+    /// `LoadWatch::skip_wait`) and the chunk centre.
+    pub fn new(bot: &Bot, registries: &Registries, wait: bool) -> anyhow::Result<(Self, Vec<ClientboundGamePacket>)> {
         let center = chunk_of(bot);
-        let wait = ClientboundGamePacket::GameEvent(ClientboundGameEvent { event: EventType::WaitForLevelChunks, param: 0.0 });
+        let wait = wait.then(|| ClientboundGamePacket::GameEvent(ClientboundGameEvent { event: EventType::WaitForLevelChunks, param: 0.0 }));
         let level = Self {
             center,
             time: TimeSync::new(&dimension::current(bot), registries)?,
@@ -40,7 +41,12 @@ impl LevelSync {
             vitals: VitalsSync::default(),
             combat: CombatSync::default(),
         };
-        Ok((level, [wait, center_packet(center)]))
+        Ok((level, wait.into_iter().chain([center_packet(center)]).collect()))
+    }
+
+    /// Paintings are only announced once (see `Paintings::adopt`), so a level replaced in the same dimension keeps them.
+    pub fn adopt_paintings(&mut self, old: &LevelSync) {
+        self.entities.adopt_paintings(&old.entities);
     }
 
     pub fn combat_inbound(&mut self, packet: &ServerboundGamePacket, bot: &mut Bot) -> bool {

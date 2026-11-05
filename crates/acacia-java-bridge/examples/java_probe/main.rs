@@ -19,7 +19,7 @@ use azalea_protocol::{
             s_attack::ServerboundAttack, s_chat_command::ServerboundChatCommand,
             s_client_command::{Action as ClientCommand, ServerboundClientCommand},
             s_container_button_click::ServerboundContainerButtonClick, s_container_close::ServerboundContainerClose,
-            s_container_click::{HashedStack, ServerboundContainerClick}, s_custom_payload::ServerboundCustomPayload,
+            s_custom_payload::ServerboundCustomPayload,
             s_interact::{InteractionHand, ServerboundInteract}, s_keep_alive::ServerboundKeepAlive,
             s_move_player_pos::ServerboundMovePlayerPos, s_move_player_rot::ServerboundMovePlayerRot,
             s_player_action::{Action, ServerboundPlayerAction}, s_player_input::ServerboundPlayerInput,
@@ -33,7 +33,6 @@ use azalea_protocol::{
 use azalea_buf::UnsizedByteArray;
 use azalea_core::{delta::LpVec3, direction::Direction, position::{BlockPos, Vec3}};
 use azalea_entity::LookDirection;
-use azalea_inventory::operations::ClickType;
 use azalea_protocol::common::movements::MoveFlags;
 use uuid::Uuid;
 
@@ -103,6 +102,7 @@ async fn main() -> anyhow::Result<()> {
     let mut spawn = None;
     let (mut furnace, mut loading) = (false, Loading::new());
     let mut mobs = Vec::<(azalea_core::entity_id::MinecraftEntityId, Vec3)>::new();
+    let mut sneaking = false;
     loop {
         let next_step = script.peek().map(|(at, _)| started + Duration::from_secs(*at));
         let frame = tokio::select! {
@@ -152,31 +152,17 @@ async fn main() -> anyhow::Result<()> {
                         conn.write(ServerboundMovePlayerRot { look_direction: LookDirection::new(yaw, pitch), flags: MoveFlags::default() }).await?;
                         match step {
                             Step::Attack => conn.write(ServerboundAttack { entity_id: id }).await?,
-                            _ => conn.write(ServerboundInteract { entity_id: id, hand: InteractionHand::MainHand, location: LpVec3::Zero, using_secondary_action: false }).await?,
+                            _ => conn.write(ServerboundInteract { entity_id: id, hand: InteractionHand::MainHand, location: LpVec3::Zero, using_secondary_action: sneaking }).await?,
                         }
                     }
                     Step::Close(container_id) => conn.write(ServerboundContainerClose { container_id: *container_id }).await?,
                     Step::Button(container_id, button_id) => conn.write(ServerboundContainerButtonClick { container_id: *container_id, button_id: *button_id }).await?,
                     Step::Rename(name) => conn.write(ServerboundRenameItem { name: (*name).into() }).await?,
-                    Step::Click(..) | Step::RightClick(..) | Step::Shift(..) => {
-                        let (container_id, slot_num, click_type, button_num) = match step {
-                            Step::Click(id, slot, click_type) => (*id, *slot, click_type.clone(), if matches!(click_type, ClickType::Swap) { 2 } else { 0 }),
-                            Step::Shift(id, slot) => (*id, *slot, ClickType::QuickMove, 0),
-                            Step::RightClick(id, slot) => (*id, *slot, ClickType::Pickup, 1),
-                            _ => unreachable!(),
-                        };
-                        // the bridge ignores the client's predicted slots and cursor
-                        let click = ServerboundContainerClick {
-                            container_id,
-                            state_id: 0,
-                            slot_num,
-                            button_num,
-                            click_type,
-                            changed_slots: Default::default(),
-                            carried_item: HashedStack(None),
-                        };
-                        conn.write(click).await?
+                    Step::Sneak(shift) => {
+                        sneaking = *shift;
+                        conn.write(ServerboundPlayerInput { shift: *shift, ..Default::default() }).await?
                     }
+                    Step::Click(..) | Step::RightClick(..) | Step::Shift(..) => conn.write(step.container_click()).await?,
                 }
                 continue;
             }

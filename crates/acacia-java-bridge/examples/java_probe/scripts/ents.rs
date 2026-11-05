@@ -44,6 +44,18 @@ pub const STAND: Script = &[
     (8, Step::Interact),
 ];
 
+/// The same stand right-clicked sneaking, empty-handed: Bedrock cycles the pose on a sneaking interact.
+pub const STAND_SNEAK: Script = &[
+    (2, Step::Command("replaceitem entity @s slot.hotbar 0 air")),
+    (3, Step::Command("summon armor_stand ~ ~ ~3")),
+    (5, Step::Sneak(true)),
+    (6, Step::Interact),
+    (7, Step::Interact),
+    (8, Step::Interact),
+    (9, Step::Interact),
+    (10, Step::Sneak(false)),
+];
+
 /// A stone wall with a painting on its north face (the painting's block is the one in front of the wall).
 pub const PAINTING: Script = &[
     (3, Step::Command("fill 6 -60 8 10 -57 8 stone")),

@@ -11,6 +11,7 @@ Steps run in order:
   mouse4=<s> / mouse5=<s>   scroll wheel up / down (one notch per hold)
   shot=<png>         screenshot the display now
   cmd=<command>       a BDS console command inside a pool job ($BDS_DIR set); `+` stands for a space
+  down=<key> / up=<key>  press or release a key without holding it for a time (sneak across other steps)
   wait=<seconds>      sleep
 Example: `:97 w=3 look=0,300 mouse1=1.5`.
 """
@@ -89,6 +90,10 @@ def main() -> None:
             size = f"{screen.width_in_pixels}x{screen.height_in_pixels}"
             subprocess.run(["ffmpeg", "-loglevel", "error", "-y", "-f", "x11grab", "-video_size", size, "-i", sys.argv[1],
                             "-frames:v", "1", value], check=True)
+        elif name in ("down", "up"):
+            code = d.keysym_to_keycode(XK.string_to_keysym(value))
+            xtest.fake_input(d, X.KeyPress if name == "down" else X.KeyRelease, code)
+            d.sync()
         elif name.startswith("mouse"):
             hold(d, X.ButtonPress, X.ButtonRelease, int(name[5:]), float(value))
         else:

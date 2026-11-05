@@ -5,6 +5,7 @@ mod equipment;
 mod falling;
 mod kinds;
 mod metadata;
+mod painting_sizes;
 mod paintings;
 mod variants;
 mod villagers;
@@ -30,7 +31,7 @@ use azalea_protocol::packets::game::{
 };
 use uuid::Uuid;
 
-pub use self::paintings::PACKETS as PAINTING_PACKETS;
+pub use self::paintings::{PACKETS as PAINTING_PACKETS, is_painting_packet};
 use self::{falling::FallingBlocks, paintings::Paintings, variants::Variants};
 use acacia_bot::proto::RawPacket;
 use azalea_registry::builtin::EntityKind;
@@ -160,6 +161,11 @@ impl EntitySync {
             out.extend(data_packet(id, painting.data.clone()));
         }
         out
+    }
+
+    /// Keeps the paintings `old` knew about (same dimension, new Java level).
+    pub fn adopt_paintings(&mut self, old: &EntitySync) {
+        self.paintings.adopt(&old.paintings);
     }
 
     /// Tracks the raw Bedrock packets that add and remove paintings.
