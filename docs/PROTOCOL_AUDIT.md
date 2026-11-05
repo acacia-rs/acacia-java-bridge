@@ -32,6 +32,8 @@ Method and sources:
 | Lore component | no cap; `ItemLore.STREAM_CODEC` is `list(256)`, so a longer lore fails the client's decode | javap of `ItemLore` | `items/components.rs` stops at 256 lines |
 | Form custom payload | no size guard; the client's `DiscardedPayload.codec(id, 1048576)` rejects a longer body | javap of `ClientboundCustomPayloadPacket` | `forms::payload` sends a close instead of an oversize form |
 
+| MoveVehicle (serverbound) | azalea's struct lacks the trailing on-ground bool | javap of `ServerboundMoveVehiclePacket`: `PositionAndRotation` (Vec3 as three doubles, yRot, xRot) then `ByteBufCodecs.BOOL`. azalea reads position and look and fails on the leftover byte, which would end the session at the reader on the first tick of every boat ride | `serverbound::drop_vehicle_ground_flag` cuts the last byte before azalea decodes; unit test builds the vanilla frame by hand; the probe's `ride.rs` also writes it by hand |
+
 Latent, not reachable from the bridge today:
 
 - `SoundSource` lacks vanilla's `UI` (10); `Animate` has a `Hurt` (1) vanilla no longer has. Neither is sent.
@@ -75,7 +77,9 @@ OK means field order, widths and VarInt/fixed choices agree with the vanilla cod
 | SetCursorItem | OK | optional stack |
 | SetEntityData | OK, indices and codecs verified | index byte, serializer VarInt, value, 0xFF end. Serializer ids all agree. Values used: byte, int (VarInt), float, bool, optional component, pose (VarInt; 18 poses in the same order), item stack, rotations (3 floats), direction (3D data value), cat and wolf variants (`holderRegistry`: plain registry VarInt), painting variant (`holder`: id + 1, added by `paintings.rs`), villager data (type, profession registry VarInt; level VarInt). Every field index the bridge writes was recomputed from the vanilla classes (static `defineId` order down the superclass chain, 26.3): entity 0 flags, 2 name, 3 name visible, 6 pose; living 9 health (float); mob 15; ageable 16 baby; sheep 18 byte; wolf 18 flags, 21 collar (INT), 23 variant; cat 18 flags, 20 variant, 23 collar; horse 19 INT; rabbit 18 INT; villager 19; zombie villager 20; armor stand 15 flags, 16 head pose; item entity 8; painting 8 direction, 9 variant; player 16 skin parts. All match. Test: `entities/wire_tests.rs` |
 | SetEntityMotion | OK | VarInt, LpVec3 |
-| SetEquipment | OK | VarInt id, per slot byte (ordinal; bit 7 = more follow) + optional stack. Slot order MAINHAND 0 .. SADDLE 7 matches |
+| SetEquipment | OK | VarInt id, per slot byte (ordinal; bit 7 = more follow) + optional stack. Slot order MAINHAND 0 .. SADDLE 7 matches; the bridge sends SADDLE (7) from Bedrock's saddled flag, since `AbstractHorse.getControllingPassenger` (javap) needs `isSaddled()` to let the client steer |
+| SetPassengers | OK | VarInt vehicle, `writeVarIntArray` (VarInt count, VarInts); javap `ClientboundSetPassengersPacket.write` |
+| MoveVehicle (clientbound) | OK | `PositionAndRotation` only (Vec3 doubles, yRot, xRot), no flag; javap `ClientboundMoveVehiclePacket` |
 | SetExperience | OK | float, VarInt, VarInt |
 | SetHealth | OK | float, VarInt food, float |
 | SetHeldSlot | OK | VarInt |
@@ -120,6 +124,9 @@ Login and configuration (all exercised by every real-client join):
 | Interact | OK | VarInt id, hand VarInt, LpVec3, bool |
 | MovePlayerPos / PosRot / Rot | OK | doubles, floats, flags byte (on ground bit 0, horizontal collision bit 1) |
 | PlayerAbilities | OK | byte, flying = 2 |
+| PaddleBoat | OK, ignored | two bools (left, right); the keys already arrive in `PlayerInput` and acacia derives its own paddles from them |
+| UseItem | OK | hand VarInt, VarInt sequence, yRot float, xRot float (javap `ServerboundUseItemPacket`) |
+| MoveVehicle | fixed | see above |
 | PlayerAction | fixed | see above |
 | PlayerCommand | OK | VarInt id, VarInt enum (same order), VarInt data |
 | PlayerInput | OK | byte, forward 1 .. sprint 64 |

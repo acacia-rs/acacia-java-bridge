@@ -284,6 +284,47 @@ effects and map data) resends everything.
   server stops sending them; the particle list uses each effect's base colour, not Java's blended potion colour; Bedrock's
   player spawn (bed) is ignored, only the world spawn is shown.
 
+## Riding
+
+`ride/` (`RideSync`, `passengers.rs`) and `entities/vehicle.rs`. acacia already tracks the seat (`Bot::vehicle`,
+`SetEntityLink`), mounts and dismounts (`Bot::mount`, `dismount`) and simulates boats and horses from the player's keys
+(`drive_boat`, `drive_horse`: the seated `PlayerAuthInput` carries the vehicle's own position); minecarts and pigs are moved by
+the server. The bridge adds only the Java side:
+
+- Mount: the Java right-click is the ordinary `Interact` (`combat.rs` entity click); BDS links the player and the diff below
+  sends `SetPassengers`. Dismount: a shift press in `PlayerInput` while seated calls `Bot::dismount` (nested in the play loop
+  like a block action); vanilla's "Press Left Shift to dismount" hint shows. The player's moves are ignored while seated
+  (`MovementSync`: the client sends rotation only) and the drift check resumes on leaving, which teleports the client to acacia's
+  exit spot.
+- Passengers (`passengers.rs`): every tracked rider with a `riding.vehicle_of` link, plus the local player (first when it is the
+  driver), grouped by vehicle and diffed against what was sent; a vehicle that is gone needs no packet (sending one logs an
+  "unknown entity" warning on the client). The riding runs after the entity poll so both ends exist on the client. A rider's
+  position is the client's to work out, so `EntitySync::hold_positions` drops position syncs for riders.
+- Who steers: the client sends `MoveVehicle` every tick for a vehicle it controls (boat; a saddled horse, camel; a pig only with a
+  carrot on a stick), nothing for minecarts. A `MoveVehicle` newer than 400 ms makes `RideSync` treat the vehicle as client-driven:
+  its position syncs stop, the client's position is compared with acacia's simulated vehicle through `drift.rs` (the same rule as the
+  player's own, shared) and a sustained gap is corrected with a clientbound `MoveVehicle`. Anything else is streamed as any entity.
+  `PaddleBoat` is ignored (the keys come in `PlayerInput`, acacia derives its own paddles); horse jumps ride on `PlayerInput.jump`.
+- Pose: a Bedrock boat's position is 0.375 above the hull bottom and its yaw 0 heads +x, Java's heads +z, so boats go out with
+  `y - 0.375` and `yaw - 90` (`vehicle.rs`; before riding existed every boat was drawn turned a quarter, unseen because no check
+  looked at it). Minecarts and horses need no offset (seen on the real client: cart on its rail, rider seated).
+- Saddle: Bedrock's `Saddled` flag becomes Java's SADDLE equipment slot (`equipment.rs`); `AbstractHorse.getControllingPassenger`
+  needs it before the client steers.
+- `MoveVehicle` (serverbound) has an on-ground bool azalea lacks; it would end the session at the reader, so the byte is cut
+  before decoding (`java/serverbound.rs`, docs/PROTOCOL_AUDIT.md). The chunk centre and feed order follow `ride::position` (the
+  seat), since acacia's own position stays where the ride began.
+- UseItem (main hand) now reaches `Bot::use_item`, and releasing the use key `release_item` (eat, throw, bow). The offhand
+  attempt the client makes when the main hand passes is dropped: Bedrock uses only the held slot.
+- Verified on BDS with the probe (`PROBE_ARGS=rideboat|ridecart|ridehorse|ridepig`, `tools/ride-probes.sh`; BDS: a horse needs
+  `event entity @e[type=horse] minecraft:on_tame` and a saddle right-clicked on, `replaceitem ... slot.saddle` fails) and on the real
+  client (`tools/qa-shots.sh ride ridecart ridehorse`: boat paddled across a pool, a minecart launched on a powered rail, a tamed,
+  saddled horse ridden; each boards, moves, is seen from outside and dismounts; shots read). Boat run: no vehicle corrections;
+  horse: one while galloping.
+- Open: pig steering with a carrot on a stick (not run), llama/camel/strider (no run; camels are in acacia's predicted list), a
+  second rider (passenger seats are sent but untested), minecart on slopes or curves, boat with chest, offhand use and offhand
+  interact (Bedrock has no offhand use; a swap-use-swap would flicker the inventory), vehicle-specific metadata beyond saddle,
+  riding across a dimension change.
+
 ## Milestones
 
 1. **M0 join**: mod spawns bridge (local path), offline Bedrock to the acacia test BDS, Java client reaches play
@@ -394,8 +435,9 @@ effects and map data) resends everything.
    inventory (clicks, drags, shift, number keys, drops; hotbar selection both ways), chests, barrels, hoppers,
    dispensers, droppers and furnaces (`inventory/layout.rs`), health, hunger, XP, death and respawn. Open:
    combat (`combat.rs`: attack, interact and swing become acacia entity clicks; hurt animation, death event, mob
-   health and other players' swings come back; verified with `PROBE_ARGS=fight`), open: attack cooldown and
-   sweep (Bedrock sends neither), crit only where `Animate` reports it, riding and offhand interact. Hurt animation
+   health and other players' swings come back; verified with `PROBE_ARGS=fight`); riding: see Riding. Open: attack cooldown
+   (the client keeps its own, the server's damage is Bedrock's) and sweep (Bedrock sends no sweep particle; Java draws it from
+   the server), crit only where `Animate` reports it, offhand use. Hurt animation
    carries Java's hit direction (`hurt_dir`: Bedrock names no attacker, so the clicked mob's attacker is the player,
    else the nearest entity within 8 blocks); non-lethal mob hurt verified with `PROBE_ARGS=hurt`.
    Chat keys (`chat/keys.rs`): only key names and parameter order, never Mojang's lang. `death.*`,
@@ -460,7 +502,9 @@ effects and map data) resends everything.
   PASS means the metrics held; read the pngs. `AFTER_JOIN=1` on `client-shot.sh` starts `KEYS` once the world renders
   (not on a timer); `xkeys.py` steps: `cmd=<BDS console command, + for space>`, `rclick`, `drag`, `mouse4/5` (wheel).
   `BDS_GREP=<regex>` prints matching BDS log lines, `BRIDGE_LOG_LINES=n` more bridge stderr (with `RUST_LOG=debug`).
-- `tools/qa-extra.sh` (sourced by qa-shots, run by name): `stands`, `skulls`, `paintings`, `loadretry`, `toast`, `hud`, `status`. Gotchas for
+- `tools/qa-extra.sh` (sourced by qa-shots, run by name): `stands`, `skulls`, `paintings`, `loadretry`, `toast`, `hud`, `status`, `ride`,
+  `ridecart`, `ridehorse` (a right-click only mounts within the client's 3-block entity range, and the crosshair must be on
+  the hitbox: a `look=0,<px>` down from the `tp ... facing` view; a click that misses sends `UseItem` instead of `Interact`). Gotchas for
   writing scenes: a BDS `tp ... facing` works out the pitch from the feet, so aim at feet height (y -60) for a level view,
   and it only reaches the client when the position changes; `xkeys.py` `down=Shift_L` holds sneak across steps (the stand
   cycle); test hooks are env vars on the bridge (`JAVA_BRIDGE_TEST_SKIP_WAIT`, `JAVA_BRIDGE_TEST_INSECURE_CHAT`).

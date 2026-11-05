@@ -54,10 +54,15 @@ pub fn added(p: &azalea_protocol::packets::game::c_add_entity::ClientboundAddEnt
     line
 }
 
-/// One line for each sound, particle and level-event packet; `None` for any other.
+/// One line for each sound, particle, level-event and entity-state packet; `None` for any other.
 pub fn effect(packet: &azalea_protocol::packets::game::ClientboundGamePacket) -> Option<String> {
     use azalea_protocol::packets::game::ClientboundGamePacket as P;
     Some(match packet {
+        P::HurtAnimation(p) => format!("hurt animation {} yaw {:.1}", p.id.0, p.yaw),
+        P::EntityEvent(p) => format!("entity event {} on {}", p.event_id, p.entity_id.0),
+        P::Animate(p) => format!("animate {:?} on {}", p.action, p.id.0),
+        P::SetEntityData(p) => format!("entity data {} {:?}", p.id.0, p.packed_items.0),
+        P::RemoveEntities(p) => format!("removed {:?}", p.entity_ids),
         P::Sound(p) => {
             let (x, y, z) = (p.x as f32 / 8.0, p.y as f32 / 8.0, p.z as f32 / 8.0);
             format!("sound {:?} {:?} at ({x:.1}, {y:.1}, {z:.1}) vol {} pitch {}", p.sound, p.source, p.volume, p.pitch)

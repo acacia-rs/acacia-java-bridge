@@ -39,6 +39,7 @@ use uuid::Uuid;
 
 mod loading;
 mod report;
+mod ride;
 mod scripts;
 use loading::Loading;
 use report::{report_traffic, show};
@@ -104,10 +105,18 @@ async fn main() -> anyhow::Result<()> {
     let (mut furnace, mut loading) = (false, Loading::new());
     let mut mobs = Vec::<(azalea_core::entity_id::MinecraftEntityId, Vec3)>::new();
     let mut sneaking = false;
+    let mut ride = ride::Ride::new(matches!(scenario.as_deref(), Some("rideboat" | "ridehorse")));
+    let mut echo = tokio::time::interval(Duration::from_millis(50));
     loop {
         let next_step = script.peek().map(|(at, _)| started + Duration::from_secs(*at));
         let frame = tokio::select! {
             f = conn.reader.raw.read() => f?,
+            _ = echo.tick(), if ride.driving() => {
+                if let Some(frame) = ride.frame() {
+                    conn.writer.raw.write(&frame).await?;
+                }
+                continue;
+            }
             _ = tokio::time::sleep_until(next_step.unwrap_or(started + Duration::from_secs(seconds))), if next_step.is_some() => {
                 let (at, step) = script.next().unwrap();
                 println!("t={at}s {step:?}");
@@ -116,6 +125,7 @@ async fn main() -> anyhow::Result<()> {
                         report_traffic(&play, &sizes, &reported);
                         reported = (play.clone(), sizes.clone());
                         loading.status();
+                        ride.status().iter().for_each(|line| println!("{line}"));
                     }
                     Step::Keys(forward) => {
                         let input = ServerboundPlayerInput { forward: *forward, ..Default::default() };
@@ -197,6 +207,7 @@ async fn main() -> anyhow::Result<()> {
             *play.entry(format!("undecoded #{id}")).or_default() += 1;
             continue;
         };
+        ride.observe(&packet).iter().for_each(|line| println!("{line}"));
         *play.entry(packet.name().to_owned()).or_default() += 1;
         *sizes.entry(packet.name().to_owned()).or_default() += frame.len();
         match packet {
@@ -242,11 +253,6 @@ async fn main() -> anyhow::Result<()> {
                 }
                 *spawned.entry(format!("{:?}", p.entity_type)).or_default() += 1
             }
-            ClientboundGamePacket::HurtAnimation(p) => println!("hurt animation {} yaw {:.1}", p.id.0, p.yaw),
-            ClientboundGamePacket::EntityEvent(p) => println!("entity event {} on {}", p.event_id, p.entity_id.0),
-            ClientboundGamePacket::Animate(p) => println!("animate {:?} on {}", p.action, p.id.0),
-            ClientboundGamePacket::SetEntityData(p) => println!("entity data {} {:?}", p.id.0, p.packed_items.0),
-            ClientboundGamePacket::RemoveEntities(p) => println!("removed {:?}", p.entity_ids),
             ClientboundGamePacket::PlayerInfoUpdate(p) => listed.extend(p.entries.iter().map(|e| e.profile.name.clone())),
             ClientboundGamePacket::SystemChat(p) => println!("chat: {} {:?}", p.content, p.content),
             ClientboundGamePacket::SectionBlocksUpdate(p) => println!("section blocks {:?} x{}", p.section_pos, p.states.len()),

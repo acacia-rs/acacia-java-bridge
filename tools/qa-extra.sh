@@ -1,5 +1,5 @@
 # Sourced by qa-shots.sh (uses its run, img, gt, verdict, OUT, R, client_clean): the checks added by the verification pass.
-# Checks: toast loadretry skulls paintings stands hud status
+# Checks: toast loadretry skulls paintings stands hud status ride ridecart ridehorse
 
 plain() { sed 's/\x1b\[[0-9;]*m//g' "$1"; }
 
@@ -72,6 +72,44 @@ check_paintings() {
   verdict paintings.placed "$([ "$(grep -c 'AddPainting' "$OUT/paintings.log")" -ge 6 ]; echo $?)" "$(grep -o 'title: "[A-Za-z_0-9]*"' "$OUT/paintings.log" | tr '\n' ' ')"
   verdict paintings.render "$(gt "$(img diff "$OUT/paintings-1.png" "$OUT/paintings-2.png")" 0.05; echo $?)" "$OUT/paintings-1.png $OUT/paintings-2.png"
   verdict paintings.log "$(client_clean paintings; echo $?)" "$OUT/paintings.client.log"
+}
+
+# Riding (docs/DESIGN.md, Riding). ride_run <name> <keys>: one client run, then the three verdicts every vehicle shares. The
+# keys board with a right-click (shots -2-seated), drive for a while (-3-moved), look from outside with F5 (-4-outside) and
+# leave with shift (-5-left, still in the outside view). The bridge log names each SetPassengers.
+ride_run() {
+  local name=ride$1 l=$OUT/ride$1.log
+  run "$name" AFTER_JOIN=1 RUST_LOG=ride=debug,acacia_java_bridge::ride=debug,acacia_java_bridge::combat=debug,acacia_java_bridge::movement=debug BRIDGE_LOG_LINES=200 KEYS="$2"
+  verdict "$name.board" "$(plain "$l" | grep -q 'passengers.*riders=\[1\]'; echo $?)" "SetPassengers names the player: $OUT/$name-2-seated.png"
+  verdict "$name.moved" "$(gt "$(img diff "$OUT/$name-2-seated.png" "$OUT/$name-3-moved.png")" 0.02; echo $?)" "the view moved with the vehicle: $OUT/$name-3-moved.png"
+  verdict "$name.left" "$(plain "$l" | grep -q 'passengers.*riders=\[\]'; echo $?)" "$OUT/$name-5-left.png"
+  verdict "$name.log" "$(client_clean "$name"; echo $?)" "$OUT/$name.client.log"
+  echo "      vehicle corrections: $(plain "$l" | grep -c 'correcting the vehicle'), player corrections: $(plain "$l" | grep -c 'correcting drift')"
+}
+
+# ride_tail <name> <drive keys>: the steps after the board click
+ride_tail() {
+  echo "wait=2.5 shot=$OUT/ride$1-2-seated.png $2 wait=0.3 shot=$OUT/ride$1-3-moved.png F5=0.1 wait=1.5 shot=$OUT/ride$1-4-outside.png Shift_L=0.3 wait=2.5 shot=$OUT/ride$1-5-left.png"
+}
+
+# A boat on a pool, boarded from the shore and paddled forward for 3 s.
+check_ride() {
+  local k="cmd=fill+0+-61+2+8+-61+10+water cmd=summon+boat+2+-60+3 cmd=tp+Bridge+2+-60+1.2+facing+2+-60+3 wait=2.5 look=0,245 wait=0.5 mouse3=0.15"
+  ride_run "" "$k $(ride_tail "" w=3)"
+}
+
+# A minecart on a powered rail (a stone behind it launches it once the rail is powered), boarded and then launched.
+check_ridecart() {
+  local k="cmd=fill+0+-60+3+12+-60+3+golden_rail+[\"rail_direction\"=1] cmd=setblock+-1+-60+3+stone cmd=summon+minecart+0+-60+3"
+  k+=" cmd=tp+Bridge+0+-60+1.2+facing+0+-60+3 wait=2.5 look=0,170 wait=0.5 mouse3=0.15 wait=1 cmd=setblock+0+-61+3+redstone_block"
+  ride_run cart "$k $(ride_tail cart wait=3)"
+}
+
+# A tamed horse, saddled by a right-click with a saddle (the scene's hotbar slot 0), boarded and ridden forward for 2.5 s.
+check_ridehorse() {
+  local k="cmd=summon+horse+0+-60+3 cmd=event+entity+@e[type=horse]+minecraft:on_tame cmd=replaceitem+entity+Bridge+slot.hotbar+0+saddle"
+  k+=" cmd=tp+Bridge+0+-60+1.2+facing+0+-60+3 wait=2.5 look=0,140 wait=0.5 mouse3=0.15 wait=1.5 cmd=replaceitem+entity+Bridge+slot.hotbar+0+air wait=0.5 mouse3=0.15"
+  ride_run horse "$k $(ride_tail horse w=2.5)"
 }
 
 # place_skull <kind> <x>: hotbar slot 2 gets a skull of <kind>, placed on the wall at z 4 from 3.5 blocks away. BDS

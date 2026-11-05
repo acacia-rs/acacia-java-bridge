@@ -2,8 +2,6 @@
 //! simulates and sends `PlayerAuthInput`. The client predicts on its own and is teleported back only when it
 //! drifts from where acacia has the player.
 
-use std::collections::VecDeque;
-
 use acacia_bot::{
     Bot,
     proto::{Packet, RawPacket, packets::SetEntityMotion},
@@ -21,40 +19,19 @@ use azalea_protocol::{
     },
 };
 
-use crate::entities::PLAYER_ID;
-
-/// Blocks between the client and every recent simulated position before it is corrected. Java and Bedrock
-/// physics differ in small ways (jump arcs, step-ups); only real disagreement should snap the player.
-const DRIFT: f64 = 0.6;
-/// Jump arcs and surface bobbing have a different phase in Java and Bedrock (1 block apart is normal), so
-/// height counts for less than distance along the ground.
-const VERTICAL_WEIGHT: f64 = 0.3;
-/// Polls of positions kept on each side (1 s): acacia applies an input after the client predicts it (300 ms
-/// seen on a loaded box), so either can be ahead along the same path. A real desync is far from all of them.
-const HISTORY: usize = 20;
-/// Polls in a row the two must disagree before a correction.
-const SUSTAIN: u32 = 3;
+use crate::{drift::Drift, entities::PLAYER_ID};
 
 pub struct MovementSync {
     next_teleport: u32,
     /// A teleport the client hasn't accepted yet: its moves until then predate it.
     awaiting: Option<u32>,
     client: Option<Vec3>,
-    recent_client: VecDeque<Vec3>,
-    recent_simulated: VecDeque<Vec3>,
-    drifting: u32,
+    drift: Drift,
 }
 
 impl MovementSync {
     pub fn new() -> Self {
-        Self {
-            next_teleport: 1,
-            awaiting: None,
-            client: None,
-            recent_client: VecDeque::new(),
-            recent_simulated: VecDeque::new(),
-            drifting: 0,
-        }
+        Self { next_teleport: 1, awaiting: None, client: None, drift: Drift::default() }
     }
 
     /// Puts the client where acacia has the player, facing its way.
@@ -71,6 +48,7 @@ impl MovementSync {
     }
 
     pub fn inbound(&mut self, packet: &ServerboundGamePacket, bot: &mut Bot) {
+        // a seated client sends rotation only; its position is the vehicle's (`ride`)
         let accepted = match packet {
             ServerboundGamePacket::AcceptTeleportation(p) => {
                 if self.awaiting == Some(p.id) {
@@ -78,7 +56,7 @@ impl MovementSync {
                 }
                 return;
             }
-            _ => self.awaiting.is_none(),
+            _ => self.awaiting.is_none() && bot.vehicle().is_none(),
         };
         let Some(controls) = bot.controls() else {
             tracing::debug!(packet = packet.name(), "no physics yet: input dropped");
@@ -107,27 +85,25 @@ impl MovementSync {
         }
     }
 
-    /// A correction when the client has wandered off acacia's simulation.
+    /// A correction when the client has wandered off acacia's simulation. Nothing while seated: the vehicle's
+    /// position is `ride`'s to compare, and the player's own is not sent.
     pub fn poll(&mut self, bot: &Bot) -> Option<ClientboundGamePacket> {
         let simulated = simulated(bot);
-        push(&mut self.recent_simulated, simulated);
-        tracing::trace!(client = ?self.client.map(|c| (c.y, c.z)), simulated = ?(simulated.y, simulated.z), controls = ?bot.movement().map(|m| m.controls), awaiting = self.awaiting, "movement");
-        let client = self.client.filter(|_| self.awaiting.is_none())?;
-        push(&mut self.recent_client, client);
-        let gap = |p: Vec3, recent: &VecDeque<Vec3>| recent.iter().map(|q| separation(*q, p)).fold(f64::MAX, f64::min);
-        let err = gap(client, &self.recent_simulated).min(gap(simulated, &self.recent_client));
-        tracing::trace!(err, raw = client.distance_to(simulated), "movement error");
-        if err <= DRIFT {
-            self.drifting = 0;
+        self.drift.simulated(simulated);
+        if bot.vehicle().is_some() {
+            (self.client, self.awaiting) = (None, None);
+            self.drift.forget_client();
             return None;
         }
-        self.drifting += 1;
-        if self.drifting < SUSTAIN {
+        tracing::trace!(client = ?self.client.map(|c| (c.y, c.z)), simulated = ?(simulated.y, simulated.z), controls = ?bot.movement().map(|m| m.controls), awaiting = self.awaiting, "movement");
+        let client = self.client.filter(|_| self.awaiting.is_none())?;
+        let (err, correct) = self.drift.check(client, simulated);
+        tracing::trace!(err, raw = client.distance_to(simulated), "movement error");
+        if !correct {
             return None;
         }
         tracing::debug!(?client, ?simulated, "correcting drift");
-        (self.client, self.drifting) = (None, 0);
-        self.recent_client.clear();
+        self.client = None;
         Some(self.teleport(bot))
     }
 }
@@ -150,18 +126,6 @@ fn simulated(bot: &Bot) -> Vec3 {
     let p = bot.movement().and_then(|m| m.position());
     let [x, y, z] = p.map_or_else(|| { let p = &bot.state().player.position; [p.x, p.y, p.z] }, |p| [p[0], p[1], p[2]]);
     Vec3 { x: x.into(), y: y.into(), z: z.into() }
-}
-
-/// Distance with the vertical part scaled by `VERTICAL_WEIGHT`.
-fn separation(a: Vec3, b: Vec3) -> f64 {
-    (a.x - b.x).hypot(a.z - b.z).hypot((a.y - b.y) * VERTICAL_WEIGHT)
-}
-
-fn push(recent: &mut VecDeque<Vec3>, p: Vec3) {
-    if recent.len() == HISTORY {
-        recent.pop_front();
-    }
-    recent.push_back(p);
 }
 
 fn axis(positive: bool, negative: bool) -> f32 {

@@ -16,6 +16,7 @@ use crate::{
     inventory::InventorySync,
     maps::MapSync,
     players::PlayerListSync,
+    ride::{self, RideSync},
     status::{StatusSync, Tracker},
     time::TimeSync,
     vitals::VitalsSync,
@@ -25,6 +26,7 @@ pub struct LevelSync {
     center: (i32, i32),
     time: TimeSync,
     entities: EntitySync,
+    ride: RideSync,
     pub inventory: InventorySync,
     vitals: VitalsSync,
     combat: CombatSync,
@@ -47,6 +49,7 @@ impl LevelSync {
             center,
             time: TimeSync::new(&dimension::current(bot), registries)?,
             entities: EntitySync::new(registries),
+            ride: RideSync::default(),
             inventory: InventorySync::new(),
             vitals: VitalsSync::default(),
             combat: CombatSync::default(),
@@ -64,6 +67,11 @@ impl LevelSync {
 
     pub fn combat_inbound(&mut self, packet: &ServerboundGamePacket, bot: &mut Bot) -> bool {
         self.combat.inbound(packet, bot, &self.entities)
+    }
+
+    /// Whether `packet` asks the player to leave its vehicle.
+    pub fn ride_inbound(&mut self, packet: &ServerboundGamePacket, bot: &Bot) -> bool {
+        self.ride.inbound(packet, bot)
     }
 
     pub fn observe(&mut self, packet: &RawPacket) {
@@ -91,6 +99,7 @@ impl LevelSync {
         }
         out.extend(self.time.poll(bot));
         out.extend(self.entities.poll(bot, players));
+        out.extend(self.ride.poll(bot, &mut self.entities));
         out.extend(self.inventory.poll(bot));
         out.extend(self.vitals.poll(bot));
         out.extend(self.status.poll(bot, status));
@@ -101,7 +110,7 @@ impl LevelSync {
 }
 
 fn chunk_of(bot: &Bot) -> (i32, i32) {
-    let p = &bot.state().player.position;
+    let p = ride::position(bot);
     ((p.x.floor() as i32) >> 4, (p.z.floor() as i32) >> 4)
 }
 

@@ -72,6 +72,11 @@ pub async fn play(conn: GameConn, profile: GameProfile, mut bot: Bot, registries
         tokio::select! {
             packet = next_inbound(&mut backlog, &mut inbox) => {
                 let Some(packet) = packet.transpose().context("reading from the Java client")? else { break };
+                if level.ride_inbound(&packet, &bot) {
+                    if let Err(e) = bot.dismount().await {
+                        tracing::debug!(error = %e, "dismount refused");
+                    }
+                }
                 if let Some(action) = blocks::action(&packet) {
                     let ack = blocks::run(&mut bot, action, &mut inbox, &mut backlog).await;
                     // the changed blocks first: on the ack the client drops its prediction for what it was last sent

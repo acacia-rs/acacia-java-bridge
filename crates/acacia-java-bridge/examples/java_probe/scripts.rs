@@ -9,6 +9,7 @@ mod dims;
 mod ents;
 mod fx;
 mod paintings;
+mod rides;
 mod stations;
 mod status;
 use containers::{ANVIL, CARTOGRAPHY, ENCHANT, GRIND, ITEMS, LOOM, RENAME, SMITH, STONECUT};
@@ -111,6 +112,10 @@ pub fn script(name: Option<&str>) -> Script {
         Some("skulls") => ents::SKULLS,
         Some("hanging") => ents::HANGING,
         Some("chips") => ents::CHIPS,
+        Some("rideboat") => rides::BOAT,
+        Some("ridecart") => rides::CART,
+        Some("ridehorse") => rides::HORSE,
+        Some("ridepig") => rides::PIG,
         Some("mobs") => MOBS,
         Some("items") => ITEMS,
         Some("anvil") => ANVIL,
