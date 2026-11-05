@@ -29,6 +29,15 @@ pub fn show(stack: &azalea_inventory::ItemStack) -> String {
     if let Some(azalea_inventory::components::PotionContents { potion: Some(potion), .. }) = patch.get() {
         out += &format!(" potion={potion}");
     }
+    if let Some(azalea_inventory::components::Trim { material, pattern }) = patch.get() {
+        out += &format!(" trim=(material {}, pattern {})", azalea_registry::DataRegistry::protocol_id(material), azalea_registry::DataRegistry::protocol_id(pattern));
+    }
+    if let Some(book) = patch.get::<azalea_inventory::components::WritableBookContent>() {
+        out += &format!(" book_pages={:?}", book.pages.iter().map(|p| &p.raw).collect::<Vec<_>>());
+    }
+    if let Some(book) = patch.get::<azalea_inventory::components::WrittenBookContent>() {
+        out += &format!(" written title={:?} author={:?} pages={:?}", book.title.raw, book.author, book.pages.iter().map(|p| p.raw.to_string()).collect::<Vec<_>>());
+    }
     out
 }
 
@@ -38,8 +47,8 @@ pub fn offers(p: &azalea_protocol::packets::game::c_merchant_offers::Clientbound
     for o in &p.offers {
         let b = o.cost_b.as_ref().map(|b| format!(" + {:?} x{}", b.item, b.count)).unwrap_or_default();
         lines.push(format!(
-            "  {:?} x{}{b} -> {} uses {}/{} xp {} out_of_stock {}",
-            o.base_cost_a.item, o.base_cost_a.count, show(&o.result), o.uses, o.max_uses, o.xp, o.out_of_stock
+            "  {:?} x{} ({} components){b} -> {} uses {}/{} xp {} out_of_stock {}",
+            o.base_cost_a.item, o.base_cost_a.count, o.base_cost_a.components.expected.len(), show(&o.result), o.uses, o.max_uses, o.xp, o.out_of_stock
         ));
     }
     lines

@@ -1,8 +1,7 @@
 //! The Java level the client holds: its opening packets (`Login`) and every replacement of it (`Respawn`).
 
-use acacia_bot::{Bot, proto::types::GameMode as BedrockGameMode};
+use acacia_bot::Bot;
 use anyhow::anyhow;
-use azalea_core::game_type::GameMode;
 use azalea_registry::identifier::Identifier;
 
 use super::{
@@ -89,7 +88,7 @@ pub fn spawn_info(bot: &Bot, registries: &Registries, status: &Tracker) -> anyho
         dimension_type: dimension::kind(&dim, registries)?,
         dimension: dimension::identifier(&dim),
         seed: 0,
-        game_type: game_mode(&bot.state().player.game_mode),
+        game_type: crate::vitals::game_mode(&bot.state().player.game_mode),
         previous_game_type: OptionalGameMode(None),
         is_debug: false,
         // Java darkens the sky below the horizon (sea level, or the floor when flat); Bedrock never does
@@ -98,15 +97,4 @@ pub fn spawn_info(bot: &Bot, registries: &Registries, status: &Tracker) -> anyho
         portal_cooldown: 0,
         sea_level: dimension::sea_level(&dim),
     })
-}
-
-fn game_mode(mode: &BedrockGameMode) -> GameMode {
-    match mode {
-        BedrockGameMode::Creative => GameMode::Creative,
-        BedrockGameMode::Adventure => GameMode::Adventure,
-        BedrockGameMode::Spectator | BedrockGameMode::SurvivalSpectator | BedrockGameMode::CreativeSpectator => {
-            GameMode::Spectator
-        }
-        _ => GameMode::Survival,
-    }
 }

@@ -11,8 +11,8 @@ use azalea_protocol::packets::game::s_container_click::ServerboundContainerClick
 
 use super::{
     layout::Layout,
-    merchant,
     station::{Picks, Station},
+    trade_take,
 };
 
 /// Java's slot number for a click outside the window.
@@ -121,6 +121,14 @@ fn cursor_free(bot: &Bot) -> bool {
     SlotRef::Cursor.stack(bot.state()).is_none_or(|s| s.is_empty())
 }
 
+/// The cursor stack into the first empty main slot (hotbar first), where a shift-clicked result lands.
+async fn cursor_to_inventory(bot: &mut Bot) -> Result<(), ActionError> {
+    let Some(held) = SlotRef::Cursor.stack(bot.state()).filter(|s| !s.is_empty()).map(|s| s.count) else { return Ok(()) };
+    let free = (0..36u8).map(SlotRef::Main).find(|slot| slot.stack(bot.state()).is_none_or(|s| s.is_empty()));
+    let slot = free.ok_or_else(|| ActionError::NotPossible("no free inventory slot".into()))?;
+    bot.move_item(SlotRef::Cursor, slot, u8::try_from(held).unwrap_or(u8::MAX)).await
+}
+
 async fn take(bot: &mut Bot, station: Station, picks: &Picks, all: bool) -> Result<(), ActionError> {
     let gone = || ActionError::NotPossible("the choice is gone".into());
     match station {
@@ -130,9 +138,11 @@ async fn take(bot: &mut Bot, station: Station, picks: &Picks, all: bool) -> Resu
         }
         Station::Loom => {
             let pattern = picks.selected.and_then(|i| bot.loom_choices().get(i).copied()).ok_or_else(gone)?;
-            bot.take_loom(pattern).await
+            bot.take_loom(pattern).await?;
+            // acacia's loom take always lands on the cursor; a shift-click wants the inventory
+            if all { cursor_to_inventory(bot).await } else { Ok(()) }
         }
-        Station::Trade => merchant::take(bot, picks.selected.ok_or_else(gone)?, all).await,
+        Station::Trade => trade_take::take(bot, picks.selected.ok_or_else(gone)?, all, picks.tagged).await,
         _ => bot.take_station_result(all, picks.rename.as_deref()).await,
     }
 }
@@ -170,7 +180,7 @@ pub async fn run(bot: &mut Bot, m: Move) -> Result<(), ActionError> {
         Move::Craft { times, to_cursor } => bot.craft_grid(times, to_cursor).await.map(|_| ()),
         Move::Take { station, picks, all } => take(bot, station, &picks, all).await,
         Move::Enchant(option) => bot.take_enchant(option).await,
-        Move::SelectTrade(offer) => merchant::select(bot, offer).await,
+        Move::SelectTrade(offer) => trade_take::select(bot, offer).await,
         Move::Beacon { primary, secondary } => bot.take_beacon(primary, secondary).await,
         Move::Fill { station, from } => {
             let Some(stack) = from.stack(bot.state()).filter(|s| !s.is_empty()) else { return Ok(()) };
