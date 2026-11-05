@@ -18,6 +18,10 @@ const OUTSIDE: i16 = -999;
 /// Java's Swap button for the offhand key; 0-8 are the hotbar keys.
 const OFFHAND_KEY: u8 = 40;
 
+/// Crafts one ctrl-drop on a result slot makes at most (a stack of the ingredient).
+const MAX_DROPS: u8 = 64;
+
+#[derive(Clone)]
 pub enum Move {
     Click(SlotRef, Click),
     DropCursor { one: bool },
@@ -33,6 +37,9 @@ pub enum Move {
     Enchant(usize),
     /// A number key on a result: the result onto the cursor, then into that hotbar slot if it is empty.
     ResultTo(Box<Move>, SlotRef),
+    /// The drop key on a result: the result onto the cursor and out of the inventory; `all` (ctrl) repeats while it
+    /// can.
+    ResultDrop { take: Box<Move>, all: bool },
     /// A shift-click on an inventory stack: into the station's input slot it fits.
     Fill { station: Station, from: SlotRef },
 }
@@ -48,21 +55,7 @@ pub struct Drag {
 pub fn parse(click: &ServerboundContainerClick, layout: Layout, drag: &mut Drag, picks: Picks) -> Option<Move> {
     let target = layout.slot(click.slot_num);
     if layout.result() == Some(click.slot_num) {
-        let (times, to_cursor, key) = match (click.click_type, click.button_num) {
-            (ClickType::Pickup, _) => (1, true, None),
-            (ClickType::QuickMove, _) => (u8::MAX, false, None),
-            (ClickType::Swap, n @ 0..=8) => (1, true, Some(SlotRef::Main(n))),
-            // TODO: drops and drags on the result
-            _ => return None,
-        };
-        let take = match layout {
-            Layout::Station(station) => Move::Take { station, picks, all: !to_cursor },
-            _ => Move::Craft { times, to_cursor },
-        };
-        return Some(match key {
-            Some(key) => Move::ResultTo(Box::new(take), key),
-            None => take,
-        });
+        return result_move(click, layout, picks);
     }
     match click.click_type {
         ClickType::Pickup if click.slot_num == OUTSIDE => Some(Move::DropCursor { one: click.button_num == 1 }),
@@ -100,6 +93,28 @@ pub fn parse(click: &ServerboundContainerClick, layout: Layout, drag: &mut Drag,
     }
 }
 
+/// A click on a result slot. Nothing can be put or dragged into it and a double-click does not gather from it, so
+/// those (and the middle click) make no move.
+fn result_move(click: &ServerboundContainerClick, layout: Layout, picks: Picks) -> Option<Move> {
+    let once = |to_cursor: bool| match layout {
+        Layout::Station(station) => Move::Take { station, picks: picks.clone(), all: !to_cursor },
+        _ => Move::Craft { times: if to_cursor { 1 } else { u8::MAX }, to_cursor },
+    };
+    let to = |key| Some(Move::ResultTo(Box::new(once(true)), key));
+    match (click.click_type, click.button_num) {
+        (ClickType::Pickup, _) => Some(once(true)),
+        (ClickType::QuickMove, _) => Some(once(false)),
+        (ClickType::Swap, n @ 0..=8) => to(SlotRef::Main(n)),
+        (ClickType::Swap, OFFHAND_KEY) => to(SlotRef::Offhand),
+        (ClickType::Throw, button) => Some(Move::ResultDrop { take: Box::new(once(true)), all: button == 1 }),
+        _ => None,
+    }
+}
+
+fn cursor_free(bot: &Bot) -> bool {
+    SlotRef::Cursor.stack(bot.state()).is_none_or(|s| s.is_empty())
+}
+
 async fn take(bot: &mut Bot, station: Station, picks: &Picks, all: bool) -> Result<(), ActionError> {
     let gone = || ActionError::NotPossible("the choice is gone".into());
     match station {
@@ -119,13 +134,30 @@ pub async fn run(bot: &mut Bot, m: Move) -> Result<(), ActionError> {
     match m {
         Move::ResultTo(take, key) => {
             let free = key.stack(bot.state()).is_none_or(|s| s.is_empty());
-            let cursor_free = SlotRef::Cursor.stack(bot.state()).is_none_or(|s| s.is_empty());
-            if !(free && cursor_free) {
+            if !(free && cursor_free(bot)) {
                 return Ok(());
             }
             Box::pin(run(bot, *take)).await?;
             let held = SlotRef::Cursor.stack(bot.state()).map_or(0, |s| s.count);
             bot.move_item(SlotRef::Cursor, key, u8::try_from(held).unwrap_or(u8::MAX)).await
+        }
+        Move::ResultDrop { take, all } => {
+            if !cursor_free(bot) {
+                return Ok(());
+            }
+            for round in 0..if all { MAX_DROPS } else { 1 } {
+                let taken = Box::pin(run(bot, (*take).clone())).await;
+                if round == 0 {
+                    taken?;
+                } else if taken.is_err() {
+                    break;
+                }
+                if cursor_free(bot) {
+                    break;
+                }
+                bot.drop_cursor(false).await?;
+            }
+            Ok(())
         }
         Move::Click(slot, click) => bot.click_slot(slot, click).await,
         Move::Craft { times, to_cursor } => bot.craft_grid(times, to_cursor).await.map(|_| ()),
@@ -156,5 +188,43 @@ pub async fn run(bot: &mut Bot, m: Move) -> Result<(), ActionError> {
             }
             Ok(())
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use azalea_protocol::packets::game::s_container_click::HashedStack;
+
+    use super::*;
+
+    fn on_result(click_type: ClickType, button_num: u8) -> Option<Move> {
+        let click = ServerboundContainerClick {
+            container_id: 0,
+            state_id: 0,
+            slot_num: 0,
+            button_num,
+            click_type,
+            changed_slots: Default::default(),
+            carried_item: HashedStack(None),
+        };
+        parse(&click, Layout::Player, &mut Drag::default(), Picks::default())
+    }
+
+    #[test]
+    fn drop_key_on_a_result_drops_the_craft() {
+        assert!(matches!(on_result(ClickType::Throw, 0), Some(Move::ResultDrop { all: false, .. })));
+        assert!(matches!(on_result(ClickType::Throw, 1), Some(Move::ResultDrop { all: true, .. })));
+    }
+
+    #[test]
+    fn offhand_key_takes_the_result_into_the_offhand() {
+        assert!(matches!(on_result(ClickType::Swap, OFFHAND_KEY), Some(Move::ResultTo(_, SlotRef::Offhand))));
+    }
+
+    #[test]
+    fn nothing_is_placed_or_gathered_on_a_result() {
+        assert!(on_result(ClickType::PickupAll, 0).is_none());
+        assert!(on_result(ClickType::QuickCraft, 1).is_none());
+        assert!(on_result(ClickType::Clone, 2).is_none());
     }
 }

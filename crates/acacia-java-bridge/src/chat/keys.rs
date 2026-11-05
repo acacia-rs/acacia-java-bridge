@@ -5,6 +5,8 @@
 #[derive(Debug, PartialEq)]
 pub enum Plan {
     Literal(String),
+    /// Parts shown one after the other.
+    Seq(Vec<Plan>),
     Translate { key: String, args: Vec<Plan>, fallback: String },
 }
 
@@ -13,6 +15,7 @@ const REMAPS: &[(&str, &str, &[usize])] = &[
     ("commands.give.success", "commands.give.success.single", &[1, 0, 2]),
     ("commands.kill.successful", "commands.kill.success.single", &[0]),
     ("commands.tp.success", "commands.teleport.success.entity.single", &[0, 1]),
+    ("commands.tp.success.coordinates", "commands.teleport.success.location.single", &[0, 1, 2, 3]),
     ("commands.weather.clear", "commands.weather.set.clear", &[]),
     ("commands.weather.rain", "commands.weather.set.rain", &[]),
     ("commands.weather.thunder", "commands.weather.set.thunder", &[]),
@@ -32,6 +35,14 @@ const SAME: &[&str] = &[
     "commands.gamemode.success.other",
     "commands.message.display.incoming",
     "commands.message.display.outgoing",
+    "gameMode.changed",
+];
+
+/// Messages to the target of a command that Java never shows: our own wording over Bedrock's parameter order
+/// (`%1` is the first parameter).
+const PHRASES: &[(&str, &str)] = &[
+    ("commands.give.successRecipient", "You were given %2 %1"),
+    ("commands.tp.successVictim", "You were teleported to %1"),
 ];
 
 const SAME_PREFIXES: &[&str] = &["death.", "multiplayer.player.", "chat.type."];
@@ -52,15 +63,36 @@ const COLOUR_CODES: &[(char, char)] = &[
     ('v', '6'),
 ];
 
-/// Bedrock sometimes sends a bare key as plain text (`commands.give.successRecipient` as a Raw line).
-pub fn is_key(text: &str) -> bool {
-    text.contains('.') && text.chars().all(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '_')) && !text.ends_with('.')
+/// `%s` (in order) and `%1`..`%9` (by position) filled from `params`; a `%key` parameter reads as its key words.
+fn fill(template: &str, params: &[String]) -> String {
+    let text = |p: Option<&String>| p.map_or_else(String::new, |p| p.strip_prefix('%').map_or_else(|| p.clone(), |k| readable(k, &[])));
+    let (mut out, mut next, mut chars) = (String::new(), 0, template.chars().peekable());
+    while let Some(c) = chars.next() {
+        match (c, chars.peek().copied()) {
+            ('%', Some('s')) => {
+                chars.next();
+                out.push_str(&text(params.get(next)));
+                next += 1;
+            }
+            ('%', Some(d @ '1'..='9')) => {
+                chars.next();
+                out.push_str(&text(params.get(d as usize - '1' as usize)));
+            }
+            _ => out.push(c),
+        }
+    }
+    out
 }
 
+/// What a Bedrock translation (a `Translation` text, a command output line or a rawtext `translate`) shows in Java.
+/// A key with spaces is a plain template (server plugins), not a Bedrock key.
 pub fn plan(key: &str, params: &[String]) -> Plan {
-    let key = key.trim_start_matches('%');
     if key.contains(char::is_whitespace) {
-        return Plan::Literal(java_colours(key));
+        return Plan::Literal(java_colours(&fill(key, params)));
+    }
+    let key = key.trim_start_matches('%');
+    if let Some((_, template)) = PHRASES.iter().find(|(k, _)| *k == key) {
+        return Plan::Literal(java_colours(&fill(template, params)));
     }
     let fallback = readable(key, params);
     if let Some((_, java, order)) = REMAPS.iter().find(|(bedrock, ..)| *bedrock == key) {
@@ -77,6 +109,7 @@ pub fn plan(key: &str, params: &[String]) -> Plan {
 /// A parameter is text, or a `%key` naming something Java knows (entity, item, block, game mode).
 fn param(p: &str) -> Plan {
     let Some(key) = p.strip_prefix('%') else { return Plan::Literal(java_colours(p)) };
+    let key = key.strip_prefix("createWorldScreen.").unwrap_or(key);
     let java = name_key(key, "entity.", "entity.minecraft.")
         .or_else(|| name_key(key, "item.", "item.minecraft."))
         .or_else(|| name_key(key, "tile.", "block.minecraft."))
@@ -172,21 +205,33 @@ mod tests {
 
     #[test]
     fn unknown_key_is_readable_text() {
-        assert_eq!(plan("commands.give.successRecipient", &s(&["Diamond", "3"])), lit("Give success recipient: Diamond, 3"));
+        assert_eq!(plan("commands.give.successThing", &s(&["Diamond", "3"])), lit("Give success thing: Diamond, 3"));
         assert_eq!(plan("commands.foo.bar", &[]), lit("Foo bar"));
         assert_eq!(plan("single", &s(&["a"])), lit("a"));
     }
 
     #[test]
-    fn bare_keys_are_recognised() {
-        assert!(is_key("commands.give.successRecipient"));
-        assert!(!is_key("Hello world."));
-        assert!(!is_key("hi"));
+    fn recipient_message_has_our_own_wording() {
+        assert_eq!(plan("commands.give.successRecipient", &s(&["Diamond", "3"])), lit("You were given 3 Diamond"));
     }
 
     #[test]
-    fn spaced_text_is_literal() {
+    fn game_mode_param_maps_to_javas_key() {
+        let Plan::Translate { args, .. } = plan("gameMode.changed", &s(&["%createWorldScreen.gameMode.creative"])) else { panic!() };
+        let Plan::Translate { key, .. } = &args[0] else { panic!() };
+        assert_eq!(key, "gameMode.creative");
+    }
+
+    #[test]
+    fn teleport_coordinates_use_javas_key() {
+        let Plan::Translate { key, args, .. } = plan("commands.tp.success.coordinates", &s(&["Bridge", "1", "2", "3"])) else { panic!() };
+        assert_eq!((key.as_str(), args.len()), ("commands.teleport.success.location.single", 4));
+    }
+
+    #[test]
+    fn spaced_text_is_a_filled_template() {
         assert_eq!(plan("Hello world", &[]), lit("Hello world"));
+        assert_eq!(plan("%s joined, %s left", &s(&["A", "B"])), lit("A joined, B left"));
     }
 
     #[test]

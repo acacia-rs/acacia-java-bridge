@@ -6,7 +6,7 @@ use azalea_protocol::simdnbt::owned::{NbtCompound, NbtList};
 use super::blockentity::DYES;
 
 /// Bedrock pattern code → Java banner pattern id.
-const PATTERNS: [(&str, &str); 38] = [
+pub(crate) const PATTERNS: [(&str, &str); 38] = [
     ("b", "base"),
     ("bs", "stripe_bottom"),
     ("ts", "stripe_top"),
@@ -47,19 +47,29 @@ const PATTERNS: [(&str, &str); 38] = [
     ("flw", "flow"),
 ];
 
+/// The `Patterns` list of a banner's NBT (block entity or item) as (Java pattern name, Java dye id) pairs; Bedrock's
+/// dye numbering runs black to white, Java's white to black.
+pub(crate) fn layers(nbt: &Value) -> Vec<(&'static str, usize)> {
+    let Some(Value::List(list)) = nbt.get("Patterns") else { return Vec::new() };
+    list.items
+        .iter()
+        .filter_map(|layer| {
+            let (Some(Value::String(code)), Some(Value::Int(color))) = (layer.get("Pattern"), layer.get("Color")) else { return None };
+            let (_, pattern) = PATTERNS.iter().find(|(c, _)| *c == &**code)?;
+            let dye = 15usize.checked_sub(usize::try_from(*color).ok()?)?;
+            Some((*pattern, dye))
+        })
+        .collect()
+}
+
 /// The base colour is in the block (see acacia-anvil's `blockentity`); only the layers are data.
 pub fn tag(be: &Value) -> NbtCompound {
     let mut layers = Vec::new();
-    if let Some(Value::List(list)) = be.get("Patterns") {
-        for layer in &list.items {
-            let (Some(Value::String(code)), Some(Value::Int(color))) = (layer.get("Pattern"), layer.get("Color")) else { continue };
-            let Some((_, pattern)) = PATTERNS.iter().find(|(c, _)| *c == &**code) else { continue };
-            let Some((dye, _)) = DYES.get(15usize.wrapping_sub(*color as usize)) else { continue };
-            let mut entry = NbtCompound::new();
-            entry.insert("pattern", format!("minecraft:{pattern}").as_str());
-            entry.insert("color", *dye);
-            layers.push(entry);
-        }
+    for (pattern, dye) in self::layers(be) {
+        let mut entry = NbtCompound::new();
+        entry.insert("pattern", format!("minecraft:{pattern}").as_str());
+        entry.insert("color", DYES[dye].0);
+        layers.push(entry);
     }
     let mut tag = NbtCompound::new();
     if !layers.is_empty() {

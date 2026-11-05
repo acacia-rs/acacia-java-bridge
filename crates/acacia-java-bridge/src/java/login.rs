@@ -52,7 +52,7 @@ async fn answer_status(mut conn: StatusConn) -> anyhow::Result<()> {
                     favicon: None,
                     players: Players { max: 1, online: 0, sample: Vec::new() },
                     version: Version { name: VERSION_NAME.to_owned(), protocol: PROTOCOL_VERSION },
-                    enforces_secure_chat: Some(false),
+                    enforces_secure_chat: Some(true),
                 })
                 .await?;
             }

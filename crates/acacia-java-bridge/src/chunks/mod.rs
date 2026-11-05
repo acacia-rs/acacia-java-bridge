@@ -2,7 +2,7 @@
 //! Two halves: [`ChunkFeed`] converts changed columns on the play loop (it needs the bot), and a worker thread
 //! fixes up, lights and encodes them, since a column depends on its 3×3 and that work takes seconds in bulk.
 
-mod banner;
+pub(crate) mod banner;
 mod blockentity;
 mod diff;
 mod encode;

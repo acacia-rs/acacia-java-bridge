@@ -155,8 +155,15 @@ fn enchanting_properties(bot: &Bot) -> Vec<(u16, u16)> {
         props.push((4 + i as u16, clue.map_or(u16::MAX, |(id, _)| id as u16)));
         props.push((7 + i as u16, clue.map_or(u16::MAX, |(_, level)| u16::from(level))));
     }
-    props.push((3, 0));
+    props.push((3, enchant_seed(&bot.enchant_names())));
     props
+}
+
+/// Java draws the galactic text on the options from the table's seed; Bedrock sends the words themselves, so the
+/// seed is a hash of them (16 bits: a window property is a short). The same options give the same text.
+fn enchant_seed(names: &[String]) -> u16 {
+    let hash = names.iter().flat_map(|n| n.bytes().chain([0])).fold(0x811c_9dc5u32, |h, b| (h ^ u32::from(b)).wrapping_mul(0x0100_0193));
+    ((hash >> 16) ^ hash) as u16
 }
 
 #[cfg(test)]
@@ -179,6 +186,13 @@ mod tests {
         assert_eq!(Station::Smithing.slot(1), Some(SlotRef::Ui(ui::SMITHING_INPUT)));
         assert_eq!(Station::Smithing.result(), Some(3));
         assert_eq!(Station::Smithing.len(), 40);
+    }
+
+    #[test]
+    fn enchant_seed_follows_the_option_words() {
+        let a = vec!["abc".to_owned(), "def".to_owned()];
+        assert_eq!(enchant_seed(&a), enchant_seed(&a.clone()));
+        assert_ne!(enchant_seed(&a), enchant_seed(&["abc".to_owned(), "deg".to_owned()]));
     }
 
     #[test]

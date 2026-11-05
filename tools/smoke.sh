@@ -30,5 +30,5 @@ exec bash "$POOL" run bash -c '
   phase probe "$t"
   scene_stop "$out"
   kill $bridge 2>/dev/null; wait $bridge 2>/dev/null
-  echo "--- bridge stderr (tail)"; tail -n 15 "$out.err" | cut -c1-300
+  echo "--- bridge stderr (tail)"; tail -n "${BRIDGE_LOG_LINES:-15}" "$out.err" | cut -c1-"${BRIDGE_LOG_WIDTH:-300}"
 ' _ "$R" "${1:-5}"
