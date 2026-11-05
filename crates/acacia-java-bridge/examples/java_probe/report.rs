@@ -113,7 +113,7 @@ pub fn particle_frame(id: u32, frame: &[u8]) -> Option<String> {
     let mut c = std::io::Cursor::new(frame);
     let parsed = (|| -> Option<String> {
         let _: u32 = AzBufVar::azalea_read_var(&mut c).ok()?;
-        let particle = azalea_entity::particle::Particle::azalea_read(&mut c).ok()?;
+        let particle = particle_options(&mut c)?;
         let _ = (bool::azalea_read(&mut c).ok()?, bool::azalea_read(&mut c).ok()?);
         let pos = [f64::azalea_read(&mut c).ok()?, f64::azalea_read(&mut c).ok()?, f64::azalea_read(&mut c).ok()?];
         for _ in 0..6 {
@@ -129,6 +129,39 @@ pub fn particle_frame(id: u32, frame: &[u8]) -> Option<String> {
         Some(line) => format!("BAD level_particles frame, {left} bytes left: {line}"),
         None => "BAD level_particles frame: does not parse".to_owned(),
     })
+}
+
+/// A particle id and its options as vanilla 26.3's `ParticleTypes` stream codecs lay them out (javap), independent
+/// of azalea's `Particle` enum, whose options are missing or ordered differently for some kinds. Returns the kind
+/// (and what the options held) or `None` when the bytes run out.
+fn particle_options(c: &mut std::io::Cursor<&[u8]>) -> Option<String> {
+    use azalea_buf::{AzBuf, AzBufVar};
+    use azalea_registry::{Registry, builtin::ParticleKind as K};
+    let int = |c: &mut std::io::Cursor<&[u8]>| i32::azalea_read(c).ok();
+    let float = |c: &mut std::io::Cursor<&[u8]>| f32::azalea_read(c).ok();
+    let var = |c: &mut std::io::Cursor<&[u8]>| u32::azalea_read_var(c).ok();
+    let kind = K::from_u32(var(c)?)?;
+    let detail = match kind {
+        K::Block | K::BlockMarker | K::FallingDust | K::DustPillar | K::BlockCrumble => format!("state {}", var(c)?),
+        K::Dust => format!("rgb {:06x} scale {}", int(c)? & 0xFFFFFF, float(c)?),
+        K::DustColorTransition => format!("rgb {:06x} to {:06x} scale {}", int(c)? & 0xFFFFFF, int(c)? & 0xFFFFFF, float(c)?),
+        K::EntityEffect | K::TintedLeaves | K::Flash => format!("argb {:08x}", int(c)?),
+        K::Effect | K::InstantEffect => format!("argb {:08x} power {}", int(c)?, float(c)?),
+        K::DragonBreath | K::SculkCharge => format!("float {}", float(c)?),
+        K::Shriek => format!("delay {}", var(c)?),
+        K::Geyser | K::GeyserPlume => format!("water {}", int(c)?),
+        K::GeyserBase | K::GeyserPoof => format!("water {} impulse {}", int(c)?, float(c)?),
+        K::Trail => format!("target {:?} argb {:08x} ticks {}", [f64::azalea_read(c).ok()?, f64::azalea_read(c).ok()?, f64::azalea_read(c).ok()?], int(c)?, var(c)?),
+        // ItemStackTemplate: item, count, then the component patch (added, removed)
+        K::Item => format!("item {} x{} patch +{} -{}", var(c)?, var(c)?, var(c)?, var(c)?),
+        // PositionSource: type 0 block (a packed position), 1 entity (id, y offset); then the arrival ticks
+        K::Vibration => match var(c)? {
+            0 => format!("block {} in {}", i64::azalea_read(c).ok()?, var(c)?),
+            _ => format!("entity {} +{} in {}", var(c)?, float(c)?, var(c)?),
+        },
+        _ => String::new(),
+    };
+    Some(format!("{kind:?} {detail}").trim_end().to_owned())
 }
 
 fn spawn_line(what: &str, c: &mut std::io::Cursor<&[u8]>) -> Option<String> {

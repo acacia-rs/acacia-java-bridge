@@ -234,7 +234,11 @@ async fn main() -> anyhow::Result<()> {
                 }
             }
             ClientboundGamePacket::ForgetLevelChunk(p) => {
-                (loaded.remove(&(p.pos.x, p.pos.z)), loading.forget((p.pos.x, p.pos.z)));
+                // azalea reads the packed long correctly, so this catches a bridge that packed it wrongly
+                if !loaded.remove(&(p.pos.x, p.pos.z)) {
+                    println!("BAD forget_level_chunk of a chunk never sent: ({}, {})", p.pos.x, p.pos.z);
+                }
+                loading.forget((p.pos.x, p.pos.z));
             }
             ClientboundGamePacket::GameEvent(p) if p.event == EventType::WaitForLevelChunks => loading.wait_event(),
             ClientboundGamePacket::AddEntity(p) => {
