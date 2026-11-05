@@ -1,4 +1,5 @@
-//! Falling blocks: Bedrock keeps the block's runtime id in `Variant`; Java wants its state id as the spawn data.
+//! Falling blocks: Bedrock keeps the block's network id (a hash on BDS) in `Variant`; Java wants its state id as the
+//! spawn data.
 
 use std::sync::Arc;
 
@@ -15,7 +16,9 @@ impl FallingBlocks {
     /// The Java state of the falling block `e`, air when the world or the id is unknown.
     pub fn state(&mut self, bot: &Bot, e: &Entity) -> i32 {
         let Some(world) = bot.world().and_then(|w| w.view()).map(|v| v.world().clone()) else { return 0 };
-        let Ok(runtime_id) = u32::try_from(e.metadata.int(Key::Variant)) else { return 0 };
+        // BDS sends the block's network hash (a signed 32-bit wrap); a server without hashed ids sends the runtime id
+        let variant = e.metadata.int(Key::Variant) as u32;
+        let runtime_id = world.registry().runtime_id_from_hash(variant).unwrap_or(variant);
         if self.map.as_ref().is_none_or(|(w, _)| !Arc::ptr_eq(w, &world)) {
             let map = StateMap::new(world.registry());
             self.map = Some((world, map));

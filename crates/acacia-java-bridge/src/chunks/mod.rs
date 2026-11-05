@@ -9,6 +9,7 @@ mod encode;
 mod feed;
 mod heightmap;
 mod light;
+mod skull;
 mod watch;
 mod worker;
 

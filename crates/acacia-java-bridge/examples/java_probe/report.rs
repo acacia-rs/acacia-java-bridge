@@ -22,6 +22,15 @@ pub fn show(stack: &azalea_inventory::ItemStack) -> String {
     out
 }
 
+/// `spawn <id> <type> data <n> at <pos>`; a falling block's data is also named as the block state it is.
+pub fn added(p: &azalea_protocol::packets::game::c_add_entity::ClientboundAddEntity) -> String {
+    let mut line = format!("spawn {} {:?} data {} at {:?}", p.id.0, p.entity_type, p.data, p.position);
+    if matches!(p.entity_type, azalea_registry::builtin::EntityKind::FallingBlock) {
+        line += &format!(" = {:?}", azalea_block::BlockState::try_from(p.data as u32));
+    }
+    line
+}
+
 /// One line for each sound, particle and level-event packet; `None` for any other.
 pub fn effect(packet: &azalea_protocol::packets::game::ClientboundGamePacket) -> Option<String> {
     use azalea_protocol::packets::game::ClientboundGamePacket as P;

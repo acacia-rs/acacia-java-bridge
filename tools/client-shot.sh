@@ -46,7 +46,7 @@ exec flock -o "${HEAVY_LOCK:-/tmp/acacia-java-bridge-heavy.lock}" bash "$POOL" r
     kill -9 -- -$client 2>/dev/null; kill $xvfb
     echo "--- client log (filtered)"
     grep -E "ERROR|Exception|Disconnect|disconnect|Connecting|kicked|lost connection" "$repo/mod/run/logs/latest.log" | cut -c1-300 | head -20
-    tail -n 5 "$out.client" | cut -c1-300
+    tail -n "${CLIENT_LOG_LINES:-5}" "$out.client" | cut -c1-300
   fi
   [ -z "$BDS_GREP" ] || { echo "--- bds log"; grep -E "$BDS_GREP" "$BDS_DIR/bds.log" | cut -c1-200 | tail -n 20; }
   scene_stop "$out"

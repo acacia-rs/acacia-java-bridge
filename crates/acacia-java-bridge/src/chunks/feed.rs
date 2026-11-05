@@ -16,7 +16,7 @@ use acacia_anvil::{
 use acacia_bot::Bot;
 use acacia_world::{ChunkChange, World};
 
-use super::{Batch, Converted, Epoch, Pos, Update, blockentity, watch::Watch};
+use super::{Batch, Converted, Epoch, Pos, Update, blockentity, skull, watch::Watch};
 
 /// Columns converted per poll: conversion runs on the play loop, which must keep ticking the bot.
 const MAX_COLUMNS_PER_POLL: usize = 4;
@@ -86,6 +86,7 @@ impl ChunkFeed {
                 let bes: Vec<_> =
                     bot.state().block_entities.iter().filter(|(p, _)| (p[0] >> 4, p[2] >> 4) == pos).map(|(p, n)| (*p, &n.value)).collect();
                 anvil_blockentity::apply(&mut col, bes.iter().copied(), world.registry(), &converter.map, &mut self.buf);
+                skull::retype(&mut col, bes.iter().copied(), &mut self.buf);
                 let entities = blockentity::convert(&col, bes);
                 Converted { col, entities }
             });

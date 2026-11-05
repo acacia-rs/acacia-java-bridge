@@ -13,6 +13,12 @@ async fn main() -> anyhow::Result<()> {
     let client = Client::builder(&server).offline(&name);
     let mut bot = Bot::connect(client, BotConfig { physics: true, ..BotConfig::default() }).await?;
     bot.wait_ticks(20).await?;
+    // WALKER_DIG=x,y,z: break that block first, so the server sends the other player's dig particles
+    if let Some(target) = std::env::var("WALKER_DIG").ok().and_then(|s| s.split(',').map(|c| c.parse().ok()).collect::<Option<Vec<i32>>>()) {
+        bot.wait_ticks(160).await?;
+        let result = bot.break_block([target[0], target[1], target[2]]).await;
+        eprintln!("walker dig {target:?}: {result:?}");
+    }
     for corner in CORNERS.iter().cycle() {
         if let Err(e) = bot.goto(Goal::Block(*corner)).await {
             eprintln!("walker: {e:?}");

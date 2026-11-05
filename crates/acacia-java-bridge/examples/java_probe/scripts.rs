@@ -3,6 +3,7 @@
 use azalea_inventory::operations::ClickType;
 
 mod dims;
+mod ents;
 mod fx;
 use dims::{DIE, DIM, END, END_EXIT};
 
@@ -16,6 +17,8 @@ pub enum Step {
     Break([i32; 3]),
     /// Right-click the centre of the top face.
     Use([i32; 3]),
+    /// Right-click the centre of the north face.
+    UseNorth([i32; 3]),
     /// The death screen's button.
     Respawn,
     /// A left click in a window (0 is the player's inventory): window id, slot.
@@ -31,6 +34,8 @@ pub enum Step {
     Rename(&'static str),
     /// Face the newest mob and hit it.
     Attack,
+    /// Face the newest mob and right-click it with the main hand.
+    Interact,
 }
 
 pub type Script = &'static [(u64, Step)];
@@ -55,6 +60,13 @@ pub fn script(name: Option<&str>) -> Script {
         Some("fx") => fx::FX,
         Some("fxmore") => fx::FX_MORE,
         Some("fxblocks") => fx::FX_BLOCKS,
+        Some("boats") => ents::BOATS,
+        Some("stand") => ents::STAND,
+        Some("painting") => ents::PAINTING,
+        Some("fall") => ents::FALL,
+        Some("skulls") => ents::SKULLS,
+        Some("hanging") => ents::HANGING,
+        Some("chips") => ents::CHIPS,
         Some("mobs") => MOBS,
         Some("items") => ITEMS,
         Some("anvil") => ANVIL,

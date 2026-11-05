@@ -1,6 +1,7 @@
 //! Bedrock block entity NBT → Java block entity data for the ones that change what is drawn: signs and banners.
-//! Beds, flower pots, skulls, shulker boxes, lecterns and chests only change block states, which acacia-anvil's
+//! Beds, flower pots, shulker boxes, lecterns and chests only change block states, which acacia-anvil's
 //! `blockentity::apply` already folds into the column; the client makes their (data-less) entities itself.
+//! Skull kinds are block swaps too (`skull.rs`).
 
 use acacia_anvil::{column::JavaColumn, mapping};
 use acacia_nbt::Value;
@@ -51,10 +52,7 @@ pub fn convert<'a>(col: &JavaColumn, block_entities: impl IntoIterator<Item = ([
         let name = j.block(col.block(lx as usize, pos[1], lz as usize)).name;
         let Some(Value::String(id)) = be.get("id") else { continue };
         let made = match &**id {
-            "Sign" | "HangingSign" if name.ends_with("_sign") => {
-                let kind = if name.contains("hanging") { BlockEntityKind::HangingSign } else { BlockEntityKind::Sign };
-                Some((kind, sign(be)))
-            }
+            "Sign" | "HangingSign" => sign_kind(name).map(|kind| (kind, sign(be))),
             "Banner" if name.ends_with("_banner") => Some((BlockEntityKind::Banner, banner::tag(be))),
             _ => None,
         };
@@ -63,6 +61,15 @@ pub fn convert<'a>(col: &JavaColumn, block_entities: impl IntoIterator<Item = ([
         }
     }
     out
+}
+
+/// Java names hanging signs `oak_hanging_sign` and `oak_wall_hanging_sign`; both are `_sign` blocks like the plain ones.
+fn sign_kind(block: &str) -> Option<BlockEntityKind> {
+    match block {
+        b if !b.ends_with("_sign") => None,
+        b if b.contains("_hanging_sign") => Some(BlockEntityKind::HangingSign),
+        _ => Some(BlockEntityKind::Sign),
+    }
 }
 
 fn sign(be: &Value) -> NbtCompound {
@@ -103,6 +110,15 @@ fn nearest_dye(rgb: u32) -> &'static str {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn sign_blocks_pick_their_entity_kind() {
+        assert_eq!(sign_kind("minecraft:oak_sign"), Some(BlockEntityKind::Sign));
+        assert_eq!(sign_kind("minecraft:birch_wall_sign"), Some(BlockEntityKind::Sign));
+        assert_eq!(sign_kind("minecraft:cherry_hanging_sign"), Some(BlockEntityKind::HangingSign));
+        assert_eq!(sign_kind("minecraft:bamboo_wall_hanging_sign"), Some(BlockEntityKind::HangingSign));
+        assert_eq!(sign_kind("minecraft:stone"), None);
+    }
 
     #[test]
     fn black_and_red_text_colours() {

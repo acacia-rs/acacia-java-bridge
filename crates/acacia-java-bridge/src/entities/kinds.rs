@@ -15,9 +15,9 @@ pub fn java(bedrock: &str, variant: i32) -> Option<EntityKind> {
     EntityKind::from_str(name).ok()
 }
 
-/// Bedrock boat variants 0-6 are the woods in this order and 7 is the bamboo raft (the pack's `is_variant 7`
-/// rule); newer woods are unverified and draw as oak.
-const WOODS: [&str; 7] = ["oak", "spruce", "birch", "jungle", "acacia", "dark_oak", "mangrove"];
+/// Bedrock boat variants in order; 7 is the bamboo raft (the pack's `is_variant 7` rule). 8 and 9 were read off
+/// BDS 1.26.52 dispensers (`PROBE_ARGS=boats`); a variant past the table draws as oak.
+const WOODS: [&str; 10] = ["oak", "spruce", "birch", "jungle", "acacia", "dark_oak", "mangrove", "bamboo", "cherry", "pale_oak"];
 
 fn boat(name: &str, variant: i32) -> Option<String> {
     let chest = match name {
@@ -25,12 +25,40 @@ fn boat(name: &str, variant: i32) -> Option<String> {
         "chest_boat" => "chest_",
         _ => return None,
     };
-    Some(match usize::try_from(variant).ok().and_then(|v| WOODS.get(v)) {
-        _ if variant == 7 && chest.is_empty() => "bamboo_raft".to_owned(),
-        _ if variant == 7 => "bamboo_chest_raft".to_owned(),
-        Some(wood) => format!("{wood}_{chest}boat"),
-        None => format!("oak_{chest}boat"),
+    let wood = usize::try_from(variant).ok().and_then(|v| WOODS.get(v)).unwrap_or(&WOODS[0]);
+    Some(match *wood {
+        "bamboo" => format!("bamboo_{chest}raft"),
+        wood => format!("{wood}_{chest}boat"),
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn every_boat_variant_is_a_java_entity() {
+        for variant in 0..WOODS.len() as i32 {
+            assert!(java("minecraft:boat", variant).is_some(), "boat {variant}");
+            assert!(java("minecraft:chest_boat", variant).is_some(), "chest boat {variant}");
+        }
+    }
+
+    #[test]
+    fn newer_woods_keep_their_type() {
+        assert_eq!(java("minecraft:boat", 8), Some(EntityKind::CherryBoat));
+        assert_eq!(java("minecraft:boat", 9), Some(EntityKind::PaleOakBoat));
+        assert_eq!(java("minecraft:chest_boat", 9), Some(EntityKind::PaleOakChestBoat));
+        assert_eq!(java("minecraft:boat", 7), Some(EntityKind::BambooRaft));
+        assert_eq!(java("minecraft:chest_boat", 7), Some(EntityKind::BambooChestRaft));
+        assert_eq!(java("minecraft:boat", 6), Some(EntityKind::MangroveBoat));
+    }
+
+    #[test]
+    fn unknown_variants_are_oak() {
+        assert_eq!(java("minecraft:boat", 42), Some(EntityKind::OakBoat));
+        assert_eq!(java("minecraft:chest_boat", -1), Some(EntityKind::OakChestBoat));
+    }
 }
 
 /// Identifiers that differ between the editions; the rest share their name.
