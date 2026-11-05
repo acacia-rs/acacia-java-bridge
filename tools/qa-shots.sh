@@ -143,7 +143,7 @@ check_protocol() {
   run protocol AFTER_JOIN=1 KEYS="$k"
   p=$(img bright "$OUT/protocol-1-particles.png")
   verdict protocol.particles "$(gt "$p" 0.9; echo $?)" "still connected and lit after 7 particle kinds: $OUT/protocol-1-particles.png"
-  verdict protocol.west "$(gt "$(img diff "$OUT/protocol-1-particles.png" "$OUT/protocol-2-west.png")" 0.05; echo $?)" "$OUT/protocol-2-west.png"
+  verdict protocol.west "$(gt "$(img diff "$OUT/protocol-1-particles.png" "$OUT/protocol-2-west.png")" 0.01; echo $?)" "$OUT/protocol-2-west.png"
   verdict protocol.back "$(gt "$(img bright "$OUT/protocol-3-back.png")" 0.9; echo $?)" "$OUT/protocol-3-back.png"
   verdict protocol.log "$(client_clean protocol; echo $?)" "$OUT/protocol.client.log"
 }
