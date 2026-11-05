@@ -92,6 +92,7 @@ async fn main() -> anyhow::Result<()> {
     let mut sizes = BTreeMap::<String, usize>::new();
     let mut reported = (play.clone(), sizes.clone());
     let mut chunks = Vec::new();
+    let chunk_rules = acacia_java_bridge::wirecheck::java_rules(None);
     let mut loaded = std::collections::HashSet::new();
     let mut spawned = BTreeMap::<String, u32>::new();
     let mut listed = Vec::new();
@@ -214,6 +215,10 @@ async fn main() -> anyhow::Result<()> {
             }
             ClientboundGamePacket::KeepAlive(p) => conn.write(ServerboundKeepAlive { id: p.id }).await?,
             ClientboundGamePacket::LevelChunkWithLight(p) => {
+                if let Err(e) = report::chunk_check(&chunk_rules, &frame) {
+                    println!("BAD chunk ({}, {}): {e}", p.x, p.z);
+                    *play.entry("BAD chunk frame".into()).or_default() += 1;
+                }
                 chunks.push((p.x, p.z));
                 if !p.chunk_data.block_entities.is_empty() || (p.x, p.z) == (0, 0) {
                     let kinds: Vec<_> = p.chunk_data.block_entities.iter().map(|b| b.kind).collect();

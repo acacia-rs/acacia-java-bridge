@@ -5,12 +5,15 @@
 use std::io::Cursor;
 
 use azalea_protocol::{
-    packets::game::{ClientboundGamePacket, ServerboundGamePacket},
+    packets::{
+        ProtocolPacket,
+        game::{ClientboundGamePacket, ServerboundGamePacket},
+    },
     read::{ReadPacketError, deserialize_packet},
 };
 use tokio::{sync::mpsc, task::JoinHandle};
 
-use super::{config::GameConn, packets, particles, serverbound};
+use super::{config::GameConn, hand_frames, packets, particles, serverbound};
 
 pub enum Outgoing {
     Packet(ClientboundGamePacket),
@@ -26,6 +29,8 @@ impl From<ClientboundGamePacket> for Outgoing {
             ClientboundGamePacket::ForgetLevelChunk(p) => {
                 packets::forget_level_chunk_frame(p.pos.x, p.pos.z).map_or(Self::Packet(packet), Self::Frame)
             }
+            ClientboundGamePacket::PlayerInfoUpdate(p) => hand_frames::player_info_update_frame(packet.id(), p).map_or(Self::Packet(packet), Self::Frame),
+            ClientboundGamePacket::PlayerPosition(p) => hand_frames::player_position_frame(packet.id(), p).map_or(Self::Packet(packet), Self::Frame),
             _ => Self::Packet(packet),
         }
     }
@@ -53,12 +58,10 @@ pub fn split(conn: GameConn) -> (Inbox, Outbox, JoinHandle<anyhow::Result<()>>) 
     tokio::spawn(async move {
         loop {
             let packet = match reader.raw.read().await {
-                Ok(mut frame) => {
-                    if !serverbound::keep(&mut frame) {
-                        continue;
-                    }
-                    deserialize_packet(&mut Cursor::new(&frame[..]))
-                }
+                Ok(frame) => match serverbound::prepare(frame) {
+                    Some(frame) => deserialize_packet(&mut Cursor::new(&frame[..])),
+                    None => continue,
+                },
                 Err(e) => Err(e),
             };
             let closed = matches!(&packet, Err(e) if matches!(**e, ReadPacketError::ConnectionClosed));

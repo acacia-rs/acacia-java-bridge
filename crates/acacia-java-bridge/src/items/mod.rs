@@ -5,6 +5,8 @@ use std::{collections::HashMap, str::FromStr, sync::LazyLock};
 use azalea_registry::builtin::ItemKind;
 
 pub mod components;
+#[cfg(test)]
+mod wire_tests;
 
 static TABLE: LazyLock<Table> = LazyLock::new(|| Table::parse(include_str!("../../data/items.tsv")));
 

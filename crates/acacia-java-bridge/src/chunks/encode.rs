@@ -6,7 +6,7 @@ use acacia_anvil::{
     column::JavaColumn,
     light::SectionLight,
     mapping::{self, JavaState},
-    props::PropsTable,
+    props::{self, PropsTable},
     section::VOLUME,
 };
 use azalea_buf::AzBufVar;
@@ -38,6 +38,12 @@ impl Encoder {
         Self { air, block_bits: ceil_log2(j.state_count()), biome_bits: ceil_log2(biome_count) }
     }
 
+    /// The global palette widths: (block states, biomes).
+    #[cfg(test)]
+    pub(super) fn widths(&self) -> (u8, u8) {
+        (self.block_bits, self.biome_bits)
+    }
+
     /// `biome_id` maps acacia-anvil's biome index to the network id.
     pub fn packet(
         &self,
@@ -53,14 +59,14 @@ impl Encoder {
             z: col.z,
             chunk_data: ClientboundLevelChunkPacketData {
                 heightmaps: heightmaps(col, props),
-                buffer: Arc::new(self.sections(col, biome_id).into_boxed_slice()),
+                buffer: Arc::new(self.sections(col, props, biome_id).into_boxed_slice()),
                 block_entities: block_entities.iter().map(chunk_entity).collect(),
             },
             light_data: light_data(light, has_sky, None),
         }
     }
 
-    fn sections(&self, col: &JavaColumn, biome_id: impl Fn(u16) -> u32) -> Vec<u8> {
+    pub(super) fn sections(&self, col: &JavaColumn, props: &PropsTable, biome_id: impl Fn(u16) -> u32) -> Vec<u8> {
         let blocks = Palette { min: 4, max_linear: 8, global: self.block_bits };
         let biomes = Palette { min: 1, max_linear: 3, global: self.biome_bits };
         let mut buf = Vec::new();
@@ -69,8 +75,8 @@ impl Encoder {
             section.copy_to(&mut states);
             let solid = states.iter().filter(|s| !self.air.contains(s)).count() as u16;
             buf.extend(solid.to_be_bytes());
-            // ticking fluid count: only drives client-side fluid ticking, which the server owns here
-            buf.extend(0u16.to_be_bytes());
+            let wet = states.iter().filter(|&&s| props.get(s).flags & props::FLUID != 0).count() as u16;
+            buf.extend(wet.to_be_bytes());
             let ids: Vec<u32> = states.iter().map(|&s| s as u32).collect();
             write_container(&mut buf, &ids, &blocks);
             let ids: Vec<u32> = cells.iter().map(|&b| biome_id(b)).collect();

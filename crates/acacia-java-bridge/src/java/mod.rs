@@ -2,6 +2,7 @@
 
 mod config;
 mod dimension;
+mod hand_frames;
 pub mod io;
 mod level;
 mod loadwatch;
@@ -11,6 +12,7 @@ mod particles;
 mod play;
 pub mod recorded;
 mod serverbound;
+mod signed_chat;
 
 use acacia_bot::Bot;
 use tokio::net::TcpListener;
