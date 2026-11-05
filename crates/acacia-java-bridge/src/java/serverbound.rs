@@ -4,11 +4,28 @@ use std::io::Cursor;
 
 use azalea_buf::AzBufVar;
 
+use super::signed_chat::{Chat, filter};
+
 /// `play/serverbound` id of `player_action` in the 26.3 server's reports/packets.json.
 const PLAYER_ACTION_ID: u32 = 41;
 /// Vanilla's `CHANGE_DESTROY_DIRECTION` and `STAB`, which azalea's `Action` has no variant for.
 const CHANGE_DESTROY_DIRECTION: u8 = 1;
 const STAB: u8 = 8;
+
+/// The frame azalea should decode, or `None` for one to skip: azalea's numbering fixed, chat reduced to its text.
+pub fn prepare(mut frame: Box<[u8]>) -> Option<Box<[u8]>> {
+    if !keep(&mut frame) {
+        return None;
+    }
+    match filter(&frame) {
+        Chat::Untouched => Some(frame),
+        Chat::Replace(plain) => Some(plain.into()),
+        Chat::Drop(why) => {
+            tracing::debug!(why, "serverbound chat frame dropped");
+            None
+        }
+    }
+}
 
 /// Rewrites a `PlayerAction`'s action to azalea's numbering, which lacks vanilla's `CHANGE_DESTROY_DIRECTION` (1):
 /// every later action sits one lower there. Returns false for the frame to drop, which azalea cannot represent.

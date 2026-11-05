@@ -46,10 +46,18 @@ pub fn inbound(packet: &ServerboundCustomPayload, bot: &mut Bot) -> bool {
     true
 }
 
+/// `ClientboundCustomPayloadPacket`'s `DiscardedPayload.codec(id, 1048576)`: a longer body fails the client's decode.
+const MAX_BODY: usize = 1 << 20;
+
 fn payload(value: &Value) -> ClientboundGamePacket {
+    let mut body = value.to_string();
+    if body.len() > MAX_BODY {
+        tracing::warn!(bytes = body.len(), "form too large for a plugin message, closing instead");
+        body = json!({ "op": "close" }).to_string();
+    }
     ClientboundGamePacket::CustomPayload(ClientboundCustomPayload {
         identifier: Identifier::new(CHANNEL),
-        data: UnsizedByteArray(value.to_string().into_bytes()),
+        data: UnsizedByteArray(body.into_bytes()),
     })
 }
 
@@ -146,6 +154,30 @@ mod tests {
 
     const CUSTOM: &str = r#"{"type":"custom_form","title":"Pay","content":[{"type":"label","text":"hi"},{"type":"input","text":"Player","placeholder":"name","default":""},{"type":"toggle","text":"Anon","default":true},{"type":"slider","text":"Amount","min":1,"max":100,"step":1,"default":5},{"type":"dropdown","text":"Cur","options":["a","b"],"default":1}]}"#;
     const ACTION: &str = r#"{"type":"form","title":"Shop","content":"Pick","buttons":[{"text":"Blocks"},{"text":"Tools"}]}"#;
+
+    fn body_of(packet: ClientboundGamePacket) -> Vec<u8> {
+        let ClientboundGamePacket::CustomPayload(p) = packet else { panic!("not a payload") };
+        let mut bytes = Vec::new();
+        azalea_buf::AzBuf::azalea_write(&p, &mut bytes).unwrap();
+        bytes
+    }
+
+    /// `CustomPacketPayload.codec`: the identifier string, then the body to the end of the frame.
+    #[test]
+    fn the_payload_is_an_identifier_then_raw_json() {
+        let bytes = body_of(payload(&json!({ "op": "close" })));
+        let mut r = crate::wire::Reader::new(&bytes);
+        assert_eq!(r.string(32767).unwrap(), CHANNEL);
+        assert_eq!(r.take(bytes.len() - 1 - CHANNEL.len()).unwrap(), br#"{"op":"close"}"#);
+        assert!(r.is_empty());
+    }
+
+    #[test]
+    fn a_form_over_the_client_limit_becomes_a_close() {
+        let big = json!({ "op": "open", "content": "x".repeat(MAX_BODY) });
+        let bytes = body_of(payload(&big));
+        assert!(bytes.ends_with(br#"{"op":"close"}"#));
+    }
 
     #[test]
     fn custom_reply_is_typed_by_the_form() {

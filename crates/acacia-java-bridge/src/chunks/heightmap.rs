@@ -7,10 +7,10 @@ use acacia_anvil::{
 };
 use azalea_core::heightmap_kind::HeightmapKind;
 
-/// (kind, flags wanted, flags excluded) as acacia-anvil's region writer defines them.
-const KINDS: [(HeightmapKind, u8, u8); 4] = [
+/// (kind, flags wanted, flags excluded) as acacia-anvil's region writer defines them. Only the `Usage.CLIENT`
+/// types: vanilla's `ClientboundLevelChunkPacketData` filters on `sendToClient`, so OCEAN_FLOOR is not sent.
+const KINDS: [(HeightmapKind, u8, u8); 3] = [
     (HeightmapKind::WorldSurface, props::NON_AIR, 0),
-    (HeightmapKind::OceanFloor, props::BLOCKS_MOTION, 0),
     (HeightmapKind::MotionBlocking, props::BLOCKS_MOTION | props::FLUID, 0),
     (HeightmapKind::MotionBlockingNoLeaves, props::BLOCKS_MOTION | props::FLUID, props::LEAVES),
 ];

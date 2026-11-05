@@ -4,6 +4,10 @@
 
 pub(crate) mod banner;
 mod blockentity;
+pub mod check;
+pub mod check_packet;
+#[cfg(test)]
+mod check_tests;
 mod diff;
 mod encode;
 mod feed;

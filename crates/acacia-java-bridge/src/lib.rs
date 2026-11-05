@@ -20,8 +20,14 @@ mod players;
 mod skins;
 mod time;
 mod vitals;
+mod wire;
 
 pub use args::Args;
+
+/// The independent chunk wire reader the headless probe checks every chunk packet with.
+pub mod wirecheck {
+    pub use crate::chunks::{check::*, check_packet::*};
+}
 
 use anyhow::Context;
 use tokio::net::TcpListener;

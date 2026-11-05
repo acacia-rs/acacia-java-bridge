@@ -8,6 +8,8 @@ mod metadata;
 mod paintings;
 mod variants;
 mod villagers;
+#[cfg(test)]
+mod wire_tests;
 
 use std::collections::HashMap;
 

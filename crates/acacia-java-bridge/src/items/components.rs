@@ -16,6 +16,9 @@ use azalea_registry::{DataRegistry, builtin::ItemKind, data::Enchantment};
 
 use crate::{chunks::banner, java::recorded::Registries};
 
+/// `ItemLore.STREAM_CODEC` is `list(256)`: more lines fail the client's decode.
+const MAX_LORE_LINES: usize = 256;
+
 /// Java enchantment names by Bedrock enchantment id (0-40).
 const ENCHANTMENTS: [&str; 41] = [
     "protection", "fire_protection", "feather_falling", "blast_protection", "projectile_protection", "thorns", "respiration",
@@ -50,7 +53,8 @@ pub fn apply(stack: ItemStack, bedrock: &BedrockStack) -> ItemStack {
         stack = stack.with_component(CustomName { name: FormattedText::from(name.as_str()) });
     }
     if !bedrock.lore.is_empty() {
-        stack = stack.with_component(Lore { lines: bedrock.lore.iter().map(|l| FormattedText::from(l.as_str())).collect() });
+        let lines = bedrock.lore.iter().take(MAX_LORE_LINES).map(|l| FormattedText::from(l.as_str())).collect();
+        stack = stack.with_component(Lore { lines });
     }
     if let Some(amount) = damage(kind, bedrock.damage()) {
         stack = stack.with_component(Damage { amount });

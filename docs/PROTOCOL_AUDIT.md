@@ -24,13 +24,16 @@ Method and sources:
 | PlayerAction (serverbound) | action enum off by one from wire value 1 | vanilla: START_DESTROY_BLOCK 0, CHANGE_DESTROY_DIRECTION 1, ABORT 2, STOP 3, DROP_ALL 4, DROP 5, RELEASE 6, SWAP 7, STAB 8; azalea has no CHANGE_DESTROY_DIRECTION or STAB. A real abort decoded as `StopDestroyBlock`, so the bridge never saw it; `CHANGE_DESTROY_DIRECTION` decoded as an abort | `serverbound::keep` rewrites the action before azalea decodes it and drops the two azalea cannot represent (reader task in `java/io.rs`); unit test decodes all nine |
 | Login, Respawn | previous game mode VarInt, not i8 | found 2026-11-03 | `packets::Login`, `Respawn` |
 | LevelParticles layout | particle first, three max speeds, VarInt count, randomization | found 2026-11-04 | `particles::level_particles_frame` |
+| Chunk section, second short | wrote 0; vanilla's `LevelChunkSection.write` writes `fluidCount`, the number of states with a non-empty fluid state (water, lava, waterlogged, kelp, seagrass, bubble columns), not a ticking count | javap of `LevelChunkSection.read/write/recalcBlockCounts` and `BlockCounter` | `chunks/encode.rs` counts `props::FLUID` states; `check_tests` compares both counts with the contents |
+| Heightmaps | sent OCEAN_FLOOR (`Usage.LIVE_WORLD`); `ClientboundLevelChunkPacketData` filters on `sendToClient`, so vanilla sends WORLD_SURFACE, MOTION_BLOCKING and MOTION_BLOCKING_NO_LEAVES only | javap of `Heightmap$Types` and the packet data constructor | `chunks/heightmap.rs` sends the three; test pins the wire ids 1, 4, 5 |
+| PlayerInfoUpdate (latent) | azalea's write skips `update_list_order` and `update_hat`, shifting every later entry | javap of `Action` lambdas (eight writers in order) | `java/hand_frames.rs`, routed from `Outgoing::from`; byte-level test of all eight actions |
+| RelativeMovements (latent) | azalea writes the bitset least-significant byte first; `Relative.SET_STREAM_CODEC` is a big-endian int, bit = ordinal | javap of `Relative` | `hand_frames::player_position_frame`; tests for bit positions and byte order |
+| Serverbound chat (robustness) | azalea decodes signed chat strictly (fixed 256-byte signatures, `Vec` of signatures, 3-byte bitset); a drift ends the session at the reader | javap of `ServerboundChatCommandSignedPacket`, `ServerboundChatPacket`, `ArgumentSignatures`, `LastSeenMessages$Update`, `MessageSignature`, `RemoteChatSession$Data` | `java/signed_chat.rs` parses the vanilla layout by hand and hands azalea the plain command or message; bad frames are dropped, never fatal |
+| Lore component | no cap; `ItemLore.STREAM_CODEC` is `list(256)`, so a longer lore fails the client's decode | javap of `ItemLore` | `items/components.rs` stops at 256 lines |
+| Form custom payload | no size guard; the client's `DiscardedPayload.codec(id, 1048576)` rejects a longer body | javap of `ClientboundCustomPayloadPacket` | `forms::payload` sends a close instead of an oversize form |
 
 Latent, not reachable from the bridge today:
 
-- `PlayerInfoUpdate` write skips the `update_list_order` and `update_hat` actions (read handles them). The bridge sets
-  only `add_player` and `update_listed`. Writing either action would shift every later entry.
-- `RelativeMovements` write emits the bitset least-significant byte first; vanilla's `Relative.SET_STREAM_CODEC` is a
-  big-endian int. The bridge only sends all-absolute (zero), which is the same either way.
 - `SoundSource` lacks vanilla's `UI` (10); `Animate` has a `Hurt` (1) vanilla no longer has. Neither is sent.
 
 ## Clientbound packets the bridge sends (play)
@@ -49,7 +52,7 @@ OK means field order, widths and VarInt/fixed choices agree with the vanilla cod
 | ContainerSetContent | OK | container id VarInt, state id VarInt, list of optional stacks, carried stack |
 | ContainerSetData | OK | container id VarInt, 2 shorts |
 | ContainerSetSlot | OK | container id VarInt, state id VarInt, short slot, optional stack |
-| CustomPayload | OK | identifier then raw bytes (type-dispatched in vanilla; real client run) |
+| CustomPayload | OK | `CustomPacketPayload.codec`: identifier, then the body (an unregistered type is `DiscardedPayload.codec(id, 1048576)`, the rest of the frame, at most 1 MiB; the mod registers `acacia_bridge:form` with a codec that reads the rest as UTF-8). Test: `forms::tests` |
 | Disconnect | OK | component as nameless NBT (`TRUSTED_CONTEXT_FREE_STREAM_CODEC`); azalea writes a compound, which the codec accepts |
 | EntityEvent | OK | int entity id, byte event |
 | EntityPositionSync | OK | VarInt id, PositionPath (VarInt type + 3 doubles, stepped list not sent), float yRot, float xRot, bool; azalea `LookDirection` is y_rot then x_rot |
@@ -57,20 +60,20 @@ OK means field order, widths and VarInt/fixed choices agree with the vanilla cod
 | GameEvent | OK | byte, float; ids 0..13 listed in vanilla `Type` match azalea |
 | HurtAnimation | OK | VarInt id, float |
 | KeepAlive | OK | long |
-| LevelChunkWithLight | OK | int x, int z; heightmaps map (VarInt size, `Heightmap.Types` VarInt, long array); section bytes; block entity list (packed xz byte, short y, type VarInt, optional compound); light data: four BitSets (VarInt byte count, little-endian bytes), two lists of 2048-byte arrays. Heightmap type order matches |
+| LevelChunkWithLight | fixed, section buffer verified | int x, int z; heightmaps map (VarInt size, `Heightmap.Types` VarInt, long array); section bytes; block entity list (packed xz byte, short y, type VarInt, optional compound); light data: four BitSets (VarInt byte count, little-endian bytes), two lists of 2048-byte arrays. Heightmap type order matches. The section buffer (`chunks/encode.rs`) is checked against an independent reader, see "Chunk section buffer" below |
 | LevelEvent | OK | int, BlockPos, int, bool |
 | LevelParticles | fixed | see above |
 | LightUpdate | OK | VarInt x, VarInt z, light data as above |
 | OpenScreen | OK | container id VarInt, menu registry VarInt, component |
 | PlayerInfoRemove | OK | list of UUID |
-| PlayerInfoUpdate | OK for the actions used | action set byte; per entry UUID, then name (16) and properties (VarInt count; name, value, optional signature) for add_player; listed bool. See latent note |
-| PlayerPosition | OK | VarInt id, pos, delta, yRot, xRot, relative flags int |
+| PlayerInfoUpdate | fixed (hand-written) | action set byte (`writeFixedBitSet(8)`, bit = ordinal); per entry UUID, then each selected action in `Action` order: name (16) and properties, nullable chat session, VarInt game mode, bool listed, VarInt latency, nullable component, VarInt list order, bool hat |
+| PlayerPosition | fixed (hand-written) | VarInt id, pos, delta, yRot, xRot, relative flags as a big-endian int (bit = `Relative` ordinal) |
 | RemoveEntities | OK | VarInt list |
 | RotateHead | OK | VarInt, byte |
 | SectionBlocksUpdate | OK | `SectionPos` long (azalea packs it the same way), VarInt count, VarLong `state << 12 \| x << 8 \| z << 4 \| y`; no light flag in 26.3 |
 | SetChunkCacheCenter | OK | 2 VarInts |
 | SetCursorItem | OK | optional stack |
-| SetEntityData | OK | index byte, serializer VarInt, value, 0xFF end. Serializer ids all agree. Values used: byte, int (VarInt), float, bool, optional component, pose (VarInt; 18 poses in the same order), item stack, cat and wolf variants (registry VarInt), villager data (type, profession registry VarInt; level VarInt) |
+| SetEntityData | OK, indices and codecs verified | index byte, serializer VarInt, value, 0xFF end. Serializer ids all agree. Values used: byte, int (VarInt), float, bool, optional component, pose (VarInt; 18 poses in the same order), item stack, rotations (3 floats), direction (3D data value), cat and wolf variants (`holderRegistry`: plain registry VarInt), painting variant (`holder`: id + 1, added by `paintings.rs`), villager data (type, profession registry VarInt; level VarInt). Every field index the bridge writes was recomputed from the vanilla classes (static `defineId` order down the superclass chain, 26.3): entity 0 flags, 2 name, 3 name visible, 6 pose; living 9 health (float); mob 15; ageable 16 baby; sheep 18 byte; wolf 18 flags, 21 collar (INT), 23 variant; cat 18 flags, 20 variant, 23 collar; horse 19 INT; rabbit 18 INT; villager 19; zombie villager 20; armor stand 15 flags, 16 head pose; item entity 8; painting 8 direction, 9 variant; player 16 skin parts. All match. Test: `entities/wire_tests.rs` |
 | SetEntityMotion | OK | VarInt, LpVec3 |
 | SetEquipment | OK | VarInt id, per slot byte (ordinal; bit 7 = more follow) + optional stack. Slot order MAINHAND 0 .. SADDLE 7 matches |
 | SetExperience | OK | float, VarInt, VarInt |
@@ -81,7 +84,7 @@ OK means field order, widths and VarInt/fixed choices agree with the vanilla cod
 | SoundEntity | OK | holder, source, VarInt entity id, 2 floats, long |
 | SystemChat | OK | component, bool |
 | UpdateRecipes | OK | map of property set key to item list; stonecutter list of (ingredient, slot display) |
-| Item stacks (everywhere) | OK | count VarInt, item registry VarInt, patch (VarInt added, VarInt removed, entries). Components the bridge sets: custom name, damage, max damage, dyed colour (int), glint override (bool), enchantments and stored enchantments (map of holder VarInt to VarInt level), lore (list of components); component ids agree with the registry |
+| Item stacks (everywhere) | OK, one cap added | count VarInt, item registry VarInt, patch (VarInt added, VarInt removed, entries). Components the bridge sets, each against its `DataComponents` lambda and codec class: custom name (`ComponentSerialization.STREAM_CODEC`), damage and max damage (VAR_INT), dyed colour (`DyedItemColor`: `ByteBufCodecs.INT`, four bytes), glint override (BOOL), enchantments and stored enchantments (`ItemEnchantments`: map of holder registry VarInt to VarInt), lore (`list(256)` of components, now capped), banner patterns (`BannerPatternLayers`: list of holder id + 1 and `DyeColor` VarInt); component ids agree with the registry. Test: `items/wire_tests.rs` |
 
 Login and configuration (all exercised by every real-client join):
 
@@ -99,13 +102,14 @@ Login and configuration (all exercised by every real-client join):
 |---|---|---|
 | AcceptTeleportation | OK | VarInt, Vec3, two floats |
 | Attack | OK | VarInt entity id; exists in 26.3 |
-| Chat | OK | string(256), instant long, salt long, optional signature, last-seen update. The bridge reads only the message |
-| ChatCommand / ChatCommandSigned | OK | command string / plus timestamp, salt, signatures, last-seen. The bridge reads only the command |
+| Chat | OK, parsed by hand | string(256), instant (long millis), salt long, optional signature (bool + 256 bytes), `LastSeenMessages.Update` (VarInt offset, `fixedBitSet(20)` = 3 bytes, checksum byte). `java/signed_chat.rs` validates all of it and hands azalea the message with zeroed signature fields |
+| ChatCommand / ChatCommandSigned | OK, parsed by hand | command string(32767) / plus instant, salt, `ArgumentSignatures` (`list(8)` of string(16) + 256-byte signature), last-seen update. A signed command reaches azalea as a plain `ChatCommand` |
+| ChatSessionUpdate | dropped | UUID, expiry instant, key (at most 512 bytes), key signature (at most 4096), VarInt-prefixed. Sent by a client with Mojang profile keys; the bridge has no use for it, so it is validated and dropped |
 | ClientCommand | OK | VarInt enum, PerformRespawn 0 |
 | ContainerButtonClick | OK | 2 VarInts |
 | ContainerClick | OK | container id, state id, short slot, byte button, VarInt input type (Pickup .. PickupAll same order), changed-slot map, hashed carried stack (item, count, added hashes, removed ids) |
 | ContainerClose | OK | VarInt |
-| CustomPayload | not verified | type-dispatched in vanilla; identifier plus raw bytes is the normal encoding |
+| CustomPayload | OK | same codec; serverbound limit is `DiscardedPayload.codec(id, 32767)`, which the mod's replies are far under. The client's `minecraft:brand` is a serverbound configuration payload that azalea decodes the same way (every real-client join passes it) |
 | Interact | OK | VarInt id, hand VarInt, LpVec3, bool |
 | MovePlayerPos / PosRot / Rot | OK | doubles, floats, flags byte (on ground bit 0, horizontal collision bit 1) |
 | PlayerAbilities | OK | byte, flying = 2 |
@@ -117,15 +121,50 @@ Login and configuration (all exercised by every real-client join):
 | SetCarriedItem | OK | short |
 | UseItemOn | OK | hand VarInt, block hit (BlockPos, direction VarInt, 3 floats, inside bool, world border bool), VarInt sequence |
 
+## Chunk section buffer
+
+`chunks/encode.rs` builds the section bytes by hand. `chunks/check.rs` and `check_packet.rs` read them back the way
+vanilla does, written from the javap'd classes and sharing no code with the encoder or azalea (`wirecheck` in the
+library; the probe runs it on every chunk frame and prints `BAD chunk`). What was checked:
+
+- Section: short non-empty block count (`!isAir`: air, cave_air, void_air excluded), short fluid count, blocks
+  container, biomes container. Both counts are compared with the contents.
+- `Strategy$1` (blocks) `getConfigurationForBitCount`: 0 is single value, 1..4 all allocate 4-bit linear storage
+  (so the writer must write 4, never 1..3), 5..8 hash-map palettes (same wire form as linear), above 8 the global
+  palette at `ceillog2(registry size)` bits. `Strategy$2` (biomes): 0, then 1, 2, 3 linear, above 3 global. A bits
+  byte that differs from what the client allocates is rejected by the reader. Block states: 35723 in
+  `reports/blocks.json`, so 16 bits; biomes: the recorded registry size.
+- Palette: single value VarInt id with no longs; linear and hash-map VarInt count then VarInt ids (at most `1 << bits`,
+  distinct); global writes no palette. Storage: `SimpleBitStorage`, `64 / bits` values per long, none straddling,
+  `ceil(entries / perLong)` longs with no length prefix (`writeFixedSizeLongArray`), unused high bits zero. Entry order
+  `y << 8 | z << 4 | x` for blocks, `y << 4 | z << 2 | x` for biomes.
+- Heightmaps: only the `Usage.CLIENT` types (1, 4, 5); `ceillog2(height + 1)` bits, 256 entries, one above the
+  highest matching block from the world bottom; recomputed by a naive top-down scan in the test.
+- Light: four `BitSet`s as `toByteArray` (no trailing zero byte), array count equals set bits, 2048 bytes each, set and
+  empty disjoint, bit 0 below the world and the last above it.
+- Block entities: packed xz byte, short y, VarInt type, nameless compound (skipped, structure only).
+
+Tests (`chunks/check_tests.rs`) drive the encoder over palette sizes 1..1000 for blocks and 1..64 for biomes, mixed
+air/fluid sections, and a whole packet written by azalea; the reader itself is checked on hand-built bytes and on
+frames the client would misread.
+
 ## Not verifiable here
 
-- The chunk section buffer (`chunks/encode.rs`) is hand-built, not azalea; the real client renders it, and a wrong
-  palette or bit width shows up as garbage terrain or a disconnect.
-- `ChatCommandSigned`'s argument signature entries, `MessageSignature` width and the last-seen bitset width were
-  matched by shape only; the bridge never reads those fields.
-- `CustomPayload` bodies in both directions are opaque to the audit.
+- Only the real client renders a chunk: the reader proves the bytes follow vanilla's rules, not that every state id
+  in the Bedrock-to-Java mapping is the right block (that is acacia-anvil's job).
+- `ChatSessionUpdate` and signed chat from a client with real profile keys were checked against the codecs only; the
+  headless client runs offline and never sends them.
+- Biome registry size is only known to the bridge (recorded config); the probe's reader accepts any global biome width
+  above 3 bits, the unit tests pin 65 entries.
 - Registry numbers come from `reports/registries.json` for the 26.3 server; if the jar and the report ever disagree,
   `tools/qa-sounds.py` does the same comparison against the client's own registration order for sounds.
 - `tools/qa-shots.sh protocol` (real client, 2026-11-05) passed: seven particle commands, a teleport west and back,
   client log clean, still in the world. The shots show no visible particles, so colour and scale are unchecked;
   the check proves no disconnect, not appearance. The negative-x forget is covered by the unit test only.
+- Real-client pass after the 2026-11-05 chunk, heightmap, hand-frame and chat-filter changes: `SCENE=1 tools/qa-shots.sh
+  world forms chat protocol ents` all PASS (terrain lit, place and break, forms, chat, particles, entities, client
+  logs clean), and `tools/smoke.sh` read 153 chunk frames through the independent reader with no `BAD chunk`. The flat
+  scene only exercises small palettes (uniform and a few states); the 17..1000-state and global-palette paths are
+  covered by the unit tests, not by a real client. `PlayerInfoUpdate` list order/hat and non-zero relative flags are
+  never sent live, so they are unit-tested only. A fresh worktree's `mod/run/options.txt` needs
+  `onboardAccessibility:false` or every shot shows the welcome screen.

@@ -2,6 +2,13 @@
 
 use std::collections::BTreeMap;
 
+/// An independent vanilla-layout read of a whole `level_chunk_with_light` frame (id included): palettes, bit widths,
+/// counts, heightmaps and light masks (docs/PROTOCOL_AUDIT.md). azalea only sees the section bytes as a blob.
+pub fn chunk_check(rules: &acacia_java_bridge::wirecheck::Rules, frame: &[u8]) -> Result<(), String> {
+    let id_len = frame.iter().position(|b| b & 0x80 == 0).map_or(frame.len(), |i| i + 1);
+    acacia_java_bridge::wirecheck::read_chunk(&frame[id_len..], rules).map(|_| ())
+}
+
 /// A stack with the values of the components the bridge fills in.
 pub fn show(stack: &azalea_inventory::ItemStack) -> String {
     use azalea_inventory::components::{CustomName, Damage, Enchantments, StoredEnchantments};
