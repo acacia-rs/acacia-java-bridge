@@ -1,7 +1,7 @@
 //! Watches for the client's `PlayerLoaded`, which it sends once it leaves the loading screen. A level that does not
 //! finish loading is sent again from the `Respawn` (a few times), which gives the client a fresh wait for chunks
 //! instead of a screen that never closes (its own timeout is 30 s, and only once it has the wait event).
-//! Never reproduced as a hang: see docs/DESIGN.md, Dimensions.
+//! A hang is injected with `JAVA_BRIDGE_TEST_SKIP_WAIT=<n>` (see `skip_wait`): see docs/DESIGN.md, Dimensions.
 //! Armed by the first `PlayerLoaded`: a client that never sends one (the probes) is not watched.
 
 use std::time::{Duration, Instant};
@@ -16,13 +16,18 @@ pub struct LoadWatch {
     since: Option<Instant>,
     retries: u32,
     max_retries: u32,
+    skip_waits: u32,
+}
+
+fn env_count(name: &str) -> Option<u32> {
+    std::env::var(name).ok().and_then(|v| v.parse().ok())
 }
 
 /// `JAVA_BRIDGE_LOAD_RETRIES=0` only logs a client that stays on its loading screen.
 impl Default for LoadWatch {
     fn default() -> Self {
-        let max_retries = std::env::var("JAVA_BRIDGE_LOAD_RETRIES").ok().and_then(|v| v.parse().ok()).unwrap_or(MAX_RETRIES);
-        Self { armed: false, since: None, retries: 0, max_retries }
+        let max_retries = env_count("JAVA_BRIDGE_LOAD_RETRIES").unwrap_or(MAX_RETRIES);
+        Self { armed: false, since: None, retries: 0, max_retries, skip_waits: env_count("JAVA_BRIDGE_TEST_SKIP_WAIT").unwrap_or(0) }
     }
 }
 
@@ -36,7 +41,16 @@ impl LoadWatch {
         if let Some(since) = self.since {
             tracing::info!(ms = now.duration_since(since).as_millis() as u64, retries = self.retries, "client loaded the level");
         }
-        *self = Self { armed: true, ..Self::default() };
+        *self = Self { armed: true, skip_waits: self.skip_waits, ..Self::default() };
+    }
+
+    /// Test hook: true for the first `JAVA_BRIDGE_TEST_SKIP_WAIT` levels started after the watch is armed. The caller
+    /// then leaves out the `WaitForLevelChunks` event, which leaves the client on its loading screen for good (its
+    /// own 30 s limit only runs after that event), so the retry in `overdue` has something to recover.
+    pub fn skip_wait(&mut self) -> bool {
+        let skip = self.armed && self.skip_waits > 0;
+        self.skip_waits -= u32::from(skip);
+        skip
     }
 
     /// True when the level should be sent again: the client has not loaded it in time. Starts the next wait.
@@ -84,6 +98,18 @@ mod tests {
         assert!(!watch.overdue(t0 + OVERDUE * 3));
         watch.started(t0);
         assert!(watch.overdue(t0 + OVERDUE), "retries count again for the next level");
+    }
+
+    #[test]
+    fn the_wait_event_is_skipped_only_when_asked_and_armed() {
+        let t0 = Instant::now();
+        let mut watch = LoadWatch { skip_waits: 1, ..LoadWatch::default() };
+        assert!(!watch.skip_wait(), "not before the first PlayerLoaded");
+        watch.loaded(t0);
+        assert!(watch.skip_wait());
+        assert!(!watch.skip_wait(), "once per count");
+        watch.loaded(t0);
+        assert!(!watch.skip_wait(), "loading keeps the spent count");
     }
 
     #[test]

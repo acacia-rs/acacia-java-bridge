@@ -11,6 +11,7 @@ use azalea_core::{direction::Direction, position::Vec3};
 use azalea_entity::{EntityDataItem, EntityDataValue};
 use azalea_registry::{DataRegistry, data::PaintingVariant};
 
+use super::painting_sizes;
 use crate::java::recorded::Registries;
 
 const REGISTRY: &str = "minecraft:painting_variant";
@@ -22,6 +23,12 @@ const FALLBACK: &str = "kebab";
 /// The Bedrock packets this module reads, for the bot's subscription.
 pub const PACKETS: [u32; 2] = [AddPainting::ID, RemoveEntity::ID];
 
+/// Whether `packet` is one `Paintings::observe` reads.
+pub fn is_painting_packet(packet: &RawPacket) -> bool {
+    PACKETS.contains(&packet.id)
+}
+
+#[derive(Clone)]
 pub struct Painting {
     pub position: Vec3,
     pub direction: Direction,
@@ -48,10 +55,11 @@ impl Paintings {
                 tracing::debug!(target: "entities", ?p, "painting");
                 let direction = direction(p.direction);
                 let c = &p.coordinates;
-                let position = Vec3 { x: f64::from(c.x).floor(), y: f64::from(c.y).floor(), z: f64::from(c.z).floor() };
+                let name = self.name(&p.title);
+                let position = painting_sizes::anchor([c.x, c.y, c.z], direction, painting_sizes::size(&name).unwrap_or((1, 1)));
                 let data = vec![
                     EntityDataItem { index: DIRECTION, value: EntityDataValue::Direction(direction) },
-                    EntityDataItem { index: VARIANT, value: EntityDataValue::PaintingVariant(self.variant(&p.title)) },
+                    EntityDataItem { index: VARIANT, value: EntityDataValue::PaintingVariant(self.variant(&name)) },
                 ];
                 self.held.insert(p.entity_id_self, Painting { position, direction, data });
             }
@@ -64,6 +72,12 @@ impl Paintings {
         }
     }
 
+    /// Takes over the paintings `other` tracks, for a level restart in the same dimension: Bedrock sends each
+    /// `AddPainting` once, so a rebuilt level would otherwise never see them again.
+    pub fn adopt(&mut self, other: &Paintings) {
+        self.held.clone_from(&other.held);
+    }
+
     pub fn contains(&self, unique_id: i64) -> bool {
         self.held.contains_key(&unique_id)
     }
@@ -72,8 +86,14 @@ impl Paintings {
         self.held.iter().map(|(id, p)| (*id, p))
     }
 
-    fn variant(&self, title: &str) -> PaintingVariant {
-        let id = self.variants.get(&snake_case(title)).or_else(|| self.variants.get(FALLBACK)).copied().unwrap_or(0);
+    /// The Java variant name for a Bedrock title: itself, or `kebab` when Java has none.
+    fn name(&self, title: &str) -> String {
+        let name = snake_case(title);
+        if self.variants.contains_key(&name) { name } else { FALLBACK.to_owned() }
+    }
+
+    fn variant(&self, name: &str) -> PaintingVariant {
+        let id = self.variants.get(name).copied().unwrap_or(0);
         // javap: PaintingVariant.STREAM_CODEC is ByteBufCodecs.holder (id + 1, 0 = inline), unlike the cat and wolf
         // serializers; azalea writes the raw id
         PaintingVariant::new_raw(id + 1)
@@ -133,6 +153,39 @@ mod tests {
         for title in ["Kebab", "Aztec", "Alban", "Aztec2", "Bomb", "Plant", "Wasteland", "Pool", "Courbet", "Sea", "Sunset", "Creebet", "Wanderer", "Graham", "Match", "Bust", "Stage", "Void", "SkullAndRoses", "Wither", "Fighters", "Pointer", "Pigscene", "BurningSkull", "Skeleton", "DonkeyKong"] {
             assert!(registries.id(REGISTRY, &format!("minecraft:{}", snake_case(title))).is_ok(), "{title}");
         }
+    }
+
+    fn raw<T: Packet>(p: &T) -> RawPacket {
+        let mut body = bytes::BytesMut::new();
+        p.encode(&mut body);
+        RawPacket { id: T::ID, sender_subclient: 0, target_subclient: 0, body: body.freeze() }
+    }
+
+    fn add(unique_id: i64, title: &str) -> RawPacket {
+        let coordinates = acacia_bot::proto::types::Vec3f { x: 4.0, y: -59.0, z: 7.0 };
+        raw(&AddPainting { entity_id_self: unique_id, runtime_entity_id: unique_id as u64, coordinates, direction: 2, title: title.into() })
+    }
+
+    #[test]
+    fn only_painting_packets_are_held_across_a_dimension_switch() {
+        assert!(is_painting_packet(&add(1, "Kebab")));
+        assert!(is_painting_packet(&raw(&RemoveEntity { entity_id_self: 1 })));
+        assert!(!is_painting_packet(&RawPacket { id: 0, sender_subclient: 0, target_subclient: 0, body: Default::default() }));
+    }
+
+    #[test]
+    fn observed_paintings_carry_to_a_rebuilt_level_and_follow_removals() {
+        let registries = Registries::load().expect("data/config.bin is embedded");
+        let mut old = Paintings::new(&registries);
+        old.observe(&add(7, "Aztec"));
+        old.observe(&add(8, "Pool"));
+        let mut fresh = Paintings::new(&registries);
+        assert!(!fresh.contains(7));
+        fresh.adopt(&old);
+        assert!(fresh.contains(7) && fresh.contains(8));
+        fresh.observe(&raw(&RemoveEntity { entity_id_self: 7 }));
+        assert!(!fresh.contains(7));
+        assert!(old.contains(7), "the old level keeps its own");
     }
 
     #[test]

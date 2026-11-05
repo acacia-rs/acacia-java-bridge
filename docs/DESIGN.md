@@ -65,7 +65,11 @@ Java 26.3 client ──Java protocol 777 (127.0.0.1:<port>)──► bridge (Rus
   hang: columns streamed in random order, so the player's own arrived late (8-11 s, over `qa-shots dim`'s 12 s).
   Columns now go nearest the player first (feed and worker), 2-6 s. `java/loadwatch.rs` logs the load time and,
   past 35 s (the client's own limit; `JAVA_BRIDGE_LOAD_RETRIES=0` to only log), sends the level again from the
-  `Respawn`; never seen needed. `tools/dim-loop.sh` runs the probe's `dimloop` with a model of these conditions.
+  `Respawn`. A real hang never happened, so `JAVA_BRIDGE_TEST_SKIP_WAIT=<n>` injects one: the first n levels started
+  after the first `PlayerLoaded` go out without `WaitForLevelChunks`, which strands the client on "Loading terrain..."
+  for good (`WaitingForServer` has no timeout). `tools/qa-shots.sh loadretry` proves the recovery on the real client:
+  stuck screen at 20 s, `client still loading waited_s=35 resend=true`, then `client loaded the level retries=1` and the
+  Nether renders. `tools/dim-loop.sh` runs the probe's `dimloop` with a model of these conditions.
 - Block actions (`blocks.rs`) borrow the bot until the server answers, so one runs nested in the loop; Java
   packets that arrive meanwhile are queued, then handled in order. The changed blocks go out before the
   `BlockChangedAck`, or the client reverts its prediction for a frame.
@@ -191,10 +195,9 @@ channel `acacia_bridge:form`; `forms.rs` is the bridge end. The payload is one U
 1. **M0 join**: mod spawns bridge (local path), offline Bedrock to the acacia test BDS, Java client reaches play
    in a void world.
 2. **M1 see**: chunks with light, player list, other players and mobs moving. Working; open: banner patterns,
-   skull owners (Bedrock heads have none: they stay on the default skin), persona and cape skins, an armor stand
-   pose other than the default (the pose table is from the pack's animations; BDS never changed a stand's pose
-   index for the probe's right-click, so non-default rows and the yaw sign are unchecked), painting sizes beyond
-   the one placed (it matched its wall).
+   skull owners (Bedrock heads have none: they stay on the default skin), persona and cape skins, painting sizes
+   4x2, 4x3 and 3x3 (not yet drawn by BDS; the anchor maths is unit-tested for them), wall-skull rotation of every kind
+   but the real-client row.
    Entity metadata (`entities/metadata.rs`, `variants.rs`, `villagers.rs`): after each spawn and on change the
    bridge sends `SetEntityData` built from Bedrock metadata: flags (fire, sneak, sprint, invisible, glide), pose,
    custom name, dropped-item stacks, baby (ageable mobs, `_v2` names normalised), sheep colour/shear, cat and wolf
@@ -212,13 +215,27 @@ channel `acacia_bridge:form`; `forms.rs` is the bridge end. The payload is one U
    red sand give their own states).
    Armor stands (`armor_stand.rs`): client flags (always arms; small when the Bedrock scale is under 0.75) and
    the six poses from `ArmorStandPoseIndex` (13 presets, rotations from the pack's `armor_stand.animation.json`).
-   Paintings (`paintings.rs`): Bedrock sends `AddPainting` (acacia's tracker ignores it) and `RemoveEntity`, so the
+   BDS changes the pose index only on a sneaking, empty-handed interact (no pack event or component exists for it;
+   `PROBE_ARGS=standsneak`). Verified on the real client (`tools/qa-shots.sh stands`: all 13 presets cycle and
+   draw as distinct, plausible poses, e.g. crossed arms for index 5, kicked legs for the cancans; a stand
+   summoned with yaw 90 faces screen-right from the south, so Bedrock's yaw sign equals Java's). The rows use Java's
+   rotation convention (the first rows equal the Java NBT of the same-named poses); no per-row sign flip was found.
+   Paintings (`paintings.rs`, `painting_sizes.rs`): Bedrock sends `AddPainting` (acacia's tracker ignores it) and `RemoveEntity`, so the
    raw packets are subscribed and tracked separately from the bot's entity list, then spawned as Java paintings:
    spawn data = direction (Bedrock 0 south, 1 west, 2 north, 3 east), entity data 8 direction and 9 variant from
    the title (`SkullAndRoses` -> `skull_and_roses`, unknown -> `kebab`). Java's painting variant codec is a holder
-   (id + 1; `javap` on `PaintingVariant.STREAM_CODEC`), azalea writes the raw id. Verified in the real client
-   (`tools/qa-shots.sh ents`). Paintings of a level that changed under a pending dimension switch are lost (the
-   packet is held back by the pending-dimension guard, not queued).
+   (id + 1; `javap` on `PaintingVariant.STREAM_CODEC`), azalea writes the raw id. Bedrock's coordinates are the
+   painting's true centre (0.03125 off the wall plane); Java wants an anchor block, which depends on the size
+   (`Painting.calculateBoundingBox`: an even size is centred half a block towards the counter-clockwise side /
+   upwards), so `painting_sizes::anchor` inverts that with the variant's size from the jar (51 variants).
+   Flooring the centre was only right for odd sizes: a 1x2 hung one block too high. Verified on the real client
+   with 1x2, 2x1, 2x2, 3x4 and 4x4 on 4x4 wall patches (`tools/qa-shots.sh paintings`; every painting sits inside
+   its patch, 4x4 and 3x4 flush with it). Bedrock centres the painting on the clicked block like Java and takes the
+   biggest that fits, so patches must be clicked off their corner to get big sizes.
+   The paintings of a level are kept across a same-dimension restart (death, load retry: Bedrock announces each
+   once), and `AddPainting`/`RemoveEntity` that arrive while a dimension switch is pending are held and replayed
+   into the new level (before, they were dropped by the pending guard: a painting seen on returning to a dimension
+   was lost). Checked with `PROBE_ARGS=paintdim` (painting, Nether and back, death: it is spawned each time).
    `/summon painting` is refused by BDS: place one from the item (`UseNorth` in the probe).
    Skins (`skins/`, `players.rs`, `mod/.../mixin/SkinDomainMixin`): investigated in the 26.3 jar. The client does
    not require a signature: `SkinManager$1.load` only logs on `SignatureState.INVALID` and keeps the textures, and
@@ -241,7 +258,9 @@ channel `acacia_bridge:form`; `forms.rs` is the bridge end. The payload is one U
    data (chunk and `block_entity_data`; `watch.rs` re-converts a column when one changes); beds, banner base
    colour, flower pots, shulker facing, lecterns and chests only change block states (acacia-anvil). Skulls:
    acacia-anvil maps the block to one skull and sets the rotation; `chunks/skull.rs` swaps it for the Java block
-   of the block entity's `SkullType` (floor or wall, properties kept; verified for zombie through piglin heads).
+   of the block entity's `SkullType` (floor or wall, properties kept). Verified for all seven kinds: placed from items
+   in the probe (`PROBE_ARGS=skulls`: skeleton and wither skeleton skulls arrive as `SkeletonSkull` and
+   `WitherSkeletonSkull`, floor), and as a wall row on the real client (`tools/qa-shots.sh skulls`).
    `JAVA_BRIDGE_RESEND_3X3=1` restores the old resend. Probe: `PROBE_ARGS=edit|bes tools/smoke.sh` prints
    `TRAFFIC` per step.
 3. **M2 play**: movement via key state and correction, chat and commands, break and place, hotbar. First
@@ -263,9 +282,16 @@ channel `acacia_bridge:form`; `forms.rs` is the bridge end. The payload is one U
    that looks like one stays as is. Bedrock-only `§` colour letters are mapped to Java ones. Extend the tables as
    keys turn up in `RUST_LOG=chat=debug` (every Bedrock chat and command output line) and the probe's `chat:` lines
    (`PROBE_ARGS=chat`; `tools/qa-shots.sh chat` checks the real client's log).
-   Login says `enforces_secure_chat: true`: with false the client toasts "Chat messages can't be verified" (the
-   one-off "Chat mes... Message: modified"; it is not a chat packet problem, we send no player chat). The client
-   only honours the flag when it can validate profile keys, so the toast shows regardless on an offline account.
+   Secure chat: Login says `enforces_secure_chat: true`. The toast "Chat messages can't be verified" comes from
+   `ClientPacketListener.handleLogin`: it is added when the client has a `ServerData` (quick play and the server list
+   both do), has not toasted yet, and `enforcesSecureChat()` is false, which is `!(Services.canValidateProfileKeys() &&
+   login.enforcesSecureChat)`. `canValidateProfileKeys` is only "the services key set has profile keys": Mojang's public
+   keys, fetched without an account, so an offline-account client on a networked box still passes. Proven on the real
+   client (`tools/qa-shots.sh toast`, 30 shots per run): with `true` no shot shows the toast, with the hook
+   `JAVA_BRIDGE_TEST_INSECURE_CHAT=1` (Login false) the toast is visible for about 5 shots (7 s). Not tested: a client that
+   cannot fetch the key set (no network): by the code the toast then shows whatever Login says and nothing we send
+   can suppress it (status values are not involved: the check is on Login only). It is not a chat packet problem, we
+   send no player chat.
    Items and workstations: see Items below.
 4. **M3 accounts and shipping**: account screen with device code, binary download with SHA-256, release CI.
    Built: accounts screen and join picker, `BridgeInstaller` (hashes baked into the jar by
@@ -295,7 +321,7 @@ channel `acacia_bridge:form`; `forms.rs` is the bridge end. The payload is one U
   It prints `UNDECODED #id` for any frame azalea can't read: a broken hand-written packet. `KEYS="w=3 look=0,500 mouse1=1.5"`
   on `client-shot.sh` drives the real client through XTEST (`tools/xkeys.py`); `RUST_LOG=…movement=trace`
   logs client vs simulated positions per poll.
-- Entity probes: `PROBE_ARGS=boats|stand|painting|fall|skulls|hanging` (`scripts/ents.rs`; dispensers, summons,
+- Entity probes: `PROBE_ARGS=boats|stand|standsneak|painting|fall|skulls|hanging` (`scripts/ents.rs`; `paintsizes|paintdim` in `scripts/paintings.rs`; dispensers, summons,
   placed items), `chips` with `SCENE=1 WALKER_DIG=1,-61,0` (a second player breaks a block: block-chip particles and
   level event 2001 arrive with the grass state, verified). `endexit` falls through an end portal from y 140 (portal
   filled while falling): respawn into the overworld verified, no undecodable frame. `RUST_LOG=entities=debug`
@@ -306,6 +332,10 @@ channel `acacia_bridge:form`; `forms.rs` is the bridge end. The payload is one U
   PASS means the metrics held; read the pngs. `AFTER_JOIN=1` on `client-shot.sh` starts `KEYS` once the world renders
   (not on a timer); `xkeys.py` steps: `cmd=<BDS console command, + for space>`, `rclick`, `drag`, `mouse4/5` (wheel).
   `BDS_GREP=<regex>` prints matching BDS log lines, `BRIDGE_LOG_LINES=n` more bridge stderr (with `RUST_LOG=debug`).
+- `tools/qa-extra.sh` (sourced by qa-shots, run by name): `stands`, `skulls`, `paintings`, `loadretry`, `toast`. Gotchas for
+  writing scenes: a BDS `tp ... facing` works out the pitch from the feet, so aim at feet height (y -60) for a level view,
+  and it only reaches the client when the position changes; `xkeys.py` `down=Shift_L` holds sneak across steps (the stand
+  cycle); test hooks are env vars on the bridge (`JAVA_BRIDGE_TEST_SKIP_WAIT`, `JAVA_BRIDGE_TEST_INSECURE_CHAT`).
 - Sounds have no audio device here (OpenAL fails to open, so the client never warns about an unknown id):
   `tools/qa-sounds.py` checks the Java names in the data tables against azalea's registry, and azalea's order
   against the client's registration order (ids go out as registry numbers).
