@@ -95,6 +95,22 @@ Java 26.3 client ──Java protocol 777 (127.0.0.1:<port>)──► bridge (Rus
 - Correction: teleport the client to acacia's position when the two disagree by more than 0.6 blocks against
   every position in the other's last second (lag on either side), three polls in a row. Height counts 0.3 in that
   distance: Java and Bedrock jump arcs and water bobbing differ in phase by up to a block.
+- Climbing: Bedrock climbs 0.2 a tick (acacia sets it after gravity); the 26.3 client sets 0.2 before gravity, so it
+  steadies at 0.1176 and a long ladder or vine climb drifted up to 6 blocks raw. `ClimbSpeedMixin` (mod, only for the
+  local player on a connection whose brand is `acacia-bridge`, sent by `java/config.rs`) replaces that 0.2 with
+  (0.2 + gravity) / 0.98. Measured with `tools/phys-measure.sh` (raw max, corrections): ladder 5.9 / 1 -> 1.4 / 0,
+  vines 5.9 / 1 -> 1.6 / 0. Scaffolding (jump climb) got worse with it (2.1 -> 5.0), so the mixin skips it; it stays at
+  raw 2.1, 0 corrections.
+- Elytra: `StartFallFlying` sets acacia's `controls.glide` (airborne with an elytra worn, else acacia clears it); other
+  players' glide flag and pose were already mapped (`entities/metadata.rs`). A correction while gliding teleports the
+  client with acacia's last per-tick velocity (`Drift::velocity`): at rest the client crawled and drifted again.
+  `phys-measure.sh glide` (client drops from y 150, jump, then a rocket): glide starts on both sides and tracks within
+  lag (raw mean 15.8 -> 3.1, corrections 7 -> 4). Not proven: the rocket boost. The bridge forwards the use as a plain
+  `UseItem` (acacia predicts the boost only for its own `boost_with_firework`, else waits for the server's GLIDEBOOST),
+  and the Java client probably only predicts a boost from a rocket entity attached to it (unchecked whether the
+  bridge sets that); the run's rocket use never logged a boost, so even the BDS side is unconfirmed.
+- Skull owners: acacia exposes no owner (Bedrock's Skull block entity carries `SkullType`, `Rotation` only), so heads
+  keep the default skin.
 
 ## Translation modules
 
@@ -358,7 +374,8 @@ the server. The bridge adds only the Java side:
    in a void world.
 2. **M1 see**: chunks with light, player list, other players and mobs moving. Working; open: banner patterns,
    skull owners (Bedrock heads have none: they stay on the default skin), custom-geometry skins beyond the standard-UV
-   case (default skin), elytra, painting sizes 4x2, 4x3 and 3x3 (not yet drawn by BDS; the anchor maths is
+   case (default skin; Bedrock animated skins are a baked `skin_data` plus a separate animated face texture, so the
+   static texture is what shows; not worth a flattener), elytra boost drift (below), painting sizes 4x2, 4x3 and 3x3 (not yet drawn by BDS; the anchor maths is
    unit-tested for them), wall-skull rotation of every kind but the real-client row.
    Entity metadata (`entities/metadata.rs`, `variants.rs`, `villagers.rs`): after each spawn and on change the
    bridge sends `SetEntityData` built from Bedrock metadata: flags (fire, sneak, sprint, invisible, glide), pose,
@@ -545,6 +562,7 @@ the server. The bridge adds only the Java side:
   sneak sneakedge swim ladder stairs ice) runs one real-client session; `say` markers bracket each scenario and
   `tools/phys-report.py` prints corrections and position error from the `movement` trace. Count must not grow.
   Baseline 2026-11-05 (corrections, before -> after the vertical weight): sprintjump 4 -> 0, sneak 1 -> 0,
+  (`vines`, `scaffold`, `glide` added 2026-11-05; the glide scenario selects hotbar slot 2, the rockets)
   swim 6 -> 5 at the pool edge (edge water flows and drifts acacia sideways; the harness now swims in the
   centre: 0 corrections, no before run), ladder 2 -> 1 (acacia climbs faster than Java
   predicts, so a long climb still drifts), walk, sprint, jump, sneakedge, stairs, ice 0 -> 0.

@@ -1,19 +1,33 @@
 use anyhow::{Context, bail};
+use azalea_buf::UnsizedByteArray;
 use azalea_protocol::{
     connect::Connection,
     packets::{
         VERSION_NAME,
         config::{
-            ServerboundConfigPacket, c_finish_configuration::ClientboundFinishConfiguration,
+            ServerboundConfigPacket, c_custom_payload::ClientboundCustomPayload,
+            c_finish_configuration::ClientboundFinishConfiguration,
             c_select_known_packs::ClientboundSelectKnownPacks, s_select_known_packs::KnownPack,
         },
         game::{ClientboundGamePacket, ServerboundGamePacket},
     },
 };
 
+use azalea_registry::identifier::Identifier;
+
 use super::{login::ConfigConn, recorded};
 
 pub type GameConn = Connection<ServerboundGamePacket, ClientboundGamePacket>;
+
+/// The brand the mod's client-side tweaks (`BridgeClient.connectedToBridge`) key on; sent after the recorded
+/// frames, whose own brand the client would otherwise keep.
+pub const BRAND: &str = "acacia-bridge";
+
+fn brand() -> ClientboundCustomPayload {
+    let mut data = vec![BRAND.len() as u8];
+    data.extend(BRAND.as_bytes());
+    ClientboundCustomPayload { identifier: Identifier::new("minecraft:brand"), data: UnsizedByteArray(data) }
+}
 
 pub async fn configure(mut conn: ConfigConn) -> anyhow::Result<GameConn> {
     let core = KnownPack { namespace: "minecraft".into(), id: "core".into(), version: VERSION_NAME.into() };
@@ -29,6 +43,7 @@ pub async fn configure(mut conn: ConfigConn) -> anyhow::Result<GameConn> {
     for frame in recorded::frames(recorded::CONFIG) {
         conn.writer.raw.write(frame).await?;
     }
+    conn.write(brand()).await?;
     conn.write(ClientboundFinishConfiguration).await?;
     loop {
         if let ServerboundConfigPacket::FinishConfiguration(_) = conn.read().await.context("finishing configuration")? {

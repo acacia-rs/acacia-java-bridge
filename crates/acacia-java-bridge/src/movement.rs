@@ -42,7 +42,8 @@ impl MovementSync {
         self.awaiting = Some(id);
         ClientboundGamePacket::PlayerPosition(ClientboundPlayerPosition {
             id,
-            change: PositionMoveRotation { pos: simulated(bot), delta: Vec3::ZERO, look_direction: LookDirection::new(me.yaw, me.pitch) },
+            // a glide's speed is the flight: a client teleported at rest crawls and drifts again
+            change: PositionMoveRotation { pos: simulated(bot), delta: if bot.is_gliding() { self.drift.velocity() } else { Vec3::ZERO }, look_direction: LookDirection::new(me.yaw, me.pitch) },
             relative: RelativeMovements::all_absolute(),
         })
     }
@@ -72,6 +73,8 @@ impl MovementSync {
             ServerboundGamePacket::PlayerCommand(p) => match p.action {
                 Action::StartSprinting => controls.sprint = true,
                 Action::StopSprinting => controls.sprint = false,
+                // acacia opens the elytra only airborne with one worn, and clears the flag itself when it does not
+                Action::StartFallFlying => controls.glide = true,
                 _ => {}
             },
             ServerboundGamePacket::PlayerAbilities(p) => controls.fly = p.is_flying,

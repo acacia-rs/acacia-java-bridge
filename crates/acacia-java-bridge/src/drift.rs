@@ -29,6 +29,15 @@ impl Drift {
         push(&mut self.simulated, p);
     }
 
+    /// Blocks per poll (one tick) acacia moved between its last two polls.
+    pub fn velocity(&self) -> Vec3 {
+        let mut last = self.simulated.iter().rev();
+        match (last.next(), last.next()) {
+            (Some(a), Some(b)) => Vec3 { x: a.x - b.x, y: a.y - b.y, z: a.z - b.z },
+            _ => Vec3::ZERO,
+        }
+    }
+
     pub fn forget_client(&mut self) {
         self.client.clear();
         self.drifting = 0;
