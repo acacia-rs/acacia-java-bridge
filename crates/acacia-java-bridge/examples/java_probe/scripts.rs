@@ -10,6 +10,7 @@ mod ents;
 mod fx;
 mod paintings;
 mod rides;
+mod rides2;
 mod stations;
 mod status;
 use containers::{ANVIL, CARTOGRAPHY, ENCHANT, GRIND, ITEMS, LOOM, RENAME, SMITH, STONECUT};
@@ -52,6 +53,8 @@ pub enum Step {
     Interact,
     /// Holds (or releases) sneak.
     Sneak(bool),
+    /// Forward, sprint and jump held (or released): a camel's dash.
+    Dash(bool),
 }
 
 impl Step {
@@ -73,6 +76,14 @@ impl Step {
             carried_item: HashedStack(None),
         }
     }
+}
+
+/// Scenarios whose vehicle the Java client steers (the probe answers its `MoveVehicle` each tick).
+pub fn drives(name: Option<&str>) -> bool {
+    matches!(
+        name,
+        Some("rideboat" | "ridehorse" | "ridecarrot" | "ridestrider" | "ridecamel" | "ridedonkey" | "ridemule" | "rideboat2" | "rideboat2late" | "ridechest" | "rideboatdim" | "ridehorsedim")
+    )
 }
 
 pub type Script = &'static [(u64, Step)];
@@ -116,6 +127,19 @@ pub fn script(name: Option<&str>) -> Script {
         Some("ridecart") => rides::CART,
         Some("ridehorse") => rides::HORSE,
         Some("ridepig") => rides::PIG,
+        Some("ridecarrot") => rides2::PIG_CARROT,
+        Some("ridestrider") => rides2::STRIDER,
+        Some("ridecamel") => rides2::CAMEL,
+        Some("ridedonkey") => rides2::DONKEY,
+        Some("ridemule") => rides2::MULE,
+        Some("ridellama") => rides2::LLAMA,
+        Some("rideboat2") => rides2::BOAT_TWO,
+        Some("rideboat2late") => rides2::BOAT_TWO_LATE,
+        Some("ridechest") => rides2::CHEST_BOAT,
+        Some("ridecartslope") => rides2::CART_SLOPE,
+        Some("rideboatdim") => rides2::BOAT_DIM,
+        Some("rideboatdeath") => rides2::BOAT_DEATH,
+        Some("ridehorsedim") => rides2::HORSE_DIM,
         Some("mobs") => MOBS,
         Some("items") => ITEMS,
         Some("anvil") => ANVIL,

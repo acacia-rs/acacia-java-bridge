@@ -1,0 +1,69 @@
+# Sourced by qa-shots.sh after qa-extra.sh (uses ride_run, ride_tail, plain, verdict, gt, img, run, OUT): more vehicles.
+# Checks: ridecarrot ridecamel ridedonkey ridestrider ridetwo ridechest ridecartslope ridedim
+# Every mob stands at (0,-60,3), the player at (0,-60,1.2). `tp ... facing` takes the pitch from a level eye, so the
+# facing target is the mob's centre height minus the eye's (-60 + h - 1.62).
+
+# ride_mob <name> <type> <aim y> <setup commands> <steer item> <drive keys>: summon, saddle with a right-click, swap
+# the hotbar to the steering item, board with another, drive. A tamed horse family needs `setup` to tame.
+ride_mob() {
+  local name=$1 type=$2 aim=$3 setup=$4 steer=$5
+  local k="cmd=summon+$type+0+-60+3 $setup cmd=effect+@e[type=$type]+slowness+60+255+true cmd=replaceitem+entity+Bridge+slot.hotbar+0+saddle"
+  k+=" cmd=tp+Bridge+0+-60+1.2+facing+0+$aim+3 wait=2.5 mouse3=0.15 wait=1.5 cmd=replaceitem+entity+Bridge+slot.hotbar+0+$steer wait=0.5 mouse3=0.15 wait=0.5"
+  k+=" cmd=effect+@e[type=$type]+clear"
+  ride_run "$name" "$k $(ride_tail "$name" "$6")"
+}
+
+# Pig steered with a carrot on a stick: the client drives it (MoveVehicle) only while the stick is held.
+check_ridecarrot() { ride_mob carrot pig -61.17 "" carrot_on_a_stick "w=3"; }
+
+# Camel: walk, then hold jump for the dash.
+check_ridecamel() { ride_mob camel camel -60.42 "" air "down=w wait=1 space=1.5 up=w"; }
+
+# Donkey: the horse's family, tamed by event.
+check_ridedonkey() { ride_mob donkey donkey -60.87 "cmd=event+entity+@e[type=donkey]+minecraft:on_tame" air "w=2.5"; }
+
+# Strider on land, steered with a warped fungus on a stick.
+check_ridestrider() { ride_mob strider strider -60.77 "cmd=event+entity+@e[type=strider]+minecraft:on_saddled" warped_fungus_on_a_stick "w=3"; }
+
+# Two seats: the player boards, then a villager is put on the second seat (clicking a boat with a villager in it
+# would hit the villager). The villager stays when the player leaves. Seat order with the villager first is the
+# probe's `rideboat2`.
+check_ridetwo() {
+  local k="cmd=fill+0+-61+2+8+-61+10+water cmd=summon+boat+2+-60+3 cmd=summon+villager+12+-60+12"
+  k+=" cmd=tp+Bridge+2+-60+1.2+facing+2+-61.37+3 wait=2.5 mouse3=0.15 wait=1 cmd=ride+@e[type=villager]+start_riding+@e[type=boat]+teleport_rider"
+  RIDERS='riders=\[1, [0-9]+\]' LEFT='riders=\[[0-9]+\]' ride_run two "$k $(ride_tail two w=2.5)"
+}
+
+# Chest boat: one seat, the chest where the second would be.
+check_ridechest() {
+  local k="cmd=fill+0+-61+2+8+-61+10+water cmd=summon+chest_boat+2+-60+3 cmd=tp+Bridge+2+-60+1.2+facing+2+-61.37+3 wait=2.5 mouse3=0.15"
+  ride_run chest "$k $(ride_tail chest w=3)"
+}
+
+# Minecart over a slope and a curve (the probe's `ridecartslope` layout, shifted to z 3): rails east from x 1, up at x 7,
+# a curve at x 10 and south. Boarded first, launched after the seated shot, then shot in the outside view every
+# half second while it runs the course (shot 3 is 0.8 s after the launch).
+check_ridecartslope() {
+  local k="cmd=fill+8+-60+3+10+-60+8+stone cmd=fill+1+-60+3+6+-60+3+golden_rail+[\"rail_direction\"=1] cmd=setblock+7+-60+3+golden_rail+[\"rail_direction\"=2]"
+  k+=" cmd=fill+8+-59+3+9+-59+3+golden_rail+[\"rail_direction\"=1] cmd=setblock+10+-59+3+rail+[\"rail_direction\"=7] cmd=fill+10+-59+4+10+-59+8+rail+[\"rail_direction\"=0]"
+  k+=" cmd=setblock+0+-60+3+stone cmd=summon+minecart+1.5+-60+3.5 cmd=tp+Bridge+1.5+-60+1.4+facing+1.5+-61.27+3.5 wait=2.5 shot=$OUT/cartslope-1-before.png mouse3=0.15 wait=1.5"
+  k+=" shot=$OUT/ridecartslope-2-seated.png F5=0.1 wait=0.5 cmd=setblock+2+-61+3+redstone_block cmd=setblock+8+-60+2+redstone_block shot=$OUT/ridecartslope-3a.png wait=0.4"
+  k+=" shot=$OUT/ridecartslope-3-moved.png wait=0.5 shot=$OUT/ridecartslope-3b.png wait=0.5 shot=$OUT/ridecartslope-3c.png wait=3 shot=$OUT/ridecartslope-4-outside.png"
+  k+=" Shift_L=0.3 wait=2.5 shot=$OUT/ridecartslope-5-left.png"
+  ride_run cartslope "$k"
+}
+
+# Dimension change while seated: a boat, then a teleport to the Nether and back. The client must end up in each
+# level on foot with no dangling seat, and be able to walk.
+check_ridedim() {
+  local k="cmd=fill+0+-61+2+8+-61+10+water cmd=summon+boat+2+-60+3 cmd=tp+Bridge+2+-60+1.2+facing+2+-61.37+3 wait=2.5 mouse3=0.15 wait=2.5 shot=$OUT/ridedim-1-seated.png"
+  k+=" cmd=execute+in+nether+run+tp+Bridge+30+70+30 wait=25 shot=$OUT/ridedim-2-nether.png w=1.5 wait=0.5 shot=$OUT/ridedim-3-walked.png"
+  k+=" cmd=execute+in+overworld+run+tp+Bridge+0+-60+0 wait=25 shot=$OUT/ridedim-4-back.png w=1.5 wait=0.5 shot=$OUT/ridedim-5-walked.png"
+  run ridedim AFTER_JOIN=1 RUST_LOG=ride=debug,acacia_java_bridge::ride=debug,acacia_java_bridge::movement=debug BRIDGE_LOG_LINES=200 KEYS="$k"
+  local l=$OUT/ridedim.log
+  verdict ridedim.board "$(plain "$l" | grep -q 'passengers.*riders=\[1\]'; echo $?)" "$OUT/ridedim-1-seated.png"
+  verdict ridedim.nether "$(gt "$(img diff "$OUT/ridedim-1-seated.png" "$OUT/ridedim-2-nether.png")" 0.3; echo $?)" "$OUT/ridedim-2-nether.png"
+  verdict ridedim.walk1 "$(gt "$(img diff "$OUT/ridedim-2-nether.png" "$OUT/ridedim-3-walked.png")" 0.01; echo $?)" "walked after the change: $OUT/ridedim-3-walked.png"
+  verdict ridedim.walk2 "$(gt "$(img diff "$OUT/ridedim-4-back.png" "$OUT/ridedim-5-walked.png")" 0.01; echo $?)" "$OUT/ridedim-5-walked.png"
+  verdict ridedim.log "$(client_clean ridedim; echo $?)" "$OUT/ridedim.client.log"
+}

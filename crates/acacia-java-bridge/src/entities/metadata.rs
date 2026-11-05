@@ -20,6 +20,7 @@ const POSE: u8 = 6;
 const ITEM: u8 = 8;
 const PLAYER_SKIN_PARTS: u8 = 16;
 const BABY: u8 = 16;
+const HEALTH: u8 = 9;
 const ALL_SKIN_PARTS: u8 = 0x7f;
 
 /// Mobs whose index 16 is the baby flag (`AgeableMob` and `Zombie` both put it there).
@@ -28,6 +29,9 @@ const AGEABLE: &[&str] = &[
     "llama", "mooshroom", "mule", "ocelot", "panda", "pig", "polar_bear", "rabbit", "sheep", "sniffer", "strider", "trader_llama", "turtle",
     "villager", "wandering_trader", "wolf", "zombie", "zombie_villager", "zombified_piglin",
 ];
+
+/// Mounts: the client draws the rider's heart row from the vehicle's health, which Java only learns through entity data.
+const MOUNTS: &[&str] = &["camel", "donkey", "horse", "llama", "mule", "pig", "skeleton_horse", "strider", "trader_llama", "zombie_horse"];
 
 /// The Java data for `e` as it stands now: the full set this module knows, to diff against what was sent.
 pub fn of(e: &Entity, bot: &Bot, variants: &Variants) -> Vec<EntityDataItem> {
@@ -63,6 +67,9 @@ fn mob(name: &str, e: &Entity, flags: Flag, variants: &Variants) -> Vec<EntityDa
     let mut out = Vec::new();
     if AGEABLE.contains(&name) {
         out.push(item(BABY, EntityDataValue::Boolean(flags.contains(Flag::BABY))));
+    }
+    if MOUNTS.contains(&name) {
+        out.extend(e.health().map(|h| item(HEALTH, EntityDataValue::Float(h))));
     }
     let bedrock_variant = m.int(Key::Variant);
     match name {
