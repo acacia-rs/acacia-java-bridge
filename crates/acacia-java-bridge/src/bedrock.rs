@@ -33,6 +33,7 @@ pub async fn connect(server: &str, login: &Login) -> anyhow::Result<Bot> {
             .with(SetEntityMotion::ID)
             .with(Animate::ID)
             .with(ClientboundCloseForm::ID)
+            .union(&crate::hud::TITLE_PACKETS.into_iter().fold(PacketFilter::none(), PacketFilter::with))
             .union(&crate::effects::packets())
             .union(&crate::entities::PAINTING_PACKETS.into_iter().fold(PacketFilter::none(), PacketFilter::with)),
         ..BotConfig::default()

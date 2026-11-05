@@ -130,7 +130,8 @@ pub async fn play(conn: GameConn, profile: GameProfile, mut bot: Bot, registries
                     }
                     let closed = forms::closed_by(&p);
                     let animated = level.animation(&p, &bot);
-                    for packet in chat::command_output(&p).into_iter().chain(movement::knockback(&p, &bot)).chain(animated).chain(closed) {
+                    let titled = level.title(&p);
+                    for packet in chat::command_output(&p).into_iter().chain(movement::knockback(&p, &bot)).chain(animated).chain(closed).chain(titled) {
                         send(packet.into())?;
                     }
                 }

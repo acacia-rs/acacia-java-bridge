@@ -11,6 +11,7 @@ mod chunks;
 mod effects;
 mod entities;
 mod forms;
+mod hud;
 mod inventory;
 mod items;
 pub mod events;

@@ -1,5 +1,5 @@
 # Sourced by qa-shots.sh (uses its run, img, gt, verdict, OUT, R, client_clean): the checks added by the verification pass.
-# Checks: toast loadretry skulls paintings stands
+# Checks: toast loadretry skulls paintings stands hud
 
 plain() { sed 's/\x1b\[[0-9;]*m//g' "$1"; }
 
@@ -88,4 +88,28 @@ check_skulls() {
   run skulls AFTER_JOIN=1 BDS_GREP="Success|Replaced|ERROR" KEYS="$k"
   verdict skulls.render "$(gt "$(img bright "$OUT/skulls-1.png")" 0.9; echo $?)" "seven heads in a row, in kind order: $OUT/skulls-1.png"
   verdict skulls.log "$(client_clean skulls; echo $?)" "$OUT/skulls.client.log"
+}
+
+# HUD: scoreboard sidebar, titles and action bar, boss bar. Boxes are in display pixels (the game window is 854x480
+# at (213,120)): sidebar on the right edge, title and action bar mid screen, boss bar at the top centre. The wither
+# needs a non-peaceful difficulty and a player who survives it (creative).
+check_hud() {
+  local k="wait=1 shot=$OUT/hud-0.png cmd=scoreboard+objectives+add+kills+dummy+\"Kill+Count\""
+  k+=" cmd=scoreboard+objectives+setdisplay+sidebar+kills cmd=scoreboard+players+set+Alice+kills+7 cmd=scoreboard+players+set+Bob+kills+3"
+  k+=" cmd=scoreboard+objectives+setdisplay+list+kills wait=1.5 shot=$OUT/hud-1-sidebar.png"
+  k+=" cmd=scoreboard+players+set+Alice+kills+9 cmd=scoreboard+players+reset+Bob+kills wait=1.5 shot=$OUT/hud-2-scores.png"
+  k+=" cmd=title+Bridge+times+5+400+20 cmd=title+Bridge+subtitle+§bSub+line cmd=title+Bridge+title+§6Big+Title"
+  k+=" cmd=title+Bridge+actionbar+§aAction+bar+text wait=2 shot=$OUT/hud-3-titles.png"
+  k+=" cmd=title+Bridge+clear wait=1.5 shot=$OUT/hud-4-cleared.png"
+  k+=" cmd=difficulty+easy cmd=gamemode+creative+Bridge cmd=summon+wither+0+-55+14 wait=3 shot=$OUT/hud-5-boss.png"
+  k+=" cmd=kill+@e[type=wither] wait=2 shot=$OUT/hud-6-boss-gone.png"
+  run hud AFTER_JOIN=1 RUST_LOG=hud=debug BRIDGE_LOG_LINES=40 BDS_GREP="Alice|Success|ERROR" KEYS="$k"
+  local side="1000,250,1067,450" title="440,250,840,420" boss="440,120,840,170"
+  verdict hud.sidebar "$(gt "$(img diff "$OUT/hud-0.png" "$OUT/hud-1-sidebar.png" "$side")" 0.01; echo $?)" "$OUT/hud-1-sidebar.png"
+  verdict hud.scores "$(gt "$(img diff "$OUT/hud-1-sidebar.png" "$OUT/hud-2-scores.png" "$side")" 0.002; echo $?)" "$OUT/hud-2-scores.png"
+  verdict hud.titles "$(gt "$(img diff "$OUT/hud-2-scores.png" "$OUT/hud-3-titles.png" "$title")" 0.01; echo $?)" "$OUT/hud-3-titles.png"
+  verdict hud.cleared "$(gt "$(img diff "$OUT/hud-3-titles.png" "$OUT/hud-4-cleared.png" "$title")" 0.01; echo $?)" "$OUT/hud-4-cleared.png"
+  verdict hud.boss "$(gt "$(img diff "$OUT/hud-4-cleared.png" "$OUT/hud-5-boss.png" "$boss")" 0.01; echo $?)" "$OUT/hud-5-boss.png"
+  verdict hud.boss_gone "$(gt "$(img diff "$OUT/hud-5-boss.png" "$OUT/hud-6-boss-gone.png" "$boss")" 0.01; echo $?)" "$OUT/hud-6-boss-gone.png"
+  verdict hud.log "$(client_clean hud; echo $?)" "$OUT/hud.client.log"
 }

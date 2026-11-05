@@ -127,6 +127,30 @@ channel `acacia_bridge:form`; `forms.rs` is the bridge end. The payload is one U
   answers); the real screens: `tools/qa-shots.sh forms`. `tools/bds-forms.sh` copies `tools/formtest-pack/scripts/main.js`
   over acacia's pack on each start (image and plain buttons, a form to Esc, then a sign and a banner).
 
+## HUD
+
+`src/hud/`, one `HudSync` per `LevelSync` (a fresh level resends everything). All packets are azalea's, checked
+against the 26.3 jar with javap and read back by hand in `hud/wire_tests.rs`.
+
+- Boss bars (`boss.rs`): diff of `state.environment.boss_bars` into BossEvent add / name / progress / style / remove,
+  UUID = fixed high half + Bedrock entity id. Colour: Bedrock's rebecca purple is Java purple; overlays map 1:1. Bedrock
+  sends a lang key as the title of vanilla bosses (`entity.wither.name`); `chat::name_or_key` turns that into a Java
+  translatable. Darken/music/fog flags are always off (acacia keeps none).
+- Titles (`title.rs`): the raw `SetTitle` packet (acacia's `BotEvent::Title` drops the durations): title, subtitle,
+  action bar (plain and JSON rawtext variants), `SetDurations` -> titles animation, clear, reset (clear + reset times).
+- Scoreboard (`board.rs`): only objectives some slot shows (sidebar, list, below name) are sent: Remove + Add, scores,
+  then the slot. Fake players are owner `b<scoreboard id>` with the Bedrock name as the display component; player and
+  entity entries use the player-list name (else `#<unique id>`). Sorting is Java's (descending); Bedrock's ascending
+  order is not reproduced. azalea's `SetObjective` writes the number format without vanilla's presence byte, so we send
+  `NumberFormat::Blank` (byte 0 = absent, default red numbers); custom number formats are not supported.
+- Nothing to translate: Bedrock has no tab list header/footer packet and no teams.
+- Verified on the real client (`tools/qa-shots.sh hud`): sidebar with title and score, score change and reset, title +
+  subtitle + action bar with colours, clear, wither boss bar (named, purple, partial) and its removal.
+- Open: a boss bar or scoreboard across a dimension switch or death (the level restart resends them and each Add follows
+  a Remove, not run on the real client); the tab-list score column (list slot) and below-name were sent but not looked at;
+  titles that arrive while a dimension switch is pending are dropped; Bedrock's per-title fade times in text packets
+  are ignored (only `SetDurations`).
+
 ## Mappings
 
 - Blocks and biomes: acacia-anvil's `mapping` (Bedrock runtime id → Java state) and its light engine; chunk
@@ -365,7 +389,7 @@ channel `acacia_bridge:form`; `forms.rs` is the bridge end. The payload is one U
   PASS means the metrics held; read the pngs. `AFTER_JOIN=1` on `client-shot.sh` starts `KEYS` once the world renders
   (not on a timer); `xkeys.py` steps: `cmd=<BDS console command, + for space>`, `rclick`, `drag`, `mouse4/5` (wheel).
   `BDS_GREP=<regex>` prints matching BDS log lines, `BRIDGE_LOG_LINES=n` more bridge stderr (with `RUST_LOG=debug`).
-- `tools/qa-extra.sh` (sourced by qa-shots, run by name): `stands`, `skulls`, `paintings`, `loadretry`, `toast`. Gotchas for
+- `tools/qa-extra.sh` (sourced by qa-shots, run by name): `stands`, `skulls`, `paintings`, `loadretry`, `toast`, `hud`. Gotchas for
   writing scenes: a BDS `tp ... facing` works out the pitch from the feet, so aim at feet height (y -60) for a level view,
   and it only reaches the client when the position changes; `xkeys.py` `down=Shift_L` holds sneak across steps (the stand
   cycle); test hooks are env vars on the bridge (`JAVA_BRIDGE_TEST_SKIP_WAIT`, `JAVA_BRIDGE_TEST_INSECURE_CHAT`).

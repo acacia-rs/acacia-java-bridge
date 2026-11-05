@@ -43,6 +43,22 @@ pub fn outbound(m: &ChatMessage) -> ClientboundGamePacket {
     system(content, overlay)
 }
 
+/// Bedrock text with `§` codes as a Java component.
+pub fn coloured(text: &str) -> FormattedText {
+    java_colours(text).into()
+}
+
+/// Boss names: Bedrock sends a bare lang key for vanilla bosses (`entity.wither.name`), anything else is text.
+pub fn name_or_key(text: &str) -> FormattedText {
+    let is_key = text.contains('.') && !text.contains([' ', '§']);
+    if is_key { translated(text, &[]) } else { coloured(text) }
+}
+
+/// Bedrock rawtext JSON (titles, `titleraw`) as a Java component; `None` when it is not JSON.
+pub fn from_rawtext_json(json: &str) -> Option<FormattedText> {
+    rawtext::from_json(json).map(component)
+}
+
 /// The replies to the player's commands; nothing for other packets.
 pub fn command_output(packet: &RawPacket) -> Vec<ClientboundGamePacket> {
     if packet.id != CommandOutput::ID {

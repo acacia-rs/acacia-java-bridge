@@ -11,7 +11,7 @@ use azalea_protocol::packets::game::{
 use super::{dimension, recorded::Registries};
 use crate::{
     combat::{self, CombatSync},
-    entities::EntitySync, inventory::InventorySync, players::PlayerListSync, time::TimeSync, vitals::VitalsSync,
+    entities::EntitySync, hud::HudSync, inventory::InventorySync, players::PlayerListSync, time::TimeSync, vitals::VitalsSync,
 };
 
 pub struct LevelSync {
@@ -21,6 +21,7 @@ pub struct LevelSync {
     pub inventory: InventorySync,
     vitals: VitalsSync,
     combat: CombatSync,
+    hud: HudSync,
 }
 
 impl LevelSync {
@@ -40,6 +41,7 @@ impl LevelSync {
             inventory: InventorySync::new(),
             vitals: VitalsSync::default(),
             combat: CombatSync::default(),
+            hud: HudSync::default(),
         };
         Ok((level, wait.into_iter().chain([center_packet(center)]).collect()))
     }
@@ -57,6 +59,10 @@ impl LevelSync {
         self.entities.observe(packet);
     }
 
+    pub fn title(&self, packet: &RawPacket) -> Option<ClientboundGamePacket> {
+        self.hud.title(packet)
+    }
+
     pub fn animation(&self, packet: &RawPacket, bot: &Bot) -> Option<ClientboundGamePacket> {
         combat::animate(packet, bot, &self.entities)
     }
@@ -72,6 +78,7 @@ impl LevelSync {
         out.extend(self.inventory.poll(bot));
         out.extend(self.vitals.poll(bot));
         out.extend(self.combat.poll(bot, &self.entities));
+        out.extend(self.hud.poll(bot));
         out
     }
 }
