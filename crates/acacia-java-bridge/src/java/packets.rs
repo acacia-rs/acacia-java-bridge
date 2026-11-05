@@ -1,16 +1,16 @@
 //! Packets whose azalea encoding (rev 8041a14) disagrees with vanilla 26.3, written as raw frames.
+//! The audit table is docs/PROTOCOL_AUDIT.md; particles are in `particles.rs`.
 
 use std::io::{self, Cursor, Write};
 
 use azalea_buf::{AzBuf, AzBufVar, BufReadError};
 use azalea_core::{entity_id::MinecraftEntityId, game_type::GameMode, position::GlobalPos};
-use azalea_entity::particle::Particle;
-use azalea_protocol::packets::{ProtocolPacket, game::{ClientboundGamePacket, c_level_particles::ClientboundLevelParticles}};
 use azalea_registry::{data::DimensionKind, identifier::Identifier};
 
 /// `play/clientbound` ids in the 26.3 server's reports/packets.json.
 const LOGIN_ID: u32 = 50;
 const RESPAWN_ID: u32 = 84;
+const FORGET_LEVEL_CHUNK_ID: u32 = 38;
 
 /// azalea's `ClientboundLogin`, except for the spawn info's [`OptionalGameMode`].
 #[derive(AzBuf, Clone, Debug)]
@@ -69,52 +69,13 @@ impl Respawn {
     }
 }
 
-/// Vanilla's `ClientboundLevelParticlesPacket`: the particle comes first, then three max speeds and a
-/// randomization type. azalea's layout is the older one (particle last, one max speed, `count` fixed-width).
-#[derive(AzBuf)]
-struct LevelParticles {
-    particle: Particle,
-    override_limiter: bool,
-    always_show: bool,
-    x: f64,
-    y: f64,
-    z: f64,
-    x_dist: f32,
-    y_dist: f32,
-    z_dist: f32,
-    x_max_speed: f32,
-    y_max_speed: f32,
-    z_max_speed: f32,
-    #[var]
-    count: u32,
-    /// 0 is `DEFAULT`, which vanilla's short constructor uses.
-    #[var]
-    randomization: u32,
+/// Vanilla's `ClientboundForgetLevelChunkPacket`: `ChunkPos.pack`, x in the low 32 bits and z in the high ones.
+/// azalea sign-extends x, so a negative x overwrites z with all ones.
+pub fn forget_level_chunk_frame(x: i32, z: i32) -> io::Result<Vec<u8>> {
+    frame(FORGET_LEVEL_CHUNK_ID, &(u64::from(x as u32) | (u64::from(z as u32) << 32)))
 }
 
-/// The frame for azalea's packet; the id is azalea's, which agrees with 26.3.
-pub fn level_particles_frame(p: &ClientboundLevelParticles) -> io::Result<Vec<u8>> {
-    let id = ClientboundGamePacket::LevelParticles(p.clone()).id();
-    let wire = LevelParticles {
-        particle: p.particle.clone(),
-        override_limiter: p.override_limiter,
-        always_show: p.always_show,
-        x: p.pos.x,
-        y: p.pos.y,
-        z: p.pos.z,
-        x_dist: p.x_dist,
-        y_dist: p.y_dist,
-        z_dist: p.z_dist,
-        x_max_speed: p.max_speed,
-        y_max_speed: p.max_speed,
-        z_max_speed: p.max_speed,
-        count: p.count,
-        randomization: 0,
-    };
-    frame(id, &wire)
-}
-
-fn frame(id: u32, packet: &impl AzBuf) -> io::Result<Vec<u8>> {
+pub(super) fn frame(id: u32, packet: &impl AzBuf) -> io::Result<Vec<u8>> {
     let mut buf = Vec::new();
     id.azalea_write_var(&mut buf)?;
     packet.azalea_write(&mut buf)?;
@@ -138,34 +99,31 @@ impl AzBuf for OptionalGameMode {
 
 #[cfg(test)]
 mod tests {
-    use azalea_core::position::Vec3;
+    use azalea_core::position::ChunkPos;
+    use azalea_protocol::packets::{ProtocolPacket, game::{ClientboundGamePacket, c_forget_level_chunk::ClientboundForgetLevelChunk}};
 
     use super::*;
 
-    /// Field order of vanilla's `ClientboundLevelParticlesPacket.STREAM_CODEC` (javap, 26.3), read back by hand.
+    /// Vanilla 26.3: `writeChunkPos` is one long, `(x & 0xFFFFFFFF) | (z & 0xFFFFFFFF) << 32` (javap, `ChunkPos.pack`).
     #[test]
-    fn level_particles_is_the_vanilla_layout() {
-        let p = ClientboundLevelParticles {
-            override_limiter: false,
-            always_show: true,
-            pos: Vec3 { x: 1.0, y: 2.0, z: 3.0 },
-            x_dist: 0.5,
-            y_dist: 0.25,
-            z_dist: 0.125,
-            max_speed: 0.05,
-            count: 300,
-            particle: Particle::Heart,
-        };
-        let frame = level_particles_frame(&p).unwrap();
-        let mut c = Cursor::new(&frame[..]);
-        assert_eq!(u32::azalea_read_var(&mut c).unwrap(), ClientboundGamePacket::LevelParticles(p).id());
-        assert_eq!(Particle::azalea_read(&mut c).unwrap(), Particle::Heart);
-        assert_eq!((bool::azalea_read(&mut c).unwrap(), bool::azalea_read(&mut c).unwrap()), (false, true));
-        assert_eq!([f64::azalea_read(&mut c).unwrap(), f64::azalea_read(&mut c).unwrap(), f64::azalea_read(&mut c).unwrap()], [1.0, 2.0, 3.0]);
-        let floats: Vec<f32> = (0..6).map(|_| f32::azalea_read(&mut c).unwrap()).collect();
-        assert_eq!(floats, [0.5, 0.25, 0.125, 0.05, 0.05, 0.05]);
-        assert_eq!(u32::azalea_read_var(&mut c).unwrap(), 300);
-        assert_eq!(u32::azalea_read_var(&mut c).unwrap(), 0);
-        assert_eq!(c.position() as usize, frame.len());
+    fn forget_level_chunk_packs_like_vanilla() {
+        for (x, z) in [(3, 5), (-1, 5), (7, -2), (-300, -9)] {
+            let frame = forget_level_chunk_frame(x, z).unwrap();
+            let mut c = Cursor::new(&frame[..]);
+            let azalea_id = ClientboundGamePacket::ForgetLevelChunk(ClientboundForgetLevelChunk { pos: ChunkPos::new(x, z) }).id();
+            assert_eq!(u32::azalea_read_var(&mut c).unwrap(), azalea_id);
+            let long = u64::azalea_read(&mut c).unwrap();
+            assert_eq!(((long & 0xFFFF_FFFF) as u32 as i32, (long >> 32) as u32 as i32), (x, z));
+            assert_eq!(c.position() as usize, frame.len());
+        }
+    }
+
+    /// The bug the hand-written frame avoids: azalea's own encoding of a negative x loses z.
+    #[test]
+    fn azalea_forget_level_chunk_mangles_negative_x() {
+        let mut buf = Vec::new();
+        ClientboundForgetLevelChunk { pos: ChunkPos::new(-1, 5) }.azalea_write(&mut buf).unwrap();
+        let long = u64::from_be_bytes(buf[..8].try_into().unwrap());
+        assert_ne!((long >> 32) as u32, 5);
     }
 }

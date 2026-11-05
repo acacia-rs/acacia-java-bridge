@@ -1,7 +1,7 @@
 #!/bin/bash
 # Repeatable real-client pass: runs tools/client-shot.sh scenarios (Xvfb, quick-play into the bridge, XTEST input)
 # and prints one PASS/FAIL line per check with the screenshot paths. Usage: tools/qa-shots.sh [check ...]
-# Checks: world forms dim containers fight sounds (default all). Shots land in $OUT (default target/qa-shots).
+# Checks: world forms dim containers fight protocol sounds (default all). Shots land in $OUT (default target/qa-shots).
 # PASS only means the metrics held (screenshot changed as expected, server saw the answers, client log clean):
 # read the pngs too. Heavy: every scenario is one client run under HEAVY_LOCK; needs python3 http.server and ffmpeg.
 R=$(cd "$(dirname "$0")/.." && pwd)
@@ -118,6 +118,23 @@ check_fight() {
   verdict fight.log "$(client_clean fight; echo $?)" "$OUT/fight.client.log"
 }
 
+# Protocol audit (docs/PROTOCOL_AUDIT.md): particles whose options azalea encodes wrongly (the client disconnects on a
+# misread one), then teleports that make the bridge forget chunks with negative x.
+check_protocol() {
+  local p k="wait=1" name
+  for name in dragon_breath_lingering evoker_spell mobspell_emitter splash_spell_emitter smash_ground_particle biome_tinted_leaves_particle breaking_item_icon; do
+    k+=" cmd=particle+minecraft:$name+~+~2+~"
+  done
+  k+=" wait=2 shot=$OUT/protocol-1-particles.png cmd=tp+Bridge+-200+-60+-200 wait=8 shot=$OUT/protocol-2-west.png"
+  k+=" cmd=tp+Bridge+0+-60+0 wait=8 shot=$OUT/protocol-3-back.png"
+  run protocol AFTER_JOIN=1 KEYS="$k"
+  p=$(img bright "$OUT/protocol-1-particles.png")
+  verdict protocol.particles "$(gt "$p" 0.9; echo $?)" "still connected and lit after 7 particle kinds: $OUT/protocol-1-particles.png"
+  verdict protocol.west "$(gt "$(img diff "$OUT/protocol-1-particles.png" "$OUT/protocol-2-west.png")" 0.05; echo $?)" "$OUT/protocol-2-west.png"
+  verdict protocol.back "$(gt "$(img bright "$OUT/protocol-3-back.png")" 0.9; echo $?)" "$OUT/protocol-3-back.png"
+  verdict protocol.log "$(client_clean protocol; echo $?)" "$OUT/protocol.client.log"
+}
+
 # Sounds: no audio device here (OpenAL fails), so check every Java sound name the bridge can send against the client's sounds.json.
 check_sounds() {
   local out
@@ -130,7 +147,7 @@ python3 -m http.server 19199 --bind 127.0.0.1 --directory "$R/tools/formtest-pac
 http=$!
 trap 'kill $http 2> /dev/null' EXIT
 
-for c in "${@:-world forms dim containers fight sounds}"; do
+for c in "${@:-world forms dim containers fight protocol sounds}"; do
   for one in $c; do "check_$one"; done
 done
 exit $FAILED

@@ -70,11 +70,13 @@ Java 26.3 client ──Java protocol 777 (127.0.0.1:<port>)──► bridge (Rus
   registries (ids only), tags and features, recorded by `examples/record_config.rs`. Network ids of registry
   entries (dimension type, biomes) are looked up in that recording.
 - azalea's encoding is checked against the 26.3 jar (`javap` on the unobfuscated classes, down to the codec
-  class). Where it differs, `java/packets.rs` writes the packet itself (Login: optional game mode is a VarInt,
-  not an i8; LevelParticles: particle first, three max speeds, VarInt count and a randomization type, re-encoded
-  in `Outgoing::from`). The probe decodes with azalea, which reads back what azalea wrote, so it cannot see a
-  stale layout: `report::particle_frame` reads LevelParticles by hand, and the real client (`tools/qa-shots.sh`)
-  is the check for any packet that only azalea has encoded.
+  class). Where it differs, `java/packets.rs` and `java/particles.rs` write the packet itself (Login: optional game
+  mode is a VarInt, not an i8; LevelParticles: particle first, three max speeds, VarInt count and a randomization
+  type, plus vanilla's particle options; ForgetLevelChunk: azalea sign-extends x; all re-encoded in
+  `Outgoing::from`), and `java/serverbound.rs` renumbers serverbound `PlayerAction` before azalea decodes it. The
+  probe decodes with azalea, which reads back what azalea wrote, so it cannot see a stale layout:
+  `report::particle_frame` reads LevelParticles by hand, and the real client (`tools/qa-shots.sh`) is the check for
+  any packet that only azalea has encoded. The per-packet table is `docs/PROTOCOL_AUDIT.md`.
 - Login sends `is_flat: true` always: Java darkens the sky below sea level otherwise, Bedrock never does.
 - Toolchain: azalea's `26.3` branch needs an old nightly (`rust-toolchain.toml`); newer ones fail or ICE.
 - Movement (`movement.rs`): `PlayerInput` keys, sprint commands, flying and rotation set acacia's controls;

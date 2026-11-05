@@ -2,13 +2,15 @@
 //! run the missed ticks in a burst with the current controls, which desyncs movement (a key released during
 //! the stall also cancels the ticks before it).
 
+use std::io::Cursor;
+
 use azalea_protocol::{
     packets::game::{ClientboundGamePacket, ServerboundGamePacket},
-    read::ReadPacketError,
+    read::{ReadPacketError, deserialize_packet},
 };
 use tokio::{sync::mpsc, task::JoinHandle};
 
-use super::{config::GameConn, packets};
+use super::{config::GameConn, packets, particles, serverbound};
 
 pub enum Outgoing {
     Packet(ClientboundGamePacket),
@@ -19,8 +21,11 @@ pub enum Outgoing {
 impl From<ClientboundGamePacket> for Outgoing {
     fn from(packet: ClientboundGamePacket) -> Self {
         match &packet {
-            // azalea's layout of this one is stale; see `packets::level_particles_frame`
-            ClientboundGamePacket::LevelParticles(p) => packets::level_particles_frame(p).map_or(Self::Packet(packet), Self::Frame),
+            // azalea's layout of these is stale; see docs/PROTOCOL_AUDIT.md
+            ClientboundGamePacket::LevelParticles(p) => particles::level_particles_frame(p).map_or(Self::Packet(packet), Self::Frame),
+            ClientboundGamePacket::ForgetLevelChunk(p) => {
+                packets::forget_level_chunk_frame(p.pos.x, p.pos.z).map_or(Self::Packet(packet), Self::Frame)
+            }
             _ => Self::Packet(packet),
         }
     }
@@ -47,7 +52,15 @@ pub fn split(conn: GameConn) -> (Inbox, Outbox, JoinHandle<anyhow::Result<()>>) 
     let (packets, inbox) = mpsc::channel(256);
     tokio::spawn(async move {
         loop {
-            let packet = reader.read().await;
+            let packet = match reader.raw.read().await {
+                Ok(mut frame) => {
+                    if !serverbound::keep(&mut frame) {
+                        continue;
+                    }
+                    deserialize_packet(&mut Cursor::new(&frame[..]))
+                }
+                Err(e) => Err(e),
+            };
             let closed = matches!(&packet, Err(e) if matches!(**e, ReadPacketError::ConnectionClosed));
             if closed || packets.send(packet).await.is_err() {
                 return;
