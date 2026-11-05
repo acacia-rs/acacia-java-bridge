@@ -7,6 +7,7 @@ mod kinds;
 mod metadata;
 mod painting_sizes;
 mod paintings;
+mod pickup;
 mod variants;
 mod villagers;
 #[cfg(test)]
@@ -31,7 +32,10 @@ use azalea_protocol::packets::game::{
 };
 use uuid::Uuid;
 
-pub use self::paintings::{PACKETS as PAINTING_PACKETS, is_painting_packet};
+pub use self::{
+    paintings::{PACKETS as PAINTING_PACKETS, is_painting_packet},
+    pickup::PACKET as PICKUP_PACKET,
+};
 use self::{falling::FallingBlocks, paintings::Paintings, variants::Variants};
 use acacia_bot::proto::RawPacket;
 use azalea_registry::builtin::EntityKind;

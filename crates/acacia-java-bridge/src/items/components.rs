@@ -7,14 +7,14 @@ use azalea_chat::FormattedText;
 use azalea_inventory::{
     ItemStack,
     components::{
-        BannerPatternLayer, BannerPatterns, CustomName, Damage, DyedColor, EnchantmentGlintOverride, Enchantments, Lore, MaxDamage,
-        StoredEnchantments,
+        BannerPatternLayer, BannerPatterns, CustomName, Damage, DyedColor, EnchantmentGlintOverride, Enchantments, Lore, MapId,
+        MaxDamage, StoredEnchantments,
     },
     default_components::get_default_component,
 };
 use azalea_registry::{DataRegistry, builtin::ItemKind, data::Enchantment};
 
-use crate::{chunks::banner, java::recorded::Registries};
+use crate::{chunks::banner, java::recorded::Registries, maps};
 
 /// `ItemLore.STREAM_CODEC` is `list(256)`: more lines fail the client's decode.
 const MAX_LORE_LINES: usize = 256;
@@ -61,6 +61,9 @@ pub fn apply(stack: ItemStack, bedrock: &BedrockStack) -> ItemStack {
     }
     if let Some([r, g, b]) = bedrock.custom_color() {
         stack = stack.with_component(DyedColor { rgb: i32::from_be_bytes([0, r, g, b]) });
+    }
+    if let Some(id) = bedrock.map_id().filter(|_| kind == ItemKind::FilledMap) {
+        stack = stack.with_component(MapId { id: maps::java_id(id) });
     }
     let patterns = banner_layers(bedrock);
     if !patterns.is_empty() {

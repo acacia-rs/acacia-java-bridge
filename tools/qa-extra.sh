@@ -1,5 +1,5 @@
 # Sourced by qa-shots.sh (uses its run, img, gt, verdict, OUT, R, client_clean): the checks added by the verification pass.
-# Checks: toast loadretry skulls paintings stands hud
+# Checks: toast loadretry skulls paintings stands hud status
 
 plain() { sed 's/\x1b\[[0-9;]*m//g' "$1"; }
 
@@ -112,4 +112,26 @@ check_hud() {
   verdict hud.boss "$(gt "$(img diff "$OUT/hud-4-cleared.png" "$OUT/hud-5-boss.png" "$boss")" 0.01; echo $?)" "$OUT/hud-5-boss.png"
   verdict hud.boss_gone "$(gt "$(img diff "$OUT/hud-5-boss.png" "$OUT/hud-6-boss-gone.png" "$boss")" 0.01; echo $?)" "$OUT/hud-6-boss-gone.png"
   verdict hud.log "$(client_clean hud; echo $?)" "$OUT/hud.client.log"
+}
+
+# Player status: effect icons and extra hearts, the compass needle, a filled map in hand, an item pickup. Survival so the
+# hearts show. The map is made from an empty one over a lapis/gold/redstone patch (the map is centred on the player).
+check_status() {
+  local as=execute+as+Bridge+at+@s+run k="cmd=gamemode+survival+Bridge wait=1 shot=$OUT/status-0-base.png"
+  k+=" cmd=effect+Bridge+speed+120+2+false cmd=effect+Bridge+absorption+120+3+false cmd=effect+Bridge+night_vision+120+0+false"
+  k+=" cmd=effect+Bridge+health_boost+120+3+false cmd=effect+Bridge+regeneration+120+4+false wait=4 shot=$OUT/status-1-effects.png"
+  k+=" cmd=replaceitem+entity+Bridge+slot.hotbar+2+compass+1 3=0.1 cmd=setworldspawn+40+-60+0 wait=3 shot=$OUT/status-2-compass-east.png"
+  k+=" cmd=setworldspawn+-40+-60+0 wait=3 shot=$OUT/status-3-compass-west.png"
+  k+=" cmd=fill+2+-61+-6+8+-61+-2+lapis_block cmd=fill+2+-61+2+8+-61+6+redstone_block cmd=fill+-8+-61+-8+-2+-61+-2+gold_block"
+  k+=" cmd=replaceitem+entity+Bridge+slot.hotbar+3+map+1 4=0.1 wait=1 mouse3=0.2 wait=4 shot=$OUT/status-4-map.png"
+  k+=" look=0,350 wait=2 shot=$OUT/status-4b-map-held.png look=0,-350 wait=1 e=0.1 wait=1.5 shot=$OUT/status-5-inventory.png Escape=0.1 wait=1"
+  k+=" cmd=$as+summon+chicken+~+~+~2 wait=1 cmd=$as+kill+@e[type=chicken] wait=3 shot=$OUT/status-6-pickup.png"
+  run status AFTER_JOIN=1 RUST_LOG=entities=debug BRIDGE_LOG_LINES=300 KEYS="$k"
+  local l=$OUT/status.log
+  verdict status.effects "$(gt "$(img diff "$OUT/status-0-base.png" "$OUT/status-1-effects.png" 840,120,1067,260)" 0.01; echo $?)" "effect icons top right: $OUT/status-1-effects.png"
+  verdict status.hearts "$(gt "$(img diff "$OUT/status-0-base.png" "$OUT/status-1-effects.png" 440,520,830,570)" 0.02; echo $?)" "extra and golden hearts: $OUT/status-1-effects.png"
+  verdict status.compass "$(gt "$(img diff "$OUT/status-2-compass-east.png" "$OUT/status-3-compass-west.png" 850,380,1067,600)" 0.01; echo $?)" "needle in hand turns with the world spawn: $OUT/status-2-compass-east.png $OUT/status-3-compass-west.png"
+  verdict status.map "$(gt "$(img diff "$OUT/status-4-map.png" "$OUT/status-4b-map-held.png" 440,300,880,600)" 0.3; echo $?)" "filled map in hand: $OUT/status-4b-map-held.png $OUT/status-5-inventory.png"
+  verdict status.pickup "$(plain "$l" | grep -q 'pickup'; echo $?)" "$l"
+  verdict status.log "$(client_clean status; echo $?)" "$OUT/status.client.log"
 }

@@ -8,10 +8,17 @@ use azalea_protocol::packets::game::{
     c_set_chunk_cache_center::ClientboundSetChunkCacheCenter,
 };
 
-use super::{dimension, recorded::Registries};
+use super::{dimension, io::Outgoing, recorded::Registries};
 use crate::{
     combat::{self, CombatSync},
-    entities::EntitySync, hud::HudSync, inventory::InventorySync, players::PlayerListSync, time::TimeSync, vitals::VitalsSync,
+    entities::EntitySync,
+    hud::HudSync,
+    inventory::InventorySync,
+    maps::MapSync,
+    players::PlayerListSync,
+    status::{StatusSync, Tracker},
+    time::TimeSync,
+    vitals::VitalsSync,
 };
 
 pub struct LevelSync {
@@ -22,6 +29,8 @@ pub struct LevelSync {
     vitals: VitalsSync,
     combat: CombatSync,
     hud: HudSync,
+    status: StatusSync,
+    maps: MapSync,
 }
 
 impl LevelSync {
@@ -42,6 +51,8 @@ impl LevelSync {
             vitals: VitalsSync::default(),
             combat: CombatSync::default(),
             hud: HudSync::default(),
+            status: StatusSync::default(),
+            maps: MapSync::default(),
         };
         Ok((level, wait.into_iter().chain([center_packet(center)]).collect()))
     }
@@ -67,8 +78,12 @@ impl LevelSync {
         combat::animate(packet, bot, &self.entities)
     }
 
-    pub fn poll(&mut self, bot: &Bot, players: &PlayerListSync) -> Vec<ClientboundGamePacket> {
-        let mut out = Vec::new();
+    pub fn pickup(&self, packet: &RawPacket, bot: &Bot) -> Option<ClientboundGamePacket> {
+        self.entities.pickup(packet, bot)
+    }
+
+    pub fn poll(&mut self, bot: &Bot, players: &PlayerListSync, status: &Tracker) -> Vec<Outgoing> {
+        let mut out: Vec<ClientboundGamePacket> = Vec::new();
         if chunk_of(bot) != self.center {
             self.center = chunk_of(bot);
             out.push(center_packet(self.center));
@@ -77,9 +92,10 @@ impl LevelSync {
         out.extend(self.entities.poll(bot, players));
         out.extend(self.inventory.poll(bot));
         out.extend(self.vitals.poll(bot));
+        out.extend(self.status.poll(bot, status));
         out.extend(self.combat.poll(bot, &self.entities));
         out.extend(self.hud.poll(bot));
-        out
+        out.into_iter().map(Outgoing::from).chain(self.maps.poll(bot)).collect()
     }
 }
 

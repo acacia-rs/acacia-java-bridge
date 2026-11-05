@@ -147,6 +147,48 @@ pub fn particle_frame(id: u32, frame: &[u8]) -> Option<String> {
     })
 }
 
+/// `MapItemData` (52) read as vanilla 26.3 lays it out (javap), since azalea's decoration enum stops at `red_x`:
+/// map id, scale, locked, decorations (type, x, y, rotation, optional name), patch (four bytes, colour array).
+pub fn map_frame(id: u32, frame: &[u8]) -> Option<String> {
+    use azalea_buf::{AzBuf, AzBufVar};
+    if id != 52 {
+        return None;
+    }
+    let mut c = std::io::Cursor::new(frame);
+    let parsed = (|| -> Option<String> {
+        let _: u32 = AzBufVar::azalea_read_var(&mut c).ok()?;
+        let map: u32 = AzBufVar::azalea_read_var(&mut c).ok()?;
+        let (scale, locked) = (u8::azalea_read(&mut c).ok()?, bool::azalea_read(&mut c).ok()?);
+        let mut decorations = Vec::new();
+        if bool::azalea_read(&mut c).ok()? {
+            for _ in 0..u32::azalea_read_var(&mut c).ok()? {
+                let kind: u32 = AzBufVar::azalea_read_var(&mut c).ok()?;
+                let at = [i8::azalea_read(&mut c).ok()?, i8::azalea_read(&mut c).ok()?, i8::azalea_read(&mut c).ok()?];
+                if bool::azalea_read(&mut c).ok()? {
+                    return None;
+                }
+                decorations.push((kind, at));
+            }
+        }
+        let patch = match u8::azalea_read(&mut c).ok()? {
+            0 => "no patch".to_owned(),
+            width => {
+                let (height, x, y) = (u8::azalea_read(&mut c).ok()?, u8::azalea_read(&mut c).ok()?, u8::azalea_read(&mut c).ok()?);
+                let colours = Vec::<u8>::azalea_read(&mut c).ok()?;
+                let used = colours.iter().filter(|&&b| b != 0).count();
+                format!("patch {width}x{height} at ({x}, {y}), {used} of {} pixels coloured", colours.len())
+            }
+        };
+        Some(format!("map {map} scale {scale} locked {locked} decorations {decorations:?}, {patch}"))
+    })();
+    let left = frame.len() as u64 - c.position().min(frame.len() as u64);
+    Some(match parsed {
+        Some(line) if left == 0 => line,
+        Some(line) => format!("BAD map_item_data frame, {left} bytes left: {line}"),
+        None => "BAD map_item_data frame: does not parse".to_owned(),
+    })
+}
+
 /// A particle id and its options as vanilla 26.3's `ParticleTypes` stream codecs lay them out (javap), independent
 /// of azalea's `Particle` enum, whose options are missing or ordered differently for some kinds. Returns the kind
 /// (and what the options held) or `None` when the bytes run out.
