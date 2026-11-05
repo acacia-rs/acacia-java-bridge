@@ -144,6 +144,7 @@ fn add_or_change(shown: &Shown, add: bool) -> Method {
 }
 
 fn set_score(objective: &str, line: &Line) -> ClientboundGamePacket {
+    tracing::debug!(target: "hud", objective, ?line, "score");
     ClientboundGamePacket::SetScore(ClientboundSetScore {
         owner: line.owner.clone(),
         objective_name: objective.to_owned(),

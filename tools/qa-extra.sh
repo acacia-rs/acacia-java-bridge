@@ -1,5 +1,5 @@
 # Sourced by qa-shots.sh (uses its run, img, gt, verdict, OUT, R, client_clean): the checks added by the verification pass.
-# Checks: toast loadretry skulls paintings stands hud status ride ridecart ridehorse
+# Checks: toast loadretry skulls paintings stands hud hudswitch hudslots fxothers mapdeco recovery status ride ridecart ridehorse
 
 plain() { sed 's/\x1b\[[0-9;]*m//g' "$1"; }
 
@@ -150,6 +150,80 @@ check_hud() {
   verdict hud.boss "$(gt "$(img diff "$OUT/hud-4-cleared.png" "$OUT/hud-5-boss.png" "$boss")" 0.01; echo $?)" "$OUT/hud-5-boss.png"
   verdict hud.boss_gone "$(gt "$(img diff "$OUT/hud-5-boss.png" "$OUT/hud-6-boss-gone.png" "$boss")" 0.01; echo $?)" "$OUT/hud-6-boss-gone.png"
   verdict hud.log "$(client_clean hud; echo $?)" "$OUT/hud.client.log"
+}
+
+# Sidebar scoreboard plus a wither's boss bar carried through a dimension switch and a death. The client keeps both over a
+# Respawn (scoreboard on its connection, boss bars in the Hud), so each must still show afterwards (Bedrock itself drops the
+# bar in the Nether, shot 2, and re-adds it on return). Read the shots for a doubled bar or sidebar: a boss bar is keyed by UUID.
+check_hudswitch() {
+  local k="wait=1 shot=$OUT/hudsw-0-base.png cmd=difficulty+easy cmd=gamemode+creative+Bridge cmd=scoreboard+objectives+add+kills+dummy+\"Kill+Count\""
+  k+=" cmd=scoreboard+objectives+setdisplay+sidebar+kills cmd=scoreboard+players+set+Bridge+kills+7 cmd=scoreboard+players+set+Alice+kills+3"
+  k+=" cmd=summon+wither+0+-55+14 wait=3 shot=$OUT/hudsw-1-before.png"
+  k+=" cmd=execute+in+nether+run+tp+Bridge+30+70+30 wait=10 shot=$OUT/hudsw-2-nether.png"
+  k+=" cmd=title+Bridge+title+§6Nether+Title wait=1.5 shot=$OUT/hudsw-2b-title.png"
+  k+=" cmd=execute+in+overworld+run+tp+Bridge+0+-60+0 wait=12 shot=$OUT/hudsw-3-back.png"
+  k+=" cmd=kill+Bridge wait=3 shot=$OUT/hudsw-4-dead.png click=640,404 wait=5 shot=$OUT/hudsw-5-respawned.png"
+  run hudsw AFTER_JOIN=1 RUST_LOG=hud=debug BRIDGE_LOG_LINES=60 BDS_GREP="Alice|Success|ERROR" KEYS="$k"
+  local side="1000,250,1067,450" boss="440,120,840,170" title="440,250,840,420" s
+  for s in 1-before 3-back 5-respawned; do
+    verdict "hudsw.sidebar.$s" "$(gt "$(img diff "$OUT/hudsw-0-base.png" "$OUT/hudsw-$s.png" "$side")" 0.01; echo $?)" "$OUT/hudsw-$s.png"
+    verdict "hudsw.boss.$s" "$(gt "$(img diff "$OUT/hudsw-0-base.png" "$OUT/hudsw-$s.png" "$boss")" 0.01; echo $?)" "$OUT/hudsw-$s.png"
+  done
+  verdict hudsw.title "$(gt "$(img diff "$OUT/hudsw-2-nether.png" "$OUT/hudsw-2b-title.png" "$title")" 0.01; echo $?)" "$OUT/hudsw-2b-title.png"
+  verdict hudsw.log "$(client_clean hudsw; echo $?)" "$OUT/hudsw.client.log"
+}
+
+# Tab list score column and the below-name score: both slots show one objective; the walker (a second player) stands in
+# front of the camera for the below-name line, Tab is held for the list. BDS sends no scores when a slot is set to
+# belowname (only when they change afterwards), so the scores are set after the slot.
+check_hudslots() {
+  local k="wait=2 cmd=tp+Walker+0+-60+3+0+0 cmd=tp+Bridge+0+-60+0+facing+0+-59.3+3 wait=3 shot=$OUT/hudslots-0-base.png"
+  k+=" cmd=scoreboard+objectives+add+kills+dummy+\"Kill+Count\" cmd=scoreboard+objectives+setdisplay+belowname+kills"
+  k+=" cmd=scoreboard+players+set+Bridge+kills+7 cmd=scoreboard+players+set+Walker+kills+3 wait=2 shot=$OUT/hudslots-1-belowname.png"
+  k+=" cmd=scoreboard+objectives+setdisplay+list+kills wait=1 down=Tab wait=1 shot=$OUT/hudslots-2-list.png up=Tab wait=0.5"
+  k+=" cmd=scoreboard+players+set+Walker+kills+11 down=Tab wait=1.5 shot=$OUT/hudslots-3-list-changed.png up=Tab"
+  run hudslots SCENE=1 WALKER_STAY=1 AFTER_JOIN=1 RUST_LOG=hud=debug BRIDGE_LOG_LINES=60 BDS_GREP="Walker|Success|ERROR" KEYS="$k"
+  verdict hudslots.belowname "$(gt "$(img diff "$OUT/hudslots-0-base.png" "$OUT/hudslots-1-belowname.png" 440,200,840,330)" 0.003; echo $?)" "$OUT/hudslots-1-belowname.png"
+  verdict hudslots.list "$(gt "$(img diff "$OUT/hudslots-1-belowname.png" "$OUT/hudslots-2-list.png" 440,120,840,260)" 0.02; echo $?)" "$OUT/hudslots-2-list.png"
+  verdict hudslots.list_score "$(gt "$(img diff "$OUT/hudslots-2-list.png" "$OUT/hudslots-3-list-changed.png" 440,120,840,260)" 0.0005; echo $?)" "$OUT/hudslots-3-list-changed.png"
+  verdict hudslots.log "$(client_clean hudslots; echo $?)" "$OUT/hudslots.client.log"
+}
+
+# Effects of another player: the walker gets speed (particles around it) and invisibility, 3 blocks in front of the camera.
+check_fxothers() {
+  local k="wait=2 cmd=tp+Walker+0+-60+3+0+0 cmd=tp+Bridge+0+-60+0+facing+0+-59.3+3 wait=3 shot=$OUT/fxothers-0-base.png"
+  k+=" cmd=effect+Walker+speed+60+1+false wait=3 shot=$OUT/fxothers-1-particles.png"
+  k+=" cmd=effect+Walker+invisibility+60+0+true wait=2 shot=$OUT/fxothers-2-invisible.png"
+  k+=" cmd=effect+Walker+clear wait=2 shot=$OUT/fxothers-3-cleared.png"
+  run fxothers SCENE=1 WALKER_STAY=1 AFTER_JOIN=1 RUST_LOG=status=debug BRIDGE_LOG_LINES=40 BDS_GREP="Walker|ERROR" KEYS="$k"
+  local box="500,200,780,480"
+  verdict fxothers.particles "$(gt "$(img diff "$OUT/fxothers-0-base.png" "$OUT/fxothers-1-particles.png" "$box")" 0.002; echo $?)" "$OUT/fxothers-1-particles.png"
+  verdict fxothers.invisible "$(gt "$(img diff "$OUT/fxothers-1-particles.png" "$OUT/fxothers-2-invisible.png" "$box")" 0.01; echo $?)" "$OUT/fxothers-2-invisible.png"
+  verdict fxothers.cleared "$(gt "$(img diff "$OUT/fxothers-2-invisible.png" "$OUT/fxothers-3-cleared.png" "$box")" 0.01; echo $?)" "$OUT/fxothers-3-cleared.png"
+  verdict fxothers.log "$(client_clean fxothers; echo $?)" "$OUT/fxothers.client.log"
+}
+
+# Map decorations: a filled map used on a banner gets a banner marker (Bedrock sends its type and colour; a named banner would
+# add a label). The map is held up before and after; the bridge log lists each decoration BDS sent (target maps).
+check_mapdeco() {
+  local k="cmd=gamemode+survival+Bridge cmd=replaceitem+entity+Bridge+slot.hotbar+3+map+1 4=0.1 wait=1 mouse3=0.2 wait=4 shot=$OUT/mapdeco-0-plain.png"
+  k+=" cmd=setblock+3+-60+3+standing_banner cmd=tp+Bridge+3+-60+0.5+facing+3.5+-60+3.5 wait=1.5 look=0,120 wait=0.5 mouse3=0.2 wait=3"
+  k+=" look=0,-120 wait=0.5 shot=$OUT/mapdeco-1-banner.png"
+  run mapdeco AFTER_JOIN=1 RUST_LOG=maps=debug BRIDGE_LOG_LINES=60 BDS_GREP="Replaced|ERROR" KEYS="$k"
+  verdict mapdeco.decoration "$(plain "$OUT/mapdeco.log" | grep -q 'map decorations.*\[(.*)'; echo $?)" "$OUT/mapdeco.log"
+  verdict mapdeco.log "$(client_clean mapdeco; echo $?)" "$OUT/mapdeco.client.log"
+}
+
+# Recovery compass: the Respawn names where the player died (SpawnInfo.last_death_location), and the needle in hand turns
+# to it. Two deaths 40 blocks east and west of the spawn; the held compass must look different afterwards.
+check_recovery() {
+  local k="cmd=gamerule+keepinventory+true cmd=gamemode+survival+Bridge cmd=replaceitem+entity+Bridge+slot.hotbar+2+recovery_compass+1 3=0.1 wait=1"
+  k+=" cmd=tp+Bridge+40+-60+0 wait=3 cmd=kill+Bridge wait=3 click=640,404 wait=6 3=0.1 wait=1.5 shot=$OUT/recovery-1-east.png"
+  k+=" cmd=tp+Bridge+-40+-60+0 wait=3 cmd=kill+Bridge wait=3 click=640,404 wait=6 3=0.1 wait=1.5 shot=$OUT/recovery-2-west.png"
+  run recovery AFTER_JOIN=1 RUST_LOG=status=debug BRIDGE_LOG_LINES=40 BDS_GREP="Replaced|ERROR" KEYS="$k"
+  verdict recovery.needle "$(gt "$(img diff "$OUT/recovery-1-east.png" "$OUT/recovery-2-west.png" 850,380,1067,600)" 0.01; echo $?)" "needle in hand: $OUT/recovery-1-east.png $OUT/recovery-2-west.png"
+  verdict recovery.death_logged "$(plain "$OUT/recovery.log" | grep -q 'died'; echo $?)" "$OUT/recovery.log"
+  verdict recovery.log "$(client_clean recovery; echo $?)" "$OUT/recovery.client.log"
 }
 
 # Player status: effect icons and extra hearts, the compass needle, a filled map in hand, an item pickup. Survival so the

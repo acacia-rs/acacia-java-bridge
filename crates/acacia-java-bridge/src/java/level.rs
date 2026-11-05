@@ -17,7 +17,7 @@ use crate::{
     maps::MapSync,
     players::PlayerListSync,
     ride::{self, RideSync},
-    status::{StatusSync, Tracker},
+    status::{EntityEffects, StatusSync, Tracker},
     time::TimeSync,
     vitals::VitalsSync,
 };
@@ -32,6 +32,7 @@ pub struct LevelSync {
     combat: CombatSync,
     hud: HudSync,
     status: StatusSync,
+    entity_effects: EntityEffects,
     maps: MapSync,
 }
 
@@ -55,6 +56,7 @@ impl LevelSync {
             combat: CombatSync::default(),
             hud: HudSync::default(),
             status: StatusSync::default(),
+            entity_effects: EntityEffects::default(),
             maps: MapSync::default(),
         };
         Ok((level, wait.into_iter().chain([center_packet(center)]).collect()))
@@ -79,8 +81,13 @@ impl LevelSync {
         self.inventory.observe(packet);
     }
 
-    pub fn title(&self, packet: &RawPacket) -> Option<ClientboundGamePacket> {
+    pub fn title(&mut self, packet: &RawPacket) -> Vec<ClientboundGamePacket> {
         self.hud.title(packet)
+    }
+
+    /// The client keeps its boss bars, scoreboard and title timer across a `Respawn`: `old`'s sync carries over.
+    pub fn adopt_hud(&mut self, old: &mut LevelSync) {
+        self.hud = std::mem::take(&mut old.hud);
     }
 
     pub fn animation(&self, packet: &RawPacket, bot: &Bot) -> Option<ClientboundGamePacket> {
@@ -103,9 +110,10 @@ impl LevelSync {
         out.extend(self.inventory.poll(bot));
         out.extend(self.vitals.poll(bot));
         out.extend(self.status.poll(bot, status));
+        out.extend(self.entity_effects.poll(bot, &self.entities, status.marks()));
         out.extend(self.combat.poll(bot, &self.entities));
         out.extend(self.hud.poll(bot));
-        out.into_iter().map(Outgoing::from).chain(self.maps.poll(bot)).collect()
+        out.into_iter().map(Outgoing::from).chain(self.maps.poll(bot, status.map_details())).collect()
     }
 }
 

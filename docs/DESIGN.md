@@ -189,10 +189,19 @@ against the 26.3 jar with javap and read back by hand in `hud/wire_tests.rs`.
 - Nothing to translate: Bedrock has no tab list header/footer packet and no teams.
 - Verified on the real client (`tools/qa-shots.sh hud`): sidebar with title and score, score change and reset, title +
   subtitle + action bar with colours, clear, wither boss bar (named, purple, partial) and its removal.
-- Open: a boss bar or scoreboard across a dimension switch or death (the level restart resends them and each Add follows
-  a Remove, not run on the real client); the tab-list score column (list slot) and below-name were sent but not looked at;
-  titles that arrive while a dimension switch is pending are dropped; Bedrock's per-title fade times in text packets
-  are ignored (only `SetDurations`).
+- Across a `Respawn` (dimension switch, death): the client keeps boss bars (`Hud`, reset only on disconnect) and the
+  scoreboard (`ClientPacketListener`), so `HudSync` is carried to the next `LevelSync` (`adopt_hud`) and nothing is
+  resent. The old reset-and-resend left a bar the client still showed in the Nether (Bedrock hides it there) with no
+  Remove ever sent. Real client (`tools/qa-shots.sh hudswitch`): sidebar kept through Nether, back and death; the bar
+  is gone in the Nether and back once, after respawn too.
+- Titles that arrive while a dimension switch is pending are held (`held_titles` in `java/play.rs`) and follow the new
+  level's `Respawn`; probe `hud` prints `title DuringSwitch` after the `respawn:` line, the real client shows it
+  (`hudsw-2b-title.png`). Text packets from BDS carry fade times of -1; ones with a positive stay (script titles) send a
+  `SetTitlesAnimation` first when the times differ from the last sent (`TitleSync`, unit-tested, no live source seen).
+- Tab list score column (list slot) and below-name (`hudslots`): both draw on the real client ("3 Kill Count" under the
+  name, yellow scores beside the ping bars), changes included. BDS sends no scores when a slot is set to `belowname`,
+  only the ones that change afterwards (probe `slots`), same on a Bedrock client; scores set before show once changed.
+- Open: custom number formats; Bedrock's ascending sort order.
 
 ## Mappings
 
@@ -293,8 +302,14 @@ effects and map data) resends everything.
   1, visible (Bedrock's `particles`) 2, show icon 4. Particles around the player are not part of the effect packet: Java reads
   the `LivingEntity` entity data `effect_particles` (10, a list of `entity_effect` ARGB colours) and `effect_ambience` (11), so
   the colours of the visible effects are sent as `SetEntityData` for the player. Colours come from `MobEffects` in the jar
-  (`tools/gen-status.py` writes `data/effect_colors.tsv`). A refresh to identical values is not resent (acacia's `Effect`
-  carries no new-packet marker), so the Java countdown can run ahead of Bedrock's after such a refresh.
+  (`tools/gen-status.py` writes `data/effect_colors.tsv`). A refresh to identical values leaves acacia's `Effect` equal,
+  so `status/marks.rs` counts the raw `MobEffect` packets per entity and effect and a new count resends the effect
+  (the Java countdown restarts; probe `effects` prints a second `effect + Speed on 1`, unit-tested).
+- Effects of other players and entities (`status/entity_effects.rs`): the same diff per Java entity the level sent
+  (`EntitySync::tracked`), `UpdateMobEffect` plus the particle colours as entity data. Invisibility needs no effect:
+  BDS sends none for it to others, the invisible flag (`entities/metadata.rs`) carries it. Real client (`fxothers`): speed
+  particles around the walker, then the walker gone (invisible, name tag too), then back; probe `effects`: cow speed and
+  jump boost arrive as `effect + ... on <cow>`.
 - Attributes (`status/attributes.rs`): `max_health` (hearts, base = Bedrock's max) and `movement_speed` (field of view). The
   client applies effect modifiers only server side (`LivingEntity.onEffectAdded` skips them on a client), and an
   `UpdateAttributes` removes every modifier it does not list, so the bridge sends base 0.1 plus one `bedrock_speed`
@@ -320,12 +335,26 @@ effects and map data) resends everything.
   effect panel, two heart rows plus golden absorption hearts, compass in hand turning with `setworldspawn`, a filled map in
   hand with the three placed blocks (gold, lapis, redstone) in the right quadrants and the player pointer in the middle,
   a pickup logged (`entities=debug` shows `pickup`), client log clean. Probe: `PROBE_ARGS=status|pickup`.
-- Open: effects of other entities and players (acacia has `Entity::effects`; they need the same diff plus particle data per
-  entity); attribute modifiers other than speed (armor, attack speed, reach); max absorption; map scale and locked flag
-  (acacia's `Maps` drops them; Java ignores scale for drawing), banner and named decorations, item-frame maps (frames are
-  not translated), maps of other players' hands, tracking of Bedrock's `MapInfoRequest` for maps first seen after the
-  server stops sending them; the particle list uses each effect's base colour, not Java's blended potion colour; Bedrock's
-  player spawn (bed) is ignored, only the world spawn is shown.
+- Attribute modifiers beyond speed: nothing more to send. Read off the 26.3 jar: the client computes jump boost
+  (`LivingEntity.getJumpBoostPower`), slow falling, haste and mining fatigue (`Player.getDestroySpeed`) from the effect
+  instance it already gets; the attribute-modifier effects left (strength, weakness, haste's attack speed, jump boost's safe
+  fall distance, health boost, absorption's max) only matter server side. Health boost is `max_health` (Bedrock's max).
+- Map details (`maps/details.rs`): acacia's `MapImage` drops scale, locked and the decoration labels, so the raw
+  `MapItemData` is read for them. The frame writes Java's scale byte (clamped 0..4), the locked flag and each marker's name
+  component (banner and named markers); a change of either is a new `revision`, resent without a new picture. BDS repeats
+  the packet every ~250 ms while a map is held, so only a change counts (unit test). The frame layout (type, x, y, rotation,
+  optional `ComponentSerialization.OPTIONAL_STREAM_CODEC`) was read off the jar; the probe's `map_frame` now reads names.
+  Not reproduced on BDS: a map used on a banner added no marker (probe `mapbanner`, `mapdeco`), so labelled decorations are
+  covered by the unit test only, and a Bedrock banner marker's type and colour (`color_abgr`) are unseen.
+- Recovery compass: the bridge remembers where the player died (`Tracker::track_life`) and sends it as the next
+  `Login`/`Respawn`'s `last_death_location` (`java/restart.rs`). Real client (`recovery`): a held recovery compass points
+  differently after a death 40 blocks east than after one 40 blocks west; probe `deathplace` prints `last death ...`.
+  Java has no client representation for Bedrock's player (bed) spawn or respawn anchors (the compass shows the world spawn
+  and the last death only), so those are not translated.
+- Open: item-frame maps (a Bedrock frame is a block with a block entity, not an entity; nothing creates a Java
+  `item_frame`), maps in other players' hands, tracking of Bedrock's `MapInfoRequest` for maps first seen after the server
+  stops sending them; the particle list uses each effect's base colour, not Java's blended potion colour; max absorption
+  (server side only on Java).
 
 ## Riding
 
@@ -546,6 +575,9 @@ the server. The bridge adds only the Java side:
   PASS means the metrics held; read the pngs. `AFTER_JOIN=1` on `client-shot.sh` starts `KEYS` once the world renders
   (not on a timer); `xkeys.py` steps: `cmd=<BDS console command, + for space>`, `rclick`, `drag`, `mouse4/5` (wheel).
   `BDS_GREP=<regex>` prints matching BDS log lines, `BRIDGE_LOG_LINES=n` more bridge stderr (with `RUST_LOG=debug`).
+- HUD and status probes: `PROBE_ARGS=hud|slots|titletimes|effects|mapbanner|deathplace` (`scripts/hud.rs`, `status.rs`; the probe
+  prints `boss`, `objective`, `score`, `display slot`, `title ...`, `effect +/- ... on <id>` and the `respawn:` line with the last
+  death location). `tools/qa-extra.sh` also has `hudswitch`, `hudslots`, `fxothers`, `mapdeco` and `recovery`.
 - `tools/qa-extra.sh` (sourced by qa-shots, run by name): `stands`, `skulls`, `paintings`, `loadretry`, `toast`, `hud`, `status`, `ride`,
   `ridecart`, `ridehorse` (a right-click only mounts within the client's 3-block entity range, and the crosshair must be on
   the hitbox: a `look=0,<px>` down from the `tp ... facing` view; a click that misses sends `UseItem` instead of `Interact`). Gotchas for

@@ -8,6 +8,7 @@ mod containers;
 mod dims;
 mod ents;
 mod fx;
+mod hud;
 mod paintings;
 mod rides;
 mod stations;
@@ -107,6 +108,12 @@ pub fn script(name: Option<&str>) -> Script {
         Some("paintdim") => paintings::DIM,
         Some("status") => status::STATUS,
         Some("pickup") => status::PICKUP,
+        Some("effects") => status::EFFECTS,
+        Some("mapbanner") => status::MAP_BANNER,
+        Some("deathplace") => status::DEATH_PLACE,
+        Some("hud") => hud::HUD,
+        Some("slots") => hud::SLOTS,
+        Some("titletimes") => hud::TITLE_TIMES,
         Some("painting") => ents::PAINTING,
         Some("fall") => ents::FALL,
         Some("skulls") => ents::SKULLS,

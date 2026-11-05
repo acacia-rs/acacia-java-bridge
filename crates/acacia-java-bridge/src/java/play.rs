@@ -3,10 +3,9 @@ use std::{
     time::{Duration, Instant},
 };
 
-use acacia_bot::{Bot, BotEvent, proto::types::GameMode as BedrockGameMode};
+use acacia_bot::{Bot, BotEvent};
 use anyhow::{Context, anyhow};
 use azalea_auth::game_profile::GameProfile;
-use azalea_core::game_type::GameMode;
 use azalea_protocol::{
     packets::game::{
         ClientboundGamePacket, ServerboundGamePacket, c_disconnect::ClientboundDisconnect,
@@ -14,7 +13,6 @@ use azalea_protocol::{
     },
     read::ReadPacketError,
 };
-use azalea_registry::identifier::Identifier;
 
 use super::{
     config::GameConn,
@@ -22,15 +20,14 @@ use super::{
     io::{self, Outgoing},
     level::LevelSync,
     loadwatch::LoadWatch,
-    packets::{Login, OptionalGameMode, Respawn, SpawnInfo},
     recorded::Registries,
+    restart::{login, respawn_in_place, restart_level},
 };
 use crate::{
-    bedrock::CHUNK_RADIUS,
     blocks, chat, chunks,
     effects::Effects,
     forms,
-    entities::{self, PLAYER_ID},
+    entities,
     inventory::{self, Inbound},
     movement::{self, MovementSync},
     players::PlayerListSync,
@@ -45,7 +42,8 @@ const SYNC_POLL: Duration = Duration::from_millis(50);
 pub async fn play(conn: GameConn, profile: GameProfile, mut bot: Bot, registries: &Registries, skins: SkinHost) -> anyhow::Result<()> {
     let (mut inbox, outbox, writing) = io::split(conn);
     let send = |packet: Outgoing| outbox.send(packet).map_err(|_| anyhow!("the Java connection closed"));
-    send(Outgoing::Frame(login(&bot, registries)?.frame()?))?;
+    let mut status = Tracker::new(&bot);
+    send(Outgoing::Frame(login(&bot, registries, &status)?.frame()?))?;
     let mut movement = MovementSync::new();
     send(movement.teleport(&bot).into())?;
     let (mut level, opening) = LevelSync::new(&bot, registries, true)?;
@@ -61,13 +59,14 @@ pub async fn play(conn: GameConn, profile: GameProfile, mut bot: Bot, registries
     let mut chunks = chunks::spawn(registries, outbox.clone())?;
     let mut players = PlayerListSync::new(&profile, skins);
     let mut effects = Effects::default();
-    let mut status = Tracker::new(&bot);
     let mut sync = tokio::time::interval(SYNC_POLL);
     let mut keep_alive = tokio::time::interval(KEEP_ALIVE);
     let mut backlog = VecDeque::new();
     let mut watch = LoadWatch::default();
     // painting packets of the bot's new dimension that arrive before the client's level is switched to it
     let mut held_paintings = Vec::new();
+    // titles that arrive before the switch: the loading screen would hide them, so they follow the Respawn
+    let mut held_titles = Vec::new();
     loop {
         tokio::select! {
             packet = next_inbound(&mut backlog, &mut inbox) => {
@@ -123,7 +122,7 @@ pub async fn play(conn: GameConn, profile: GameProfile, mut bot: Bot, registries
                 Some(BotEvent::Respawned) => {
                     let same_dimension = bot.state().player.dimension == level_dimension;
                     level_dimension = bot.state().player.dimension;
-                    respawn_in_place(&bot, registries, &outbox, &mut movement, &mut chunks, &mut level, same_dimension)?;
+                    respawn_in_place(&bot, registries, &outbox, &mut movement, &mut chunks, &mut level, &status, same_dimension)?;
                     watch.started(Instant::now());
                 }
                 Some(BotEvent::Chat(m)) => send(chat::outbound(&m).into())?,
@@ -132,6 +131,8 @@ pub async fn play(conn: GameConn, profile: GameProfile, mut bot: Bot, registries
                     status.observe(&p, &bot);
                     if entities::is_painting_packet(&p) {
                         held_paintings.push(p);
+                    } else {
+                        held_titles.extend(level.title(&p));
                     }
                 }
                 Some(BotEvent::Packet(p)) => {
@@ -152,19 +153,21 @@ pub async fn play(conn: GameConn, profile: GameProfile, mut bot: Bot, registries
                 None => break,
             },
             _ = sync.tick() => {
+                status.track_life(&bot);
                 if dimension::changed(&bot, level_dimension) {
                     level_dimension = bot.state().player.dimension;
-                    let opening;
-                    (level, opening) = restart_level(&bot, registries, &outbox, &mut movement, &mut chunks, !watch.skip_wait())?;
+                    let (mut fresh, opening) = restart_level(&bot, registries, &outbox, &mut movement, &mut chunks, &status, !watch.skip_wait())?;
+                    fresh.adopt_hud(&mut level);
+                    level = fresh;
                     for painting in held_paintings.drain(..) {
                         level.observe(&painting);
                     }
-                    for out in opening {
+                    for out in opening.into_iter().chain(held_titles.drain(..).map(Outgoing::from)) {
                         send(out)?;
                     }
                     watch.started(Instant::now());
                 } else if !dimension::pending(&bot, level_dimension) && watch.overdue(Instant::now()) {
-                    respawn_in_place(&bot, registries, &outbox, &mut movement, &mut chunks, &mut level, true)?;
+                    respawn_in_place(&bot, registries, &outbox, &mut movement, &mut chunks, &mut level, &status, true)?;
                 }
                 // nothing for the bot's new dimension goes out before its Respawn
                 if !dimension::pending(&bot, level_dimension) {
@@ -187,50 +190,6 @@ pub async fn play(conn: GameConn, profile: GameProfile, mut bot: Bot, registries
     writing.await?
 }
 
-/// A fresh level over the one the client has (a death, or a level that would not finish loading): the entities it
-/// holds go first, since a Respawn into the same dimension keeps them. `same_dimension`: the level's paintings carry over.
-fn respawn_in_place(
-    bot: &Bot,
-    registries: &Registries,
-    outbox: &io::Outbox,
-    movement: &mut MovementSync,
-    chunks: &mut chunks::ChunkFeed,
-    level: &mut LevelSync,
-    same_dimension: bool,
-) -> anyhow::Result<()> {
-    let stale = level.entities().remove_all();
-    let (mut fresh, opening) = restart_level(bot, registries, outbox, movement, chunks, true)?;
-    if same_dimension {
-        fresh.adopt_paintings(level);
-    }
-    *level = fresh;
-    for out in stale.map(Outgoing::from).into_iter().chain(opening) {
-        outbox.send(out).map_err(|_| anyhow!("the Java connection closed"))?;
-    }
-    Ok(())
-}
-
-/// A new Java level for the bot's current dimension or life: the respawn, the client's position, the level's
-/// opening packets (`wait`: see `LevelSync::new`); every chunk is sent again.
-fn restart_level(
-    bot: &Bot,
-    registries: &Registries,
-    outbox: &io::Outbox,
-    movement: &mut MovementSync,
-    chunks: &mut chunks::ChunkFeed,
-    wait: bool,
-) -> anyhow::Result<(LevelSync, Vec<Outgoing>)> {
-    let respawn = Outgoing::Frame(Respawn { spawn: spawn_info(bot, registries)?, data_to_keep: 0 }.frame()?);
-    chunks.resend(|| {
-        // a closed connection ends the play loop on its next send
-        let _ = outbox.send(respawn);
-    });
-    let mut out = vec![movement.teleport(bot).into()];
-    let (level, opening) = LevelSync::new(bot, registries, wait)?;
-    out.extend(opening.into_iter().map(Outgoing::from));
-    Ok((level, out))
-}
-
 /// Columns of a dimension the client has not been switched to would not fit its level's height.
 fn poll_chunks(chunks: &mut chunks::ChunkFeed, bot: &Bot, level_dimension: i32) {
     if bot.state().player.dimension == level_dimension {
@@ -246,51 +205,5 @@ async fn next_inbound(
     match backlog.pop_front() {
         Some(packet) => Some(Ok(packet)),
         None => inbox.recv().await,
-    }
-}
-
-fn login(bot: &Bot, registries: &Registries) -> anyhow::Result<Login> {
-    Ok(Login {
-        player_id: PLAYER_ID,
-        hardcore: false,
-        levels: dimension::LEVELS.map(Identifier::new).to_vec(),
-        max_players: 1,
-        chunk_radius: CHUNK_RADIUS as u32,
-        simulation_distance: CHUNK_RADIUS as u32,
-        reduced_debug_info: false,
-        show_death_screen: true,
-        do_limited_crafting: false,
-        spawn: spawn_info(bot, registries)?,
-        online_mode: false,
-        // see docs/DESIGN.md, Secure chat; the env var is the test hook that shows the toast
-        enforces_secure_chat: std::env::var_os("JAVA_BRIDGE_TEST_INSECURE_CHAT").is_none(),
-    })
-}
-
-fn spawn_info(bot: &Bot, registries: &Registries) -> anyhow::Result<SpawnInfo> {
-    let dim = dimension::current(bot);
-    Ok(SpawnInfo {
-        dimension_type: dimension::kind(&dim, registries)?,
-        dimension: dimension::identifier(&dim),
-        seed: 0,
-        game_type: game_mode(&bot.state().player.game_mode),
-        previous_game_type: OptionalGameMode(None),
-        is_debug: false,
-        // Java darkens the sky below the horizon (sea level, or the floor when flat); Bedrock never does
-        is_flat: true,
-        last_death_location: None,
-        portal_cooldown: 0,
-        sea_level: dimension::sea_level(&dim),
-    })
-}
-
-fn game_mode(mode: &BedrockGameMode) -> GameMode {
-    match mode {
-        BedrockGameMode::Creative => GameMode::Creative,
-        BedrockGameMode::Adventure => GameMode::Adventure,
-        BedrockGameMode::Spectator | BedrockGameMode::SurvivalSpectator | BedrockGameMode::CreativeSpectator => {
-            GameMode::Spectator
-        }
-        _ => GameMode::Survival,
     }
 }

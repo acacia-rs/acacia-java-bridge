@@ -222,9 +222,9 @@ async fn main() -> anyhow::Result<()> {
             ClientboundGamePacket::BlockUpdate(p) => println!("block {:?} = {:?}", p.pos, p.block_state),
             ClientboundGamePacket::BlockChangedAck(p) => println!("ack {}", p.seq),
             ClientboundGamePacket::UpdateMobEffect(p) => {
-                println!("effect + {:?} amplifier {} duration {} flags {:?}", p.mob_effect, p.data.amplifier, p.data.duration, p.data.flags)
+                println!("effect + {:?} on {} amplifier {} duration {} flags {:?}", p.mob_effect, p.entity_id.0, p.data.amplifier, p.data.duration, p.data.flags)
             }
-            ClientboundGamePacket::RemoveMobEffect(p) => println!("effect - {:?}", p.effect),
+            ClientboundGamePacket::RemoveMobEffect(p) => println!("effect - {:?} on {}", p.effect, p.entity_id.0),
             ClientboundGamePacket::UpdateAttributes(p) => {
                 let values: Vec<_> = p.values.iter().map(|v| format!("{:?} base {} modifiers {:?}", v.attribute, v.base, v.modifiers.iter().map(|m| (m.id.to_string(), m.amount)).collect::<Vec<_>>())).collect();
                 println!("attributes {values:?}")

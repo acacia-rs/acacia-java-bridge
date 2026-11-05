@@ -1,6 +1,7 @@
 //! Bedrock HUD → Java HUD: boss bars, titles and action bar, the scoreboard (sidebar, tab list score, below name).
-//! Per level, like the rest of `LevelSync`: a fresh one resends everything after a `Respawn`. Bedrock has no tab
-//! list header/footer and no teams, so there is nothing to translate for those. See docs/DESIGN.md, HUD.
+//! Boss bars (the client's `Hud`) and the scoreboard (its `ClientPacketListener`) outlive a `Respawn`, so a fresh
+//! `LevelSync` adopts the old `HudSync` and nothing is resent. Bedrock has no tab list header/footer and no teams,
+//! so there is nothing to translate for those. See docs/DESIGN.md, HUD.
 
 mod board;
 mod boss;
@@ -17,11 +18,12 @@ pub use self::title::PACKETS as TITLE_PACKETS;
 pub struct HudSync {
     boss: boss::BossSync,
     board: board::BoardSync,
+    titles: title::TitleSync,
 }
 
 impl HudSync {
-    pub fn title(&self, packet: &RawPacket) -> Option<ClientboundGamePacket> {
-        title::translate(packet)
+    pub fn title(&mut self, packet: &RawPacket) -> Vec<ClientboundGamePacket> {
+        self.titles.translate(packet)
     }
 
     pub fn poll(&mut self, bot: &Bot) -> Vec<ClientboundGamePacket> {

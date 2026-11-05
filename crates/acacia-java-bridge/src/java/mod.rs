@@ -12,6 +12,7 @@ mod packets;
 mod particles;
 mod play;
 pub mod recorded;
+mod restart;
 mod serverbound;
 mod signed_chat;
 
@@ -22,6 +23,11 @@ use tokio::net::TcpListener;
 use self::auth::Token;
 
 use crate::{bedrock, skins::SkinHost};
+
+/// The Java level name of the dimension the Bedrock player is in.
+pub fn dimension_identifier(bot: &Bot) -> azalea_registry::identifier::Identifier {
+    dimension::identifier(&dimension::current(bot))
+}
 
 /// Takes the listener so it closes after the first valid login: no second client can connect.
 pub async fn serve(listener: TcpListener, token: Token, mut bot: Bot) -> anyhow::Result<()> {
