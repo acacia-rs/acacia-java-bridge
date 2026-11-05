@@ -1,8 +1,7 @@
 package dev.acacia.bridge.mixin;
 
-import java.util.regex.Pattern;
-
 import com.mojang.authlib.services.MinecraftServicesDiscoveryService;
+import dev.acacia.bridge.BridgeSkins;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
@@ -14,11 +13,9 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
  */
 @Mixin(value = MinecraftServicesDiscoveryService.class, remap = false)
 public class SkinDomainMixin {
-	private static final Pattern BRIDGE_SKIN = Pattern.compile("^http://127\\.0\\.0\\.1:\\d{1,5}/acacia-skin/[0-9a-f]{16}\\.png$");
-
 	@Inject(method = "isAllowedTextureDomain", at = @At("HEAD"), cancellable = true)
 	private void acacia$allowBridgeSkins(String url, CallbackInfoReturnable<Boolean> cir) {
-		if (url != null && BRIDGE_SKIN.matcher(url).matches()) {
+		if (BridgeSkins.isBridgeUrl(url)) {
 			cir.setReturnValue(true);
 		}
 	}

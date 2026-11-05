@@ -1,7 +1,9 @@
-//! Bedrock skins → the Java `textures` profile property. The PNG is served from a localhost HTTP endpoint and the
+//! Bedrock skins → the Java `textures` profile property. The PNGs are served from a localhost HTTP endpoint and the
 //! property is unsigned: the client accepts that (see docs/DESIGN.md, Skins) once the mod's mixin lets
 //! `http://127.0.0.1:<port>/acacia-skin/` through its texture-domain check.
 
+mod geometry;
+mod image;
 mod png;
 mod server;
 
@@ -14,86 +16,96 @@ use std::{
 
 use acacia_bot::state::PlayerSkin;
 use azalea_auth::game_profile::ProfilePropertyValue;
-use serde_json::json;
+use serde_json::{Value, json};
 use tokio::net::TcpListener;
 use uuid::Uuid;
 
-use self::server::{Files, PREFIX};
+use self::{
+    geometry::Model,
+    image::Image,
+    server::{Files, PREFIX},
+};
 
-/// Java skins are 64x64 (or the legacy 64x32).
-const JAVA_SIZE: u32 = 64;
+/// Players polled 20 times a second must not be re-encoded each time; a hostile server listing endless players
+/// must not grow this.
+const MAX_CACHED: usize = 512;
+
+type Built = Option<(u64, ProfilePropertyValue)>;
 
 pub struct SkinHost {
     port: u16,
     files: Files,
+    /// The last result per player, valid while acacia hands out the same `Arc<PlayerSkin>` and name.
+    built: Mutex<HashMap<Uuid, (Arc<PlayerSkin>, String, Built)>>,
 }
 
 impl SkinHost {
     pub async fn start() -> io::Result<Self> {
         let listener = TcpListener::bind("127.0.0.1:0").await?;
         let port = listener.local_addr()?.port();
-        let files: Files = Arc::new(Mutex::new(HashMap::new()));
+        let files = Files::default();
         tokio::spawn(server::serve(listener, files.clone()));
-        Ok(Self { port, files })
+        Ok(Self { port, files, built: Mutex::default() })
     }
 
-    /// Hosts `skin` and returns the profile property pointing at it, plus a hash that changes with the picture.
-    /// `None` for skins Java cannot draw (persona skins without a baked texture, odd sizes).
-    pub fn property(&self, uuid: Uuid, name: &str, skin: &PlayerSkin) -> Option<(u64, ProfilePropertyValue)> {
-        let (width, height, rgba) = java_texture(skin)?;
-        let hash = content_hash(&rgba, width, height);
-        let file = format!("{hash:016x}");
-        if let std::collections::hash_map::Entry::Vacant(slot) = self.files.lock().ok()?.entry(file.clone()) {
-            tracing::debug!(%uuid, name, width, height, slim = skin.slim, "hosting skin");
-            slot.insert(Arc::new(png::encode_rgba(width, height, &rgba)));
+    /// Hosts what Java can draw of `skin` and returns the profile property pointing at it, plus a hash that changes
+    /// with the pictures. `None` when there is nothing (custom geometry without a cape, blank or odd-sized images):
+    /// the client then draws the default skin for the UUID.
+    pub fn property(&self, uuid: Uuid, name: &str, skin: &Arc<PlayerSkin>) -> Option<(u64, ProfilePropertyValue)> {
+        let mut cache = self.built.lock().ok()?;
+        if cache.len() > MAX_CACHED {
+            cache.clear();
         }
-        let mut texture = json!({ "url": format!("http://127.0.0.1:{}{PREFIX}{file}.png", self.port) });
-        if skin.slim {
-            texture["metadata"] = json!({ "model": "slim" });
-        }
-        let payload = json!({ "profileId": uuid.simple().to_string(), "profileName": name, "textures": { "SKIN": texture } });
-        let value = base64(payload.to_string().as_bytes());
-        Some((hash ^ u64::from(skin.slim), ProfilePropertyValue { value, signature: None }))
-    }
-}
-
-/// The skin as Java accepts it: a Bedrock 128x128 (or any 64-multiple square) is box-filtered down to 64x64.
-fn java_texture(skin: &PlayerSkin) -> Option<(u32, u32, Vec<u8>)> {
-    let t = &skin.texture;
-    match (t.width, t.height) {
-        (JAVA_SIZE, 64 | 32) => Some((t.width, t.height, t.rgba.clone())),
-        (w, h) if w == h && w % JAVA_SIZE == 0 => Some((JAVA_SIZE, JAVA_SIZE, downscale(&t.rgba, w, w / JAVA_SIZE))),
-        _ => None,
-    }
-}
-
-/// Averages `factor`² blocks, weighting colour by alpha so transparent pixels don't darken the edges.
-fn downscale(rgba: &[u8], width: u32, factor: u32) -> Vec<u8> {
-    let out_size = (width / factor) as usize;
-    let (width, factor) = (width as usize, factor as usize);
-    let mut out = Vec::with_capacity(out_size * out_size * 4);
-    for y in 0..out_size {
-        for x in 0..out_size {
-            let mut sum = [0u32; 3];
-            let mut alpha = 0u32;
-            for (dy, dx) in (0..factor).flat_map(|dy| (0..factor).map(move |dx| (dy, dx))) {
-                let i = ((y * factor + dy) * width + x * factor + dx) * 4;
-                let a = u32::from(rgba[i + 3]);
-                (0..3).for_each(|c| sum[c] += u32::from(rgba[i + c]) * a);
-                alpha += a;
+        match cache.get(&uuid) {
+            Some((seen, name_seen, result)) if Arc::ptr_eq(seen, skin) && name_seen == name => result.clone(),
+            _ => {
+                let result = self.build(uuid, name, skin);
+                cache.insert(uuid, (skin.clone(), name.to_owned(), result.clone()));
+                result
             }
-            let area = (factor * factor) as u32;
-            out.extend((0..3).map(|c| if alpha == 0 { 0 } else { (sum[c] / alpha) as u8 }));
-            out.push((alpha / area) as u8);
         }
     }
-    out
+
+    fn build(&self, uuid: Uuid, name: &str, skin: &PlayerSkin) -> Option<(u64, ProfilePropertyValue)> {
+        let model = geometry::model(skin);
+        let body = (model != Model::Custom).then(|| image::java_skin(&skin.texture)).flatten();
+        let cape = skin.cape.as_ref().and_then(image::java_cape);
+        if body.is_none() && cape.is_none() {
+            return None;
+        }
+        tracing::debug!(%uuid, name, ?model, body = body.is_some(), cape = cape.is_some(), "hosting skin");
+        let body_url = body.map(|image| self.host(image));
+        let cape_url = cape.map(|image| self.host(image));
+        let payload = textures_json(uuid, name, body_url.as_deref(), model == Model::Slim, cape_url.as_deref());
+        let value = base64(payload.to_string().as_bytes());
+        let mut hasher = DefaultHasher::new();
+        value.hash(&mut hasher);
+        Some((hasher.finish(), ProfilePropertyValue { value, signature: None }))
+    }
+
+    fn host(&self, image: Image) -> String {
+        let file = format!("{:016x}", image.hash());
+        if let Ok(mut files) = self.files.lock()
+            && !files.contains(&file)
+        {
+            files.insert(file.clone(), png::encode_rgba(image.width, image.height, &image.rgba));
+        }
+        format!("http://127.0.0.1:{}{PREFIX}{file}.png", self.port)
+    }
 }
 
-fn content_hash(rgba: &[u8], width: u32, height: u32) -> u64 {
-    let mut hasher = DefaultHasher::new();
-    (width, height, rgba).hash(&mut hasher);
-    hasher.finish()
+fn textures_json(uuid: Uuid, name: &str, skin_url: Option<&str>, slim: bool, cape_url: Option<&str>) -> Value {
+    let mut textures = json!({});
+    if let Some(url) = skin_url {
+        textures["SKIN"] = json!({ "url": url });
+        if slim {
+            textures["SKIN"]["metadata"] = json!({ "model": "slim" });
+        }
+    }
+    if let Some(url) = cape_url {
+        textures["CAPE"] = json!({ "url": url });
+    }
+    json!({ "profileId": uuid.simple().to_string(), "profileName": name, "textures": textures })
 }
 
 fn base64(data: &[u8]) -> String {
@@ -110,7 +122,28 @@ fn base64(data: &[u8]) -> String {
 
 #[cfg(test)]
 mod tests {
+    use acacia_bot::state::SkinTexture;
+
     use super::*;
+
+    fn skin(patch: &str, cape: Option<SkinTexture>) -> Arc<PlayerSkin> {
+        Arc::new(PlayerSkin {
+            texture: SkinTexture { width: 64, height: 64, rgba: vec![200; 64 * 64 * 4] },
+            cape,
+            face: None,
+            slim: false,
+            resource_patch: patch.to_owned(),
+            geometry_data: String::new(),
+        })
+    }
+
+    fn cape() -> SkinTexture {
+        SkinTexture { width: 64, height: 32, rgba: vec![90; 64 * 32 * 4] }
+    }
+
+    async fn host() -> SkinHost {
+        SkinHost::start().await.unwrap()
+    }
 
     #[test]
     fn base64_pads_like_the_standard_alphabet() {
@@ -120,8 +153,38 @@ mod tests {
     }
 
     #[test]
-    fn downscale_halves_and_ignores_transparent_pixels() {
-        let rgba = [200, 100, 0, 255, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
-        assert_eq!(downscale(&rgba, 2, 2), vec![200, 100, 0, 63]);
+    fn textures_carry_slim_metadata_and_the_cape_url() {
+        let json = textures_json(Uuid::nil(), "x", Some("http://s"), true, Some("http://c"));
+        assert_eq!(json["textures"]["SKIN"]["metadata"]["model"], "slim");
+        assert_eq!(json["textures"]["CAPE"]["url"], "http://c");
+        let classic = textures_json(Uuid::nil(), "x", Some("http://s"), false, None);
+        assert!(classic["textures"]["SKIN"].get("metadata").is_none() && classic["textures"].get("CAPE").is_none());
+    }
+
+    #[tokio::test]
+    async fn custom_geometry_falls_back_to_the_default_skin_but_keeps_its_cape() {
+        let host = host().await;
+        let custom = r#"{"geometry":{"default":"geometry.weird"}}"#;
+        assert!(host.property(Uuid::nil(), "x", &skin(custom, None)).is_none());
+        let (_, property) = host.property(Uuid::nil(), "x", &skin(custom, Some(cape()))).unwrap();
+        let plain = host.property(Uuid::nil(), "x", &skin("", None)).unwrap();
+        assert_ne!(property.value, plain.1.value);
+    }
+
+    #[tokio::test]
+    async fn the_cache_follows_the_skin_and_the_name() {
+        let host = host().await;
+        let worn = skin("", None);
+        let first = host.property(Uuid::nil(), "x", &worn).unwrap();
+        assert_eq!(host.property(Uuid::nil(), "x", &worn).unwrap().0, first.0);
+        assert_ne!(host.property(Uuid::nil(), "y", &worn).unwrap().0, first.0, "the name is in the property");
+    }
+
+    #[tokio::test]
+    async fn the_hash_changes_with_the_cape() {
+        let host = host().await;
+        let without = host.property(Uuid::nil(), "x", &skin("", None)).unwrap().0;
+        let with = host.property(Uuid::nil(), "x", &skin("", Some(cape()))).unwrap().0;
+        assert_ne!(without, with);
     }
 }
