@@ -192,7 +192,7 @@ channel `acacia_bridge:form`; `forms.rs` is the bridge end. The payload is one U
 1. **M0 join**: mod spawns bridge (local path), offline Bedrock to the acacia test BDS, Java client reaches play
    in a void world.
 2. **M1 see**: chunks with light, player list, other players and mobs moving. Working; open: banner patterns,
-   skull owners (Bedrock heads have none: they stay on the default skin), persona and cape skins, an armor stand
+   skull owners (Bedrock heads have none: they stay on the default skin), custom-geometry skins (default skin), an armor stand
    pose other than the default (the pose table is from the pack's animations; BDS never changed a stand's pose
    index for the probe's right-click, so non-default rows and the yaw sign are unchecked), painting sizes beyond
    the one placed (it matched its wall).
@@ -226,13 +226,45 @@ channel `acacia_bridge:form`; `forms.rs` is the bridge end. The payload is one U
    an unsigned property is `UNSIGNED`. The one gate is `MinecraftServicesDiscoveryService.isAllowedTextureDomain`
    (Mojang hosts only), checked in `unpackTextures`. So the bridge serves each skin as a PNG from a loopback HTTP
    endpoint (`http://127.0.0.1:<port>/acacia-skin/<hash>.png`, one per session) and puts an unsigned `textures`
-   property in the player-info entry; the mod's mixin allows exactly that URL shape. Bedrock skin images (acacia
-   `trackers.skins`) are 64x64 as is, 64x32 as is, 128x128 (any 64-multiple square) box-filtered to 64x64; slim
-   arms become `metadata.model = slim`. Persona skins without a baked texture and custom geometry are not
-   handled (default skin / base texture only), capes are not sent (not cheap: a second loopback PNG per player and a
-   `CAPE` entry in the textures property, plus acacia exposing the cape image, which was not checked; left). The PNG is written without compression
-   (`skins/png.rs`). Verified live: a second Bedrock player draws with its own (non-Steve) skin in the client.
-   Entry hash is content-based, so the client's disk cache stays valid across sessions.
+   property in the player-info entry; the mod's mixin allows exactly that URL shape. acacia's `PlayerSkin`
+   (`state.skins`) already exposes `texture`, `cape`, `face`, `slim`, `resource_patch` and `geometry_data`; the
+   persona flag and pieces are not exposed (not needed: Bedrock sends a baked `skin_data` for personas).
+   - Images (`skins/image.rs`): skins are 64x64 or 64x32 as is, a 64-multiple square up to 512 box-filtered to
+     64x64; capes 64x32 as is, a 64-multiple of it up to 512 wide box-filtered to 64x32 (Bedrock and Java share the
+     cape UV layout). An all-transparent image (unbaked persona) or any other size is refused.
+   - Model (`skins/geometry.rs`): the resource patch's default geometry decides. `geometry.humanoid.custom` is
+     classic, `...customSlim` or the acacia `slim` flag is slim (`metadata.model = slim`). Any other name (persona
+     geometries are `geometry.persona_<hex>_<n>`) is looked up in `geometry_data` (1.8 and 1.12+ layouts) and
+     flattened when head, body and the four limbs keep the stock box UVs (arm width 3 = slim, 4 = classic);
+     otherwise it is `Custom`: no SKIN entry, so the client shows the default skin for the UUID (the texture would
+     map wrongly onto the Java body). A cape is still sent for such a player. Nothing at all to send = no property.
+   - Secure skins (`PlayerInfoSkinMixin`, `BridgeSkins`): in 26.3 `PlayerInfo.createSkinLookup` asks
+     `SkinManager.createLookup(profile, requireSecure = !isLocalPlayer)`, and a secure lookup drops every skin that
+     is not Mojang-signed. So an unsigned property only ever worked for the client's own entry; every other player
+     stayed on a default skin (the earlier "verified live" was a Java default skin that looked non-Steve). The
+     mixin redirects that call and passes `requireSecure = false` for profiles whose `textures` are unsigned and all
+     on the bridge endpoint pattern; other servers' profiles keep the signature rule.
+   - Cape: a second loopback PNG and a `CAPE` entry in the same unsigned `textures` property (the mixin pattern
+     covers it, same URL shape). The Java client draws it because the bridge sets every skin-part bit (`0x7f`).
+   The PNG is written without compression (`skins/png.rs`). Entry hash is content-based, so the client's disk cache
+   stays valid across sessions; the property hash for re-sending is the hash of the property value.
+   Security: the server binds `127.0.0.1:0` only and serves nothing but exact names in its in-memory store (no
+   filesystem, `..` is just a 404); requests have a 5 s deadline and a 1 KB read. What a hostile Bedrock server
+   controls is bounded: image sides over 512 and non-matching sizes are refused before any scan (no multi-MB
+   allocation; acacia rejects data that does not match its declared size), geometry JSON over 256 KB is not
+   parsed, and the store keeps the newest 256 PNGs (a server cycling skins cannot grow memory). The player name in
+   the property is the already truncated tab-list name. Residual: any local process can fetch the registered PNGs
+   (they are the skins other players already show), and file names are 64-bit hashes of the pixels (a crafted
+   collision would only affect skins drawn on this session). There are no PNG decoders in the bridge, so "bad PNG"
+   inputs never reach one: Bedrock sends raw RGBA, and the PNGs are written by `skins/png.rs`; the Java client
+   decodes them (a bad file there is its own `NativeImage` error, not ours).
+   Verified live with the real client: `tools/qa-shots.sh skins` puts the walker (`WALKER_CAPE=1`, the flat tan and
+   teal classic skin with a solid red cape) behind the player's view and checks red pixels; the shot shows the flat
+   skin and the red cape. Not verified live: slim arms, persona/custom geometry fallback and HD downscaling (unit
+   tests only; no Bedrock bot with such a skin; acacia's `Skin` has no way to send arbitrary geometry here).
+   Debug aid: `RUST_LOG=acacia_java_bridge::skins=debug` logs each hosted skin and each request.
+   The mixin also names a residual: a Java server could send a bridge-shaped unsigned property and skip the
+   signature rule for that profile, but the texture URL is loopback and only the bridge's registered files exist.
    Chunk data (`chunks/`): a changed column is diffed against what the client
    holds (`diff.rs`) and sent as block update / section blocks update; neighbours get fixup edits as block updates
    and a `light_update` for the sections whose light hash changed; a full column goes out only when new, or when

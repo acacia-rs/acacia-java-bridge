@@ -1,7 +1,7 @@
 #!/bin/bash
 # Repeatable real-client pass: runs tools/client-shot.sh scenarios (Xvfb, quick-play into the bridge, XTEST input)
 # and prints one PASS/FAIL line per check with the screenshot paths. Usage: tools/qa-shots.sh [check ...]
-# Checks: world forms dim chat containers fight protocol ents sounds (default all). Shots land in $OUT (default target/qa-shots).
+# Checks: world forms dim chat containers fight protocol ents skins sounds (default all). Shots land in $OUT (default target/qa-shots).
 # PASS only means the metrics held (screenshot changed as expected, server saw the answers, client log clean):
 # read the pngs too. Heavy: every scenario is one client run under HEAVY_LOCK; needs python3 http.server and ffmpeg.
 R=$(cd "$(dirname "$0")/.." && pwd)
@@ -157,6 +157,17 @@ check_ents() {
   verdict ents.log "$(client_clean ents; echo $?)" "$OUT/ents.client.log"
 }
 
+# Skins: a second Bedrock player (the walker, WALKER_CAPE) wears the flat skin and a solid red cape; stood 3 blocks
+# in front of the player with its back turned, the client must draw red (no red means no CAPE texture was accepted)
+check_skins() {
+  local k="wait=2 cmd=tp+Walker+0+-60+3+0+0 wait=3 shot=$OUT/skins-1-cape.png look=0,200 wait=1 shot=$OUT/skins-2-turned.png"
+  run skins SCENE=1 WALKER_CAPE=1 WALKER_STAY=1 AFTER_JOIN=1 BDS_GREP="Walker" KEYS="$k"
+  local red
+  red=$(img color "$OUT/skins-1-cape.png" 230,20,20 70)
+  verdict skins.cape "$(gt "$red" 0.0005; echo $?)" "red=$red $OUT/skins-1-cape.png"
+  verdict skins.log "$(client_clean skins; echo $?)" "$OUT/skins.client.log"
+}
+
 # Sounds: no audio device here (OpenAL fails), so check every Java sound name the bridge can send against the client's sounds.json.
 check_sounds() {
   local out
@@ -169,7 +180,7 @@ python3 -m http.server 19199 --bind 127.0.0.1 --directory "$R/tools/formtest-pac
 http=$!
 trap 'kill $http 2> /dev/null' EXIT
 
-for c in "${@:-world forms dim chat containers fight protocol ents sounds}"; do
+for c in "${@:-world forms dim chat containers fight protocol ents skins sounds}"; do
   for one in $c; do "check_$one"; done
 done
 exit $FAILED

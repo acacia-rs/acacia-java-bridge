@@ -1,35 +1,73 @@
-//! The localhost HTTP endpoint the Java client downloads skin PNGs from: `GET /acacia-skin/<hash>.png`.
+//! The localhost HTTP endpoint the Java client downloads skin PNGs from: `GET /acacia-skin/<hash>.png`. It binds
+//! 127.0.0.1 only and answers nothing but files the bridge registered (an exact name lookup, no filesystem).
 
 use std::{
-    collections::HashMap,
+    collections::{HashMap, VecDeque},
     sync::{Arc, Mutex},
+    time::Duration,
 };
 
 use tokio::{
     io::{AsyncReadExt, AsyncWriteExt},
     net::{TcpListener, TcpStream},
+    time::timeout,
 };
 
 /// URL path prefix; the mod's texture-domain check allows loopback URLs only under it.
 pub const PREFIX: &str = "/acacia-skin/";
+/// A server that keeps changing its players' skins must not grow the bridge without bound.
+const MAX_FILES: usize = 256;
+const REQUEST_TIMEOUT: Duration = Duration::from_secs(5);
 
-pub type Files = Arc<Mutex<HashMap<String, Arc<Vec<u8>>>>>;
+/// Registered PNGs by name, oldest evicted first (the client keeps what it downloaded in its disk cache).
+#[derive(Default)]
+pub struct Store {
+    files: HashMap<String, Arc<Vec<u8>>>,
+    order: VecDeque<String>,
+}
+
+impl Store {
+    pub fn contains(&self, name: &str) -> bool {
+        self.files.contains_key(name)
+    }
+
+    pub fn insert(&mut self, name: String, png: Vec<u8>) {
+        if self.files.insert(name.clone(), Arc::new(png)).is_none() {
+            self.order.push_back(name);
+        }
+        while self.order.len() > MAX_FILES {
+            if let Some(old) = self.order.pop_front() {
+                self.files.remove(&old);
+            }
+        }
+    }
+
+    fn get(&self, name: &str) -> Option<Arc<Vec<u8>>> {
+        self.files.get(name).cloned()
+    }
+}
+
+pub type Files = Arc<Mutex<Store>>;
 
 pub async fn serve(listener: TcpListener, files: Files) {
     while let Ok((stream, _)) = listener.accept().await {
-        tokio::spawn(respond(stream, files.clone()));
+        let files = files.clone();
+        tokio::spawn(async move {
+            let _ = timeout(REQUEST_TIMEOUT, respond(stream, files)).await;
+        });
     }
+}
+
+/// The `<hash>` of a `GET /acacia-skin/<hash>.png HTTP/1.1` request line.
+fn requested_file(request: &str) -> Option<&str> {
+    request.lines().next()?.strip_prefix("GET ")?.split(' ').next()?.strip_prefix(PREFIX)?.strip_suffix(".png")
 }
 
 async fn respond(mut stream: TcpStream, files: Files) {
     let mut buf = [0u8; 1024];
     let Ok(n) = stream.read(&mut buf).await else { return };
     let request = String::from_utf8_lossy(&buf[..n]);
-    let png = request
-        .lines()
-        .next()
-        .and_then(|line| line.strip_prefix("GET ")?.split(' ').next()?.strip_prefix(PREFIX)?.strip_suffix(".png"))
-        .and_then(|hash| files.lock().ok()?.get(hash).cloned());
+    let png = requested_file(&request).and_then(|name| files.lock().ok()?.get(name));
     tracing::debug!(found = png.is_some(), request = request.lines().next().unwrap_or(""), "skin request");
     let _ = match png {
         Some(png) => {
@@ -39,4 +77,46 @@ async fn respond(mut stream: TcpStream, files: Files) {
         None => stream.write_all(b"HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\nConnection: close\r\n\r\n").await,
     };
     let _ = stream.shutdown().await;
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn only_the_skin_path_is_a_file_request() {
+        assert_eq!(requested_file("GET /acacia-skin/00ff.png HTTP/1.1\r\nHost: x"), Some("00ff"));
+        assert_eq!(requested_file("GET /other/00ff.png HTTP/1.1"), None);
+        assert_eq!(requested_file("POST /acacia-skin/00ff.png HTTP/1.1"), None);
+        assert_eq!(requested_file("GET /acacia-skin/00ff HTTP/1.1"), None);
+    }
+
+    #[test]
+    fn the_store_evicts_the_oldest_past_its_cap() {
+        let mut store = Store::default();
+        (0..MAX_FILES + 3).for_each(|i| store.insert(i.to_string(), vec![0]));
+        assert!(!store.contains("0") && !store.contains("2") && store.contains("3"));
+        store.insert("3".into(), vec![1]);
+        assert_eq!(store.order.len(), MAX_FILES);
+    }
+
+    #[tokio::test]
+    async fn serves_registered_files_and_404s_the_rest() {
+        let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let addr = listener.local_addr().unwrap();
+        let files: Files = Arc::default();
+        files.lock().unwrap().insert("ab".into(), vec![1, 2, 3]);
+        tokio::spawn(serve(listener, files));
+        let get = |path: &'static str| async move {
+            let mut s = TcpStream::connect(addr).await.unwrap();
+            s.write_all(format!("GET {path} HTTP/1.1\r\n\r\n").as_bytes()).await.unwrap();
+            let mut out = Vec::new();
+            s.read_to_end(&mut out).await.unwrap();
+            out
+        };
+        let hit = get("/acacia-skin/ab.png").await;
+        assert!(hit.starts_with(b"HTTP/1.1 200") && hit.ends_with(&[1, 2, 3]));
+        assert!(get("/acacia-skin/../../etc/passwd.png").await.starts_with(b"HTTP/1.1 404"));
+        assert!(get("/acacia-skin/zz.png").await.starts_with(b"HTTP/1.1 404"));
+    }
 }
