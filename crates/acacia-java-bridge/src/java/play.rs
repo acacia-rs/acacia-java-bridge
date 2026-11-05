@@ -3,10 +3,9 @@ use std::{
     time::{Duration, Instant},
 };
 
-use acacia_bot::{Bot, BotEvent, proto::types::GameMode as BedrockGameMode};
+use acacia_bot::{Bot, BotEvent};
 use anyhow::{Context, anyhow};
 use azalea_auth::game_profile::GameProfile;
-use azalea_core::game_type::GameMode;
 use azalea_protocol::{
     packets::game::{
         ClientboundGamePacket, ServerboundGamePacket, c_disconnect::ClientboundDisconnect,
@@ -273,7 +272,7 @@ fn spawn_info(bot: &Bot, registries: &Registries) -> anyhow::Result<SpawnInfo> {
         dimension_type: dimension::kind(&dim, registries)?,
         dimension: dimension::identifier(&dim),
         seed: 0,
-        game_type: game_mode(&bot.state().player.game_mode),
+        game_type: crate::vitals::game_mode(&bot.state().player.game_mode),
         previous_game_type: OptionalGameMode(None),
         is_debug: false,
         // Java darkens the sky below the horizon (sea level, or the floor when flat); Bedrock never does
@@ -284,13 +283,3 @@ fn spawn_info(bot: &Bot, registries: &Registries) -> anyhow::Result<SpawnInfo> {
     })
 }
 
-fn game_mode(mode: &BedrockGameMode) -> GameMode {
-    match mode {
-        BedrockGameMode::Creative => GameMode::Creative,
-        BedrockGameMode::Adventure => GameMode::Adventure,
-        BedrockGameMode::Spectator | BedrockGameMode::SurvivalSpectator | BedrockGameMode::CreativeSpectator => {
-            GameMode::Spectator
-        }
-        _ => GameMode::Survival,
-    }
-}

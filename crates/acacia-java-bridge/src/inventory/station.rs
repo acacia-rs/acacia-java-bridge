@@ -11,7 +11,7 @@ use acacia_bot::{
 use azalea_registry::builtin::MenuKind;
 
 use super::{beacon, brewing};
-use crate::items::components::java_enchantment_id;
+use crate::items::{components::java_enchantment_id, trims};
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Station {
@@ -35,6 +35,10 @@ pub struct Picks {
     /// The stonecutter's recipe or the loom's pattern, as an index into the choices acacia lists; a trade's index
     /// into the Bedrock offer list.
     pub selected: Option<usize>,
+    /// Whether the selected trade's goods carry NBT (they then never merge onto a cursor stack).
+    pub tagged: bool,
+    /// A beacon's powers as last confirmed here, for when BDS sends none.
+    pub beacon: Option<beacon::Powers>,
 }
 
 /// The anvil's "too expensive" threshold: Java shows it from this cost on.
@@ -140,7 +144,8 @@ impl Station {
     pub fn result_stack(self, bot: &Bot, picks: &Picks) -> Option<BedrockStack> {
         match self {
             Station::Anvil => bot.station_result(picks.rename.as_deref()),
-            Station::Smithing | Station::Grindstone | Station::Cartography => bot.station_result(None),
+            Station::Smithing => smithing_result(bot),
+            Station::Grindstone | Station::Cartography => bot.station_result(None),
             Station::Stonecutter => Some(bot.stonecutter_choices().get(picks.selected?)?.1.clone()),
             Station::Loom => bot.loom_result(bot.loom_choices().get(picks.selected?)?),
             Station::Enchanting | Station::Brewing | Station::Beacon | Station::Trade => None,
@@ -152,7 +157,8 @@ impl Station {
         match self {
             Station::Anvil => {
                 let cost = match bot.anvil_cost(picks.rename.as_deref()) {
-                    Some(AnvilCost::Levels(n) | AnvilCost::Short(n)) => n.clamp(0, i32::from(TOO_EXPENSIVE)) as u16,
+                    // creative pays any cost, and Java's screen shows it whole (survival costs stay under 40)
+                    Some(AnvilCost::Levels(n) | AnvilCost::Short(n)) => n.clamp(0, i32::from(u16::MAX)) as u16,
                     Some(AnvilCost::TooExpensive) => TOO_EXPENSIVE,
                     None => 0,
                 };
@@ -161,10 +167,18 @@ impl Station {
             Station::Stonecutter | Station::Loom => vec![(0, picks.selected.map_or(u16::MAX, |i| i as u16))],
             Station::Enchanting => enchanting_properties(bot),
             Station::Brewing => brewing::properties(&bot.state().containers.data),
-            Station::Beacon => beacon::properties(bot),
+            Station::Beacon => beacon::properties(bot, picks.beacon),
             _ => Vec::new(),
         }
     }
+}
+
+/// The smithing result, with the trim when the template and material make one (acacia predicts the armor unchanged).
+fn smithing_result(bot: &Bot) -> Option<BedrockStack> {
+    let result = bot.station_result(None)?;
+    let name = |slot| SlotRef::Ui(slot).stack(bot.state()).and_then(|s| bot.state().items.name(s.network_id));
+    let trimmed = || trims::trimmed(&result, name(ui::SMITHING_INPUT)?, name(ui::SMITHING_TEMPLATE)?, name(ui::SMITHING_MATERIAL)?);
+    Some(trimmed().unwrap_or(result))
 }
 
 /// Costs of the three options, the table's seed, then each option's clue enchantment and level (-1 as a short

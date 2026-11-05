@@ -1,8 +1,8 @@
-//! Villager and wandering-trader trading: Bedrock's `UpdateTrade` offers as Java's `MerchantOffers`, the offer
-//! the Java client selected (payment moved into the trade slots) and the result slot's stack.
+//! Villager and wandering-trader trading: Bedrock's `UpdateTrade` offers as Java's `MerchantOffers` and the result
+//! slot's stack. The clicks are in `trade_take.rs`, the price components in `trade_cost.rs`.
 
 use acacia_bot::{
-    ActionError, Bot,
+    Bot,
     items::{SlotRef, ui},
     proto::{
         Packet, RawPacket,
@@ -10,30 +10,25 @@ use acacia_bot::{
         packets::UpdateTrade,
         types::MetadataDictionaryItemKey as Key,
     },
-    state::{ItemStack as BedrockStack, TradeItem},
+    state::ItemStack as BedrockStack,
 };
 use azalea_chat::{FormattedText, translatable_component::TranslatableComponent};
 use azalea_protocol::packets::game::{
     ClientboundGamePacket,
-    c_merchant_offers::{ClientboundMerchantOffers, DataComponentExactPredicate, ItemCost, MerchantOffer},
+    c_merchant_offers::{ClientboundMerchantOffers, MerchantOffer},
 };
 
-use super::stacks::Stacks;
-use crate::items;
+use super::{stacks::Stacks, trade_cost};
 
-/// Bedrock's "any aux value" in a trade payment.
-const ANY_METADATA: i16 = i16::MAX;
-/// Trades one shift-click on the result makes at most.
-const MAX_REPEATS: u32 = 64;
 /// Experience a villager needs for each level: the first value of Java's level thresholds.
 const LEVEL_XP: [u32; 5] = [0, 10, 70, 150, 250];
 
 /// One item of an offer as Bedrock sends it, NBT kept (the bot's own offer list drops it).
-struct Item {
-    name: String,
-    count: u16,
-    damage: i16,
-    tag: Option<Value>,
+pub struct Item {
+    pub name: String,
+    pub count: u16,
+    pub damage: i16,
+    pub tag: Option<Value>,
 }
 
 struct Offer {
@@ -72,6 +67,12 @@ impl TradeBook {
     /// The Bedrock offer behind Java's offer number.
     pub fn bedrock_index(&self, java: u32) -> Option<usize> {
         self.shown.get(java as usize).copied()
+    }
+
+    /// The offer's goods and the NBT they carry (an enchanted book's enchantments), which no stack acacia predicts has.
+    pub fn sell_tag(&self, offer: usize) -> Option<(&str, Nbt)> {
+        let sell = &self.offers.get(offer)?.sell;
+        Some((&sell.name, Nbt { name: String::new(), value: sell.tag.clone()? }))
     }
 
     /// Java's `MerchantOffers` for the open trade screen: the offers up to the trader's level, with its level and
@@ -173,12 +174,8 @@ fn bedrock_stack(bot: &Bot, item: &Item) -> Option<BedrockStack> {
     Some(BedrockStack { network_id, count: item.count, metadata: item.damage as u32, nbt, ..BedrockStack::default() })
 }
 
-/// The price as Java's item cost. Components stay unchecked: Bedrock's payment aux value is not a component.
-fn cost(item: &Item) -> Option<ItemCost> {
-    Some(ItemCost { item: items::java(&item.name, item.damage as u32)?, count: i32::from(item.count), components: DataComponentExactPredicate { expected: Vec::new() } })
-}
-
 fn java_offer(bot: &Bot, stacks: &mut Stacks, o: &Offer) -> Option<MerchantOffer> {
+    let cost = |item: &Item| trade_cost::cost(item, &bedrock_stack(bot, item)?);
     Some(MerchantOffer {
         base_cost_a: cost(&o.buy_a)?,
         result: stacks.java(bot, &bedrock_stack(bot, &o.sell)?),
@@ -191,56 +188,6 @@ fn java_offer(bot: &Bot, stacks: &mut Stacks, o: &Offer) -> Option<MerchantOffer
         price_multiplier: 0.0,
         demand: 0,
     })
-}
-
-fn pays(item: &TradeItem, name: &str, metadata: u32) -> bool {
-    name == item.name && (item.metadata == ANY_METADATA || metadata == item.metadata as u32)
-}
-
-/// A selected offer: the previous payment goes back, then whole stacks of the new price move into the trade slots.
-pub async fn select(bot: &mut Bot, offer: usize) -> Result<(), ActionError> {
-    let Some(window) = bot.state().stations.trade.as_ref() else { return Ok(()) };
-    let Some(chosen) = window.offers.get(offer) else { return Ok(()) };
-    let prices = [(Some(chosen.buy_a.clone()), ui::TRADE_INGREDIENT_1), (chosen.buy_b.clone(), ui::TRADE_INGREDIENT_2)];
-    bot.take_back_ui().await?;
-    for (price, slot) in prices {
-        let Some(price) = price else { continue };
-        let mut need = price.count;
-        for (from, available) in holders(bot, &price) {
-            if need == 0 {
-                break;
-            }
-            let n = need.min(available);
-            bot.move_item(from, SlotRef::Ui(slot), n as u8).await?;
-            need -= n;
-        }
-    }
-    Ok(())
-}
-
-/// Inventory slots holding the price's item, with their counts.
-fn holders(bot: &Bot, price: &TradeItem) -> Vec<(SlotRef, u16)> {
-    let state = bot.state();
-    (0..36u8)
-        .map(SlotRef::Main)
-        .filter_map(|slot| {
-            let stack = slot.stack(state).filter(|s| !s.is_empty())?;
-            pays(price, state.items.name(stack.network_id)?, stack.metadata).then_some((slot, stack.count))
-        })
-        .collect()
-}
-
-/// A click on the result: one trade, or (shift) repeats while the inventory can pay. The goods land in the
-/// inventory either way.
-pub async fn take(bot: &mut Bot, offer: usize, all: bool) -> Result<(), ActionError> {
-    for round in 0..if all { MAX_REPEATS } else { 1 } {
-        match bot.trade_once(offer).await {
-            Err(e) if round == 0 => return Err(e),
-            Err(_) => break,
-            Ok(()) => {}
-        }
-    }
-    Ok(())
 }
 
 #[cfg(test)]

@@ -7,6 +7,7 @@ Steps run in order:
   look=<dx>,<dy>      move the mouse by pixels (turns the camera; +dy looks down)
   click=<x>,<y>       left-click at a screen pixel (menus; at 1280x720 the GUI scale is 3)
   rclick=<x>,<y>      right-click at a screen pixel
+  move=<x>,<y>        put the pointer on a screen pixel (hover tooltips)
   drag=<x1>,<y1>,<x2>,<y2>  press at 1, move to 2 in steps, release (scroll bars)
   mouse4=<s> / mouse5=<s>   scroll wheel up / down (one notch per hold)
   shot=<png>         screenshot the display now
@@ -66,6 +67,11 @@ def main() -> None:
             d.sync()
             time.sleep(0.1)
             hold(d, X.ButtonPress, X.ButtonRelease, 1, 0.1)
+        elif name == "move":
+            x, y = (int(v) for v in value.split(","))
+            xtest.fake_input(d, X.MotionNotify, False, x=x, y=y)
+            d.sync()
+            time.sleep(0.3)
         elif name == "rclick":
             x, y = (int(v) for v in value.split(","))
             xtest.fake_input(d, X.MotionNotify, False, x=x, y=y)

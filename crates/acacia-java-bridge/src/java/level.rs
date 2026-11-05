@@ -51,7 +51,7 @@ impl LevelSync {
             entities: EntitySync::new(registries),
             ride: RideSync::default(),
             inventory: InventorySync::new(),
-            vitals: VitalsSync::default(),
+            vitals: VitalsSync::new(bot),
             combat: CombatSync::default(),
             hud: HudSync::default(),
             status: StatusSync::default(),

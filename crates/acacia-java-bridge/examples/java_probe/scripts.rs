@@ -8,8 +8,10 @@ mod containers;
 mod dims;
 mod ents;
 mod fx;
+mod gear;
 mod paintings;
 mod rides;
+mod shifts;
 mod stations;
 mod status;
 use containers::{ANVIL, CARTOGRAPHY, ENCHANT, GRIND, ITEMS, LOOM, RENAME, SMITH, STONECUT};
@@ -46,6 +48,8 @@ pub enum Step {
     Beacon(u32, Option<u32>),
     /// The anvil's text box.
     Rename(&'static str),
+    /// A finished book edit: the hotbar slot 0's pages, and the title when signing.
+    EditBook(&'static [&'static str], Option<&'static str>),
     /// Face the newest mob and hit it.
     Attack,
     /// Face the newest mob and right-click it with the main hand.
@@ -131,6 +135,21 @@ pub fn script(name: Option<&str>) -> Script {
         Some("trade") => stations::TRADE,
         Some("librarian") => stations::LIBRARIAN,
         Some("beacon") => stations::BEACON,
+        Some("beaconagain") => gear::BEACON_AGAIN,
+        Some("book") => gear::BOOK,
+        Some("gamemode") => gear::GAMEMODE,
+        Some("trim") => gear::TRIM,
+        Some("arrows") => gear::ARROWS,
+        Some("librariancursor") => gear::LIBRARIAN_CURSOR,
+        Some("shiftanvil") => shifts::ANVIL,
+        Some("shiftrename") => shifts::ANVIL_RENAME,
+        Some("shiftgrind") => shifts::GRIND,
+        Some("shiftsmith") => shifts::SMITH,
+        Some("shiftstonecut") => shifts::STONECUT,
+        Some("shiftloom") => shifts::LOOM,
+        Some("shiftcarto") => shifts::CARTOGRAPHY,
+        Some("shiftcraft") => shifts::CRAFT,
+        Some("shiftfurnace") => shifts::FURNACE,
         _ => &[],
     }
 }

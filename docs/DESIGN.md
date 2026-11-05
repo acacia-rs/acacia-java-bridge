@@ -223,19 +223,49 @@ against the 26.3 jar with javap and read back by hand in `hud/wire_tests.rs`.
   `TradeBook` re-parses it for the item NBT the bot's own offer list drops (enchanted-book results). Offers up to the
   trader's level go out as `MerchantOffers` (price = `buyCountA`, demand and multiplier 0; level = tier + 1, xp from
   the entity's `TradeExperience`); `SelectTrade` moves the price into the trade slots and shows the result;
-  clicking the result runs `Bot::trade_once` (the goods land in the inventory, not on the cursor); shift repeats up
-  to 64. The title key is mapped to Java's. Closing a trade or beacon screen puts the slots back (`take_back_ui`).
+  clicking the result takes one trade onto the cursor (`inventory/trade_take.rs`: acacia's `trade_once` puts the goods
+  in the inventory, so they are picked up from where they landed; the cursor must be empty or hold the same plain
+  item); shift repeats `trade_once` up to 64 into the inventory. The title key is mapped to Java's. Closing a trade
+  or beacon screen puts the slots back (`take_back_ui`). A price carrying a potion or enchantments goes out with the
+  matching exact-component predicate (`trade_cost.rs`; BDS's wandering trader has a potion payment). The goods'
+  NBT (an enchanted book) never comes back from BDS and acacia predicts the stack without it, so
+  `result_tags.rs` attaches the offer's NBT to the stacks the click created by server stack id (`Stacks`).
 - Beacon (`inventory/beacon.rs`): levels from the pyramid, payment of one item, `SetBeacon` -> `Bot::take_beacon`
-  (Java effect id -> Bedrock via the six powers). The screen opens with no power chosen (Bedrock never sends the
-  current ones).
+  (Java effect id -> Bedrock via the six powers). The active powers (properties 1 and 2) come from the beacon's
+  block entity (`primary`, `secondary`), else from what the client last confirmed at that position. BDS did not
+  update the block entity after a confirm (primary stayed 0 in the 2026-11-05 probe), so the remembered pick is what
+  shows a power chosen on reopening within one session; a beacon set before the bridge started shows through the
+  block entity only if the chunk carried it (not run).
 - Probe: `PROBE_ARGS=brew|brewshift|trade|librarian|beacon` (`scripts/stations.rs`; `Step::Trade`, `Step::Beacon`,
   `Step::UseStand`); real client: `tools/qa-shots.sh brewing trade beacon` (`tools/qa-stations.sh`, by name only).
-- Open: book text, trims, tipped arrows; shift-click out of a station result is `all` (matches the stonecutter
-  capture; unchecked for the others); client-side anvil cost for creative; picking up a result onto a cursor holding
-  the same item (acacia's `onto_cursor` merges when it can); a wandering trader walks off before the probe's
-  `Interact` unless it comes at once; a trade result's NBT (enchanted book) is lost in acacia's own prediction after
-  the trade (the book lands in the inventory without its enchantments until the slot is resent); trade payments with
-  components (potions, enchanted books as payment) are sent without the component predicate.
+- Books (`items/books.rs`, `inventory/book.rs`): Bedrock `pages`/`title`/`author` as `writable_book_content` and
+  `written_book_content`. Java's edit-book packet (layout checked with javap) opens the held book (`open_held_book`;
+  BDS ignores page edits of an unopened book), replaces every page, deletes extras and signs on a title (acacia's
+  author is "Author Unknown"; titles clip at 16, pages at 256 characters).
+- Tipped arrows (`items/potions.rs`): Bedrock `arrow` with aux = potion type + 1 (6 night vision; BDS gave names
+  for 6, 7, 15, 21) maps to Java `tipped_arrow` + `potion_contents`. Real client: "Arrow of Night Vision (01:00)".
+- Armor trims (`items/trims.rs`): Bedrock `Trim {Material, Pattern}` as Java's `trim` (two holders, id + 1), and the
+  trim a smithing result would carry. The NBT key names are from memory of Bedrock, not seen: BDS gave no trimmed
+  armor. Blocked in acacia: `smithing_plan` finds no recipe for template + armor + material (the recipe's tag
+  ingredients are not in its `tags.rs`), so the result slot stays empty (real client shot `trim-2-hover.png`).
+- Shift-click out of a result (`PROBE_ARGS=shiftanvil|shiftrename|shiftgrind|shiftsmith|shiftstonecut|shiftloom|
+  shiftcarto|shiftcraft|shiftfurnace`, 2026-11-05 against BDS): anvil (repair, rename of a 5-stack), grindstone,
+  smithing, cartography take one craft into the inventory with the inputs used up; the crafting grid crafts as often
+  as the cells allow (4 crafts = 16 sticks); the furnace output stack moves whole; the stonecutter makes one stack of
+  results (64 cobblestone: 32 cuts, 64 slabs, 32 cobblestone left, where Java's own shift-click would go on). The
+  loom's take always landed on the cursor (acacia has no `all`), so `clicks.rs` moves it to the first empty slot. Only
+  the Bedrock *server* was probed: what the Bedrock *client* sends for the stonecutter beyond one stack is unseen.
+- Creative: the game mode only went out in Login and Respawn, so Java's screens treated a creative player as
+  survival (the anvil's cost in red: seen, `AnvilMenu.mayPickup` reads `hasInfiniteMaterials`). `vitals.rs` now sends
+  a ChangeGameMode event plus a PlayerAbilities packet (vanilla sends both; `instabuild` only comes from the
+  latter) on a change (`PROBE_ARGS=gamemode`; the real client's hearts and hunger vanish in creative). The anvil's
+  cost property is no longer clamped at 40. Not seen: the anvil's cost turning green on the real client (the
+  `anvilcreative` check's camera aim is random, so the screen often does not open; the pass there is only the caret).
+- Probe: `PROBE_ARGS=book|trim|arrows|librariancursor|beaconagain` (`scripts/gear.rs`); real client:
+  `tools/qa-shots.sh tradebook anvilcreative book trim arrows beaconagain` (`tools/qa-gear.sh`).
+- Open: suspicious stew effects and other potion-like items (not done); armor trims at the smithing table (acacia);
+  the stonecutter's shift-click beyond one stack; a wandering trader walks off before the probe's `Interact` unless it
+  comes at once; the trade result onto a cursor holding the same item is code only (not run).
 
 ## Player status
 

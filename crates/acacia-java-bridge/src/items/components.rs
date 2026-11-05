@@ -14,7 +14,7 @@ use azalea_inventory::{
 };
 use azalea_registry::{DataRegistry, builtin::ItemKind, data::Enchantment};
 
-use super::potions;
+use super::{books, potions, trims};
 use crate::{chunks::banner, java::recorded::Registries, maps};
 
 /// `ItemLore.STREAM_CODEC` is `list(256)`: more lines fail the client's decode.
@@ -66,10 +66,17 @@ pub fn apply(stack: ItemStack, bedrock: &BedrockStack) -> ItemStack {
     if let Some(id) = bedrock.map_id().filter(|_| kind == ItemKind::FilledMap) {
         stack = stack.with_component(MapId { id: maps::java_id(id) });
     }
-    if matches!(kind, ItemKind::Potion | ItemKind::SplashPotion | ItemKind::LingeringPotion)
-        && let Some(contents) = potions::contents(bedrock.metadata)
-    {
+    let potion = match kind {
+        ItemKind::Potion | ItemKind::SplashPotion | ItemKind::LingeringPotion => potions::contents(bedrock.metadata),
+        ItemKind::TippedArrow => potions::arrow(bedrock.metadata),
+        _ => None,
+    };
+    if let Some(contents) = potion {
         stack = stack.with_component(contents);
+    }
+    let mut stack = books::apply(stack, bedrock);
+    if let Some(trim) = trims::component(bedrock) {
+        stack = stack.with_component(trim);
     }
     let patterns = banner_layers(bedrock);
     if !patterns.is_empty() {
@@ -104,7 +111,7 @@ fn banner_layers(bedrock: &BedrockStack) -> Vec<BannerPatternLayer> {
         .collect()
 }
 
-fn enchantments(bedrock: &BedrockStack) -> HashMap<Enchantment, i32> {
+pub fn enchantments(bedrock: &BedrockStack) -> HashMap<Enchantment, i32> {
     bedrock
         .enchantments()
         .into_iter()

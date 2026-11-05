@@ -28,6 +28,13 @@ pub fn contents(bedrock_type: u32) -> Option<PotionContents> {
     Some(PotionContents { potion: Some(*POTIONS.get(&bedrock_type)?), ..PotionContents::new() })
 }
 
+/// A Bedrock arrow's aux value is its potion type plus one (BDS 1.26: arrow 6 is night vision, 15 swiftness); 0 is a
+/// plain arrow, and the water-like types have no tipped arrow.
+pub fn arrow(aux: u32) -> Option<PotionContents> {
+    const FIRST_TIPPED: u32 = 6;
+    contents(aux.checked_sub(1).filter(|_| aux >= FIRST_TIPPED)?)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -35,6 +42,13 @@ mod tests {
     #[test]
     fn every_listed_type_is_a_java_potion() {
         assert_eq!(POTIONS.len(), TYPES.len() + 1);
+    }
+
+    #[test]
+    fn arrows_carry_their_potion_plus_one() {
+        assert_eq!(arrow(6).unwrap().potion, Some(Potion::NightVision));
+        assert_eq!(arrow(15).unwrap().potion, Some(Potion::Swiftness));
+        assert!(arrow(0).is_none());
     }
 
     #[test]

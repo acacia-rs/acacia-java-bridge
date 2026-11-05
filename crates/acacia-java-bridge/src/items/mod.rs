@@ -4,8 +4,10 @@ use std::{collections::HashMap, str::FromStr, sync::LazyLock};
 
 use azalea_registry::builtin::ItemKind;
 
+mod books;
 pub mod components;
-mod potions;
+pub mod potions;
+pub mod trims;
 #[cfg(test)]
 mod wire_tests;
 
@@ -38,6 +40,9 @@ pub fn all() -> impl Iterator<Item = (&'static str, ItemKind)> {
 /// The Java item for a Bedrock item name and metadata. Some of Geyser's metadata are legacy (planks, stone
 /// variants) while current Bedrock sends 0, so a metadata miss falls back to the name alone.
 pub fn java(bedrock: &str, metadata: u32) -> Option<ItemKind> {
+    if bedrock == "minecraft:arrow" && potions::arrow(metadata).is_some() {
+        return Some(ItemKind::TippedArrow);
+    }
     TABLE.exact.get(&(bedrock, metadata)).or_else(|| TABLE.by_name.get(bedrock)).copied()
 }
 

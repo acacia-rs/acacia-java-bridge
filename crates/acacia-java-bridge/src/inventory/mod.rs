@@ -2,6 +2,7 @@
 //! → a Java screen; the cursor; hotbar selection both ways; Java clicks back as acacia moves (`clicks.rs`).
 
 mod beacon;
+mod book;
 mod brewing;
 mod clicks;
 mod layout;
@@ -9,7 +10,12 @@ mod merchant;
 mod recipes;
 mod stacks;
 mod station;
+mod result_tags;
+mod trade_cost;
+mod trade_take;
 mod window;
+
+use std::collections::HashMap;
 
 use acacia_bot::{Bot, proto::{RawPacket, types::WindowType}};
 use azalea_chat::{FormattedText, translatable_component::TranslatableComponent};
@@ -59,6 +65,10 @@ pub struct InventorySync {
     drag: clicks::Drag,
     stacks: Stacks,
     trade: TradeBook,
+    /// The powers confirmed at each beacon, by position.
+    beacons: HashMap<[i32; 3], beacon::Powers>,
+    /// A trade of tagged goods made since the last poll.
+    claim: Option<result_tags::Claim>,
 }
 
 impl InventorySync {
@@ -73,6 +83,8 @@ impl InventorySync {
             drag: clicks::Drag::default(),
             stacks: Stacks::default(),
             trade: TradeBook::default(),
+            beacons: HashMap::new(),
+            claim: None,
         }
     }
 
@@ -94,10 +106,11 @@ impl InventorySync {
                 let Some(window) = self.window(p.container_id) else { return Inbound::Handled };
                 window.resend();
                 let layout = window.layout;
-                match clicks::parse(p, layout, &mut self.drag, picks) {
-                    Some(m) => Inbound::Move(m),
-                    None => Inbound::Handled,
+                let Some(m) = clicks::parse(p, layout, &mut self.drag, picks) else { return Inbound::Handled };
+                if let Move::Take { station, picks, .. } = &m {
+                    self.claim = result_tags::Claim::of(bot, *station, picks, &self.trade);
                 }
+                Inbound::Move(m)
             }
             ServerboundGamePacket::ContainerButtonClick(p) => {
                 let Some(open) = self.open.as_mut().filter(|o| o.window.id == p.container_id) else { return Inbound::Handled };
@@ -114,15 +127,23 @@ impl InventorySync {
                 let Some(offer) = self.trade.bedrock_index(p.item) else { return Inbound::Handled };
                 let Some(open) = self.open.as_mut().filter(|o| o.window.layout == Layout::Station(Station::Trade)) else { return Inbound::Handled };
                 open.picks.selected = Some(offer);
+                open.picks.tagged = self.trade.sell_tag(offer).is_some();
                 open.window.resend();
                 Inbound::Move(Move::SelectTrade(offer))
             }
             ServerboundGamePacket::SetBeacon(p) => {
-                let effect = |id: Option<u32>| id.and_then(beacon::effect);
-                match (effect(p.primary), self.open.as_ref().is_some_and(|o| o.window.layout == Layout::Station(Station::Beacon))) {
-                    (Some(primary), true) => Inbound::Move(Move::Beacon { primary, secondary: effect(p.secondary) }),
-                    _ => Inbound::Handled,
+                let Some(open) = self.open.as_mut().filter(|o| o.window.layout == Layout::Station(Station::Beacon)) else { return Inbound::Handled };
+                let Some(primary) = p.primary.and_then(beacon::effect) else { return Inbound::Handled };
+                let secondary = p.secondary.and_then(beacon::effect);
+                open.picks.beacon = Some((primary, secondary));
+                if let Some(at) = bot.open_container().and_then(|c| c.position.as_ref()) {
+                    self.beacons.insert([at.x, at.y, at.z], (primary, secondary));
                 }
+                Inbound::Move(Move::Beacon { primary, secondary })
+            }
+            ServerboundGamePacket::EditBook(p) => {
+                book::edit(bot, p);
+                Inbound::Handled
             }
             ServerboundGamePacket::RenameItem(p) => {
                 if let Some(open) = self.open.as_mut() {
@@ -141,6 +162,9 @@ impl InventorySync {
     }
 
     pub fn poll(&mut self, bot: &Bot) -> Vec<ClientboundGamePacket> {
+        if let Some(claim) = self.claim.take() {
+            claim.settle(bot, &mut self.stacks);
+        }
         let mut out = self.open_or_close(bot);
         if let Some(open) = self.open.as_mut().filter(|o| o.window.layout == Layout::Station(Station::Trade) && o.offers_sent != Some(self.trade.version)) {
             open.offers_sent = Some(self.trade.version);
@@ -226,7 +250,8 @@ impl InventorySync {
         };
         out.push(ClientboundGamePacket::OpenScreen(ClientboundOpenScreen { container_id: self.last_java_id, menu_type, title }));
         let window = WindowSync::new(self.last_java_id, layout);
-        self.open = Some(Open { bedrock_id: container.window_id, window, picks: Picks::default(), offers_sent: None });
+        let beacon = container.position.as_ref().and_then(|at| self.beacons.get(&[at.x, at.y, at.z])).copied();
+        self.open = Some(Open { bedrock_id: container.window_id, window, picks: Picks { beacon, ..Picks::default() }, offers_sent: None });
         out
     }
 }

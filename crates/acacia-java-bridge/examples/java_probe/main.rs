@@ -17,7 +17,7 @@ use azalea_protocol::{
             s_attack::ServerboundAttack, s_chat_command::ServerboundChatCommand,
             s_client_command::{Action as ClientCommand, ServerboundClientCommand},
             s_container_button_click::ServerboundContainerButtonClick, s_container_close::ServerboundContainerClose,
-            s_custom_payload::ServerboundCustomPayload,
+            s_custom_payload::ServerboundCustomPayload, s_edit_book::ServerboundEditBook,
             s_interact::{InteractionHand, ServerboundInteract}, s_keep_alive::ServerboundKeepAlive,
             s_move_player_pos::ServerboundMovePlayerPos, s_move_player_rot::ServerboundMovePlayerRot,
             s_player_action::{Action, ServerboundPlayerAction}, s_player_input::ServerboundPlayerInput,
@@ -133,6 +133,10 @@ async fn main() -> anyhow::Result<()> {
                     Step::Trade(offer) => conn.write(ServerboundSelectTrade { item: *offer }).await?,
                     Step::Beacon(primary, secondary) => conn.write(ServerboundSetBeacon { primary: Some(*primary), secondary: *secondary }).await?,
                     Step::Rename(name) => conn.write(ServerboundRenameItem { name: (*name).into() }).await?,
+                    Step::EditBook(pages, title) => {
+                        let pages = pages.iter().map(|p| (*p).to_owned()).collect();
+                        conn.write(ServerboundEditBook { slot: 0, pages, title: title.map(str::to_owned) }).await?
+                    }
                     Step::Sneak(shift) => {
                         sneaking = *shift;
                         conn.write(ServerboundPlayerInput { shift: *shift, ..Default::default() }).await?
@@ -208,6 +212,8 @@ async fn main() -> anyhow::Result<()> {
                 loading.forget((p.pos.x, p.pos.z));
             }
             ClientboundGamePacket::GameEvent(p) if p.event == EventType::WaitForLevelChunks => loading.wait_event(),
+            ClientboundGamePacket::GameEvent(p) => println!("game event {:?} {}", p.event, p.param),
+            ClientboundGamePacket::PlayerAbilities(p) => println!("abilities {:?} speeds {} {}", p.flags, p.flying_speed, p.walking_speed),
             ClientboundGamePacket::AddEntity(p) => {
                 if !matches!(p.entity_type, azalea_registry::builtin::EntityKind::Player) {
                     mobs.push((p.id, p.position));
