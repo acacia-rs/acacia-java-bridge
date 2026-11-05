@@ -63,6 +63,16 @@ pub fn effect(packet: &azalea_protocol::packets::game::ClientboundGamePacket) ->
         P::Animate(p) => format!("animate {:?} on {}", p.action, p.id.0),
         P::SetEntityData(p) => format!("entity data {} {:?}", p.id.0, p.packed_items.0),
         P::RemoveEntities(p) => format!("removed {:?}", p.entity_ids),
+        P::BossEvent(p) => format!("boss {:x} {:?}", p.id.as_u64_pair().1, p.operation),
+        P::SetObjective(p) => format!("objective {} {:?}", p.objective_name, p.method),
+        P::SetScore(p) => format!("score {} {} = {} display {:?}", p.objective_name, p.owner, p.score, p.display),
+        P::ResetScore(p) => format!("score reset {:?} {}", p.objective_name, p.owner),
+        P::SetDisplayObjective(p) => format!("display slot {:?} = {:?}", p.slot, p.objective_name),
+        P::SetTitleText(p) => format!("title {}", p.text),
+        P::SetSubtitleText(p) => format!("subtitle {}", p.text),
+        P::SetActionBarText(p) => format!("actionbar {}", p.text),
+        P::SetTitlesAnimation(p) => format!("title times {} {} {}", p.fade_in, p.stay, p.fade_out),
+        P::ClearTitles(p) => format!("title clear reset_times {}", p.reset_times),
         P::Sound(p) => {
             let (x, y, z) = (p.x as f32 / 8.0, p.y as f32 / 8.0, p.z as f32 / 8.0);
             format!("sound {:?} {:?} at ({x:.1}, {y:.1}, {z:.1}) vol {} pitch {}", p.sound, p.source, p.volume, p.pitch)
@@ -185,10 +195,8 @@ pub fn map_frame(id: u32, frame: &[u8]) -> Option<String> {
             for _ in 0..u32::azalea_read_var(&mut c).ok()? {
                 let kind: u32 = AzBufVar::azalea_read_var(&mut c).ok()?;
                 let at = [i8::azalea_read(&mut c).ok()?, i8::azalea_read(&mut c).ok()?, i8::azalea_read(&mut c).ok()?];
-                if bool::azalea_read(&mut c).ok()? {
-                    return None;
-                }
-                decorations.push((kind, at));
+                let name = if bool::azalea_read(&mut c).ok()? { Some(azalea_chat::FormattedText::azalea_read(&mut c).ok()?.to_string()) } else { None };
+                decorations.push((kind, at, name));
             }
         }
         let patch = match u8::azalea_read(&mut c).ok()? {
@@ -247,7 +255,14 @@ fn spawn_line(what: &str, c: &mut std::io::Cursor<&[u8]>) -> Option<String> {
     use azalea_buf::{AzBuf, AzBufVar};
     let kind: u32 = AzBufVar::azalea_read_var(c).ok()?;
     let name = azalea_registry::identifier::Identifier::azalea_read(c).ok()?;
-    Some(format!("{what}: dimension type {kind}, level {name}"))
+    let mut line = format!("{what}: dimension type {kind}, level {name}");
+    // seed, game type, previous game type, debug, flat, then the last death location
+    let _ = (i64::azalea_read(c).ok()?, u32::azalea_read_var(c).ok()?, u32::azalea_read_var(c).ok()?, bool::azalea_read(c).ok()?, bool::azalea_read(c).ok()?);
+    if bool::azalea_read(c).ok()? {
+        let dimension = azalea_registry::identifier::Identifier::azalea_read(c).ok()?;
+        line += &format!(", last death {dimension} {:?}", azalea_core::position::BlockPos::azalea_read(c).ok()?);
+    }
+    Some(line)
 }
 
 /// The clocks a SetTime updates, by registry id.

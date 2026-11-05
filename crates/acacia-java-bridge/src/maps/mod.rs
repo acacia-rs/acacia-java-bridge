@@ -3,6 +3,7 @@
 //! low 31 bits of Bedrock's. The packet is written by hand: azalea's decoration enum stops at `red_x`.
 //! Pictures are resent after a `Respawn` (a new Java level holds no map data) and whenever acacia's changes.
 
+mod details;
 mod palette;
 
 use std::{collections::HashMap, io, sync::Arc};
@@ -12,9 +13,12 @@ use acacia_bot::{
     proto::types::MapDecorationType as Bedrock,
     state::{MAP_SIZE, MapImage},
 };
-use azalea_buf::AzBufVar;
+use azalea_buf::{AzBuf, AzBufVar};
 
-use crate::java::io::Outgoing;
+use crate::{chat, java::io::Outgoing};
+
+pub use self::details::{Details, PACKET as DETAIL_PACKET};
+use self::details::Detail;
 
 /// `play/clientbound` id of `minecraft:map_item_data` in the 26.3 server's reports/packets.json.
 const MAP_ITEM_DATA_ID: u32 = 52;
@@ -24,41 +28,54 @@ pub fn java_id(bedrock: i64) -> i32 {
     (bedrock & 0x7FFF_FFFF) as i32
 }
 
+/// The picture and the details last sent for a map.
+type SentMap = (Arc<MapImage>, u64);
+
 #[derive(Default)]
 pub struct MapSync {
-    sent: HashMap<i64, Arc<MapImage>>,
+    sent: HashMap<i64, SentMap>,
 }
 
 impl MapSync {
-    pub fn poll(&mut self, bot: &Bot) -> Vec<Outgoing> {
+    pub fn poll(&mut self, bot: &Bot, details: &Details) -> Vec<Outgoing> {
         let state = bot.state();
         let held = state.inventory.iter().map(|(_, _, s)| s).chain([state.inventory.cursor()]).filter_map(|s| s.map_id());
         let mut out = Vec::new();
         for id in held {
             let Some(image) = state.maps.get(id) else { continue };
-            if self.sent.get(&id).is_some_and(|sent| Arc::ptr_eq(sent, image)) {
+            let detail = details.get(id);
+            if self.sent.get(&id).is_some_and(|(sent, revision)| Arc::ptr_eq(sent, image) && *revision == detail.revision) {
                 continue;
             }
-            self.sent.insert(id, image.clone());
-            out.extend(item_data_frame(id, image).map(Outgoing::Frame));
+            self.sent.insert(id, (image.clone(), detail.revision));
+            out.extend(item_data_frame(id, image, &detail).map(Outgoing::Frame));
         }
         out
     }
 }
 
 /// Vanilla's `ClientboundMapItemDataPacket` (javap 26.3): map id VarInt, scale byte, locked bool, optional
-/// decoration list, optional patch (four unsigned bytes, VarInt-prefixed colours; a lone zero byte for none).
-fn item_data_frame(bedrock_id: i64, image: &MapImage) -> io::Result<Vec<u8>> {
+/// decoration list (type, x, y, rotation, optional name component), optional patch (four unsigned bytes,
+/// VarInt-prefixed colours; a lone zero byte for none).
+fn item_data_frame(bedrock_id: i64, image: &MapImage, detail: &Detail) -> io::Result<Vec<u8>> {
     let mut buf = Vec::new();
     MAP_ITEM_DATA_ID.azalea_write_var(&mut buf)?;
     (java_id(bedrock_id) as u32).azalea_write_var(&mut buf)?;
-    buf.extend([0, 0]);
-    let markers: Vec<_> = image.markers.iter().filter_map(|m| Some((decoration(m.kind)?, m))).collect();
+    buf.extend([detail.scale, u8::from(detail.locked)]);
+    let markers: Vec<_> =
+        image.markers.iter().enumerate().filter_map(|(i, m)| Some((decoration(m.kind)?, m, detail.labels.get(i).filter(|l| !l.is_empty())))).collect();
     buf.push(1);
     (markers.len() as u32).azalea_write_var(&mut buf)?;
-    for (kind, m) in markers {
+    for (kind, m, label) in markers {
         kind.azalea_write_var(&mut buf)?;
-        buf.extend([m.offset[0] as u8, m.offset[1] as u8, m.rotation & 15, 0]);
+        buf.extend([m.offset[0] as u8, m.offset[1] as u8, m.rotation & 15]);
+        match label {
+            Some(label) => {
+                buf.push(1);
+                chat::coloured(label).azalea_write(&mut buf)?;
+            }
+            None => buf.push(0),
+        }
     }
     buf.extend([MAP_SIZE as u8, MAP_SIZE as u8, 0, 0]);
     let colours = palette::quantize(&image.rgba);
@@ -117,12 +134,27 @@ mod tests {
     #[test]
     fn frame_layout_is_vanillas() {
         let marker = MapMarker { offset: [-10, 20], rotation: 17, kind: Bedrock::MarkerWhite };
-        let frame = item_data_frame(5, &image(vec![marker])).unwrap();
+        let frame = item_data_frame(5, &image(vec![marker]), &Detail::default()).unwrap();
         assert_eq!(frame[..9], [52, 5, 0, 0, 1, 1, 0, 246, 20]);
         assert_eq!(frame[9..14], [1, 0, 128, 128, 0]);
         assert_eq!(frame[14], 0, "start y");
         assert_eq!(frame[15..18], [0x80, 0x80, 1], "VarInt 16384");
         assert_eq!(frame.len(), 18 + MAP_SIZE * MAP_SIZE);
+    }
+
+    #[test]
+    fn scale_lock_and_labels_are_written() {
+        let markers = vec![
+            MapMarker { offset: [0, 0], rotation: 0, kind: Bedrock::NoDraw },
+            MapMarker { offset: [1, 2], rotation: 0, kind: Bedrock::MarkerWhite },
+            MapMarker { offset: [3, 4], rotation: 0, kind: Bedrock::MarkerGreen },
+        ];
+        let detail = Detail { scale: 3, locked: true, labels: vec!["x".into(), "Home".into(), String::new()], revision: 1 };
+        let frame = item_data_frame(5, &image(markers), &detail).unwrap();
+        assert_eq!(frame[..6], [52, 5, 3, 1, 1, 2], "scale, locked, present, two drawn markers (the NoDraw one is dropped)");
+        assert_eq!(frame[6..10], [0, 1, 2, 0], "type, x, y, rotation of the named marker");
+        assert_eq!(frame[10], 1, "a name follows");
+        assert!(frame.windows(4).any(|w| w == b"Home"), "the label is in the component");
     }
 
     #[test]
