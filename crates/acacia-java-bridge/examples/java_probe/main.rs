@@ -10,10 +10,8 @@ use std::{collections::BTreeMap, io::Cursor, net::SocketAddr, time::Duration};
 
 use anyhow::{Context, bail};
 use azalea_protocol::{
-    connect::Connection,
     packets::{
-        ClientIntention, PROTOCOL_VERSION, ProtocolPacket,
-        config::{ClientboundConfigPacket, s_finish_configuration::ServerboundFinishConfiguration, s_select_known_packs::ServerboundSelectKnownPacks},
+        ProtocolPacket,
         game::{
             ClientboundGamePacket, c_game_event::EventType, s_accept_teleportation::ServerboundAcceptTeleportation,
             s_attack::ServerboundAttack, s_chat_command::ServerboundChatCommand,
@@ -27,16 +25,14 @@ use azalea_protocol::{
             s_select_trade::ServerboundSelectTrade, s_set_beacon::ServerboundSetBeacon,
             s_use_item_on::{BlockHit, ServerboundUseItemOn},
         },
-        handshake::s_intention::ServerboundIntention,
-        login::{ClientboundLoginPacket, s_hello::ServerboundHello, s_login_acknowledged::ServerboundLoginAcknowledged},
     },
 };
 use azalea_buf::UnsizedByteArray;
 use azalea_core::{delta::LpVec3, direction::Direction, position::{BlockPos, Vec3}};
 use azalea_entity::LookDirection;
 use azalea_protocol::common::movements::MoveFlags;
-use uuid::Uuid;
 
+mod join;
 mod loading;
 mod report;
 mod ride;
@@ -54,41 +50,7 @@ async fn main() -> anyhow::Result<()> {
     let answer_forms = scenario.as_deref() == Some("form");
     let script: Script = script(scenario.as_deref());
 
-    let mut conn = Connection::new(&addr).await?;
-    conn.write(ServerboundIntention {
-        protocol_version: PROTOCOL_VERSION,
-        hostname: addr.ip().to_string(),
-        port: addr.port(),
-        intention: ClientIntention::Login,
-    })
-    .await?;
-    let mut conn = conn.login();
-    conn.write(ServerboundHello { name: "probe".into(), profile_id: Uuid::nil() }).await?;
-    loop {
-        match conn.read().await? {
-            ClientboundLoginPacket::LoginCompression(p) => conn.set_compression_threshold(p.compression_threshold),
-            ClientboundLoginPacket::LoginFinished(_) => break,
-            other => bail!("login: {other:?}"),
-        }
-    }
-    conn.write(ServerboundLoginAcknowledged).await?;
-    let mut conn = conn.config();
-    let mut config = BTreeMap::<&str, u32>::new();
-    loop {
-        let packet = conn.read().await?;
-        *config.entry(packet.name()).or_default() += 1;
-        match packet {
-            ClientboundConfigPacket::SelectKnownPacks(p) => {
-                conn.write(ServerboundSelectKnownPacks { known_packs: p.known_packs }).await?;
-            }
-            ClientboundConfigPacket::FinishConfiguration(_) => break,
-            _ => {}
-        }
-    }
-    conn.write(ServerboundFinishConfiguration).await?;
-    println!("config: {config:?}");
-
-    let mut conn = conn.game();
+    let mut conn = join::join(&addr).await?;
     let mut play = BTreeMap::<String, u32>::new();
     let mut sizes = BTreeMap::<String, usize>::new();
     let mut reported = (play.clone(), sizes.clone());
