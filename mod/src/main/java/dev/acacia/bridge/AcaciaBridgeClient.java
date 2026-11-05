@@ -21,6 +21,7 @@ public final class AcaciaBridgeClient implements ClientModInitializer {
 
 	@Override
 	public void onInitializeClient() {
+		BridgeLink.register();
 		FormPayload.register();
 		ScreenEvents.AFTER_INIT.register((client, screen, width, height) -> {
 			if (screen instanceof JoinMultiplayerScreen) {

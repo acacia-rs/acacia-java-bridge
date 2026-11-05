@@ -98,12 +98,12 @@ fn simple_items(buttons: &[Button], elements: &[Element], positions: &[usize]) -
     items
 }
 
-/// The mod feeds non-URL images to `Identifier.withDefaultNamespace`, which throws (a render crash) outside this alphabet.
+/// Only plain resource paths reach the mod: it feeds them to `Identifier.withDefaultNamespace`, which throws (a render
+/// crash) outside this alphabet. URLs are dropped on purpose: nothing on the Java side fetches them (docs/DESIGN.md, Security).
 fn safe_image(image: Option<&str>) -> Option<&str> {
     let image = image?;
-    let is_url = image.starts_with("http://") || image.starts_with("https://");
     let is_path = !image.contains("..") && image.chars().all(|c| matches!(c, 'a'..='z' | '0'..='9' | '/' | '_' | '-' | '.'));
-    (is_url || is_path).then_some(image)
+    is_path.then_some(image)
 }
 
 fn element(e: &Element) -> Value {
@@ -205,7 +205,8 @@ mod tests {
     #[test]
     fn only_urls_and_plain_resource_paths_reach_the_mod() {
         assert_eq!(safe_image(Some("textures/items/apple")), Some("textures/items/apple"));
-        assert_eq!(safe_image(Some("https://x.example/a.png")), Some("https://x.example/a.png"));
+        assert_eq!(safe_image(Some("https://x.example/a.png")), None);
+        assert_eq!(safe_image(Some("http://127.0.0.1:8080/x")), None);
         assert_eq!(safe_image(Some("textures/Items/Apple")), None);
         assert_eq!(safe_image(Some("textures/../../x")), None);
         assert_eq!(safe_image(Some("file:///etc/passwd")), None);

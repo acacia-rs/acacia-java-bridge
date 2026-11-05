@@ -3,6 +3,7 @@
 use std::{collections::BTreeMap, net::SocketAddr};
 
 use anyhow::bail;
+use azalea_buf::UnsizedByteArray;
 use azalea_protocol::{
     connect::Connection,
     packets::{
@@ -10,7 +11,7 @@ use azalea_protocol::{
         config::{ClientboundConfigPacket, s_finish_configuration::ServerboundFinishConfiguration, s_select_known_packs::ServerboundSelectKnownPacks},
         game::{ClientboundGamePacket, ServerboundGamePacket},
         handshake::s_intention::ServerboundIntention,
-        login::{ClientboundLoginPacket, s_hello::ServerboundHello, s_login_acknowledged::ServerboundLoginAcknowledged},
+        login::{ClientboundLoginPacket, s_custom_query_answer::ServerboundCustomQueryAnswer, s_hello::ServerboundHello, s_login_acknowledged::ServerboundLoginAcknowledged},
     },
 };
 use uuid::Uuid;
@@ -29,6 +30,10 @@ pub async fn join(addr: &SocketAddr) -> anyhow::Result<Connection<ClientboundGam
     loop {
         match conn.read().await? {
             ClientboundLoginPacket::LoginCompression(p) => conn.set_compression_threshold(p.compression_threshold),
+            ClientboundLoginPacket::CustomQuery(q) => {
+                let token = std::env::var("ACACIA_BRIDGE_TOKEN")?.into_bytes();
+                conn.write(ServerboundCustomQueryAnswer { transaction_id: q.transaction_id, data: Some(UnsizedByteArray(token)) }).await?;
+            }
             ClientboundLoginPacket::LoginFinished(_) => break,
             other => bail!("login: {other:?}"),
         }

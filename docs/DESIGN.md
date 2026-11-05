@@ -33,7 +33,7 @@ Java 26.3 client ──Java protocol 777 (127.0.0.1:<port>)──► bridge (Rus
   the client to it. Exits when the Java connection closes. `--sign-in <id> --tokens <dir>` only signs in (the
   mod's "Add Account") and exits.
 - stdout events (the mod's only interface): `device_code` {url, code, expires_in}, `signed_in` {name, xuid},
-  `listening` {port}, `error` {message}. A join signs in first when the account's tokens are missing or can no
+  `listening` {port}, `error` {message}. The environment carries `ACACIA_BRIDGE_TOKEN` (Security). A join signs in first when the account's tokens are missing or can no
   longer be refreshed.
 - Tokens live in acacia-auth's `FileTokenCache` at `config/acacia_bridge/tokens/<id>.json`; account ids are
   UUIDs, the gamertag is kept in `config/acacia_bridge.properties` and refreshed on each sign-in.
@@ -76,7 +76,7 @@ Java 26.3 client ──Java protocol 777 (127.0.0.1:<port>)──► bridge (Rus
 
 ## Java side (protocol 777)
 
-- States: handshake → login (offline mode, no encryption, compression on) → configuration → play.
+- States: handshake → login (offline mode, no encryption, compression on, token query before `LoginFinished`) → configuration → play.
 - Configuration: offer known pack `minecraft:core` 26.3, then replay `data/config.bin`: a vanilla 26.3 server's
   registries (ids only), tags and features, recorded by `examples/record_config.rs`. Network ids of registry
   entries (dimension type, biomes) are looked up in that recording.
@@ -101,6 +101,30 @@ Java 26.3 client ──Java protocol 777 (127.0.0.1:<port>)──► bridge (Rus
 One module per concern, each Bedrock → Java and Java → Bedrock: `chunks`, `entities`, `players`, `chat`,
 `blocks` (break/place), `inventory` (hotbar first), `movement`. Each owns its id tables and state.
 
+## Security
+
+Threat model and findings: docs/SECURITY_REVIEW.md. The mechanisms:
+
+- Login token. The mod makes 128 random bits per bridge run (`BridgeLink.begin`) and gives them to the child as
+  `ACACIA_BRIDGE_TOKEN` (never argv). A join refuses to start without it (`Args::parse`). After Hello the bridge sends
+  login query 1 `acacia_bridge:auth` whose data is the skin server's port as decimal text; the mod answers with the token
+  and the bridge compares it in constant time (`java/auth.rs`). A missing, wrong or late answer drops that connection and
+  the listener keeps waiting; the first valid login wins and the listener is then closed (`java::serve`). Status pings
+  stay open. A vanilla client does not answer the query, so it cannot log in.
+- Bridge session = `BridgeLink`. The mod answers the query only with a live session's token after `listening`
+  (or, for a bridge started by hand as `tools/client-shot.sh` does, when `ACACIA_BRIDGE_TOKEN` is in the client's
+  environment: a development path). The answer stores the skin port; every disconnect and `BridgeSession.stop()` clears
+  it. Forms (`FormPayload`) and the skin exemption (`BridgeSkins`) work only while it is set.
+- Skins: URL must be `http://127.0.0.1:<that skin port>/acacia-skin/<16 hex>.png`; the profile needs exactly one
+  `textures` property, unsigned. The skin server checks `Host`.
+- The mod makes no HTTP requests for form images. Bridge to Bedrock server traffic is the only network use.
+- `config/acacia_bridge/tokens` is created `rwx------` (`BridgeConfig.securedTokensDir`) and tightened if it exists.
+- Installer: without the baked `bridge.sha256` the dev path is used only in a Fabric development environment, else it
+  throws; downloads stop at 200 MiB or 10 minutes, with connect and response-header timeouts.
+- Tests: `java/auth.rs` (token compare), `java/login.rs` (wrong tokens dropped, first right one wins), `forms.rs`
+  (`safe_image`), `skins/server.rs` (Host). The Java side has no unit test setup; it is checked with
+  `tools/qa-shots.sh forms skins`.
+
 ## Forms
 
 Bedrock server forms (simple, modal, custom) show as a mod screen (`mod/.../forms/FormScreen`) over the plugin
@@ -115,12 +139,15 @@ channel `acacia_bridge:form`; `forms.rs` is the bridge end. The payload is one U
   element, in order: string, bool, number, option index) or `{"id", "close": true}` (Esc, or another screen taking
   over). The bridge types `values` by the form's defaults and answers with `Bot::answer_form_now`: no reading delay,
   the player's own.
-- Forms already open when play starts are sent first. A vanilla client without the mod ignores the channel.
+- Forms already open when play starts are sent first. The mod acts on the channel only while connected to its own
+  bridge (`BridgeLink.connected()`, see Security): a payload from any other server is dropped, and replies are
+  not sent elsewhere. A vanilla client without the mod cannot join the bridge at all (login token, see Security).
 - A form shown while another is open replaces it (the old one is closed).
-- Button images (`FormImages`): acacia passes on only the image `data`, so the kind comes from the prefix. `http(s)://`
-  is fetched off-thread (PNG, JPEG or GIF, 2 MiB cap, cached per URL) with a grey square until it arrives or if it
-  fails; anything else is a Bedrock texture path mapped to the Java resource of the same name
-  (`textures/items/x` → `textures/item/x.png`, `textures/blocks/` → `textures/block/`), grey square if Java has none.
+- Button images (`FormImages`): only a Bedrock texture path is shown, mapped to the Java resource of the same name
+  (`textures/items/x` -> `textures/item/x.png`, `textures/blocks/` -> `textures/block/`), grey square if Java has
+  none. `forms.rs` `safe_image` drops everything else, so `http(s)://` button images are NOT fetched (nothing on the
+  Java side makes network requests for a form; a bridge-side fetcher with SSRF limits would need an HTTP and image
+  decoder dependency and was left out). Textures are released when the form screen closes.
   The render thread never waits. Image buttons are 28 px high.
 - Scroll bar (`FormScrollBar`): shown when the form is taller than the screen; wheel, click on the track and drag.
 - Test: `POOL=tools/bds-forms.sh PROBE_ARGS=form tools/smoke.sh` (BDS with a form pack; BDS logs `FORMTEST ...`
@@ -414,8 +441,8 @@ the server. The bridge adds only the Java side:
    skin and the red cape. Not verified live: slim arms, persona/custom geometry fallback and HD downscaling (unit
    tests only; no Bedrock bot with such a skin; acacia's `Skin` has no way to send arbitrary geometry here).
    Debug aid: `RUST_LOG=acacia_java_bridge::skins=debug` logs each hosted skin and each request.
-   The mixin also names a residual: a Java server could send a bridge-shaped unsigned property and skip the
-   signature rule for that profile, but the texture URL is loopback and only the bridge's registered files exist.
+   The exemption is pinned (Security): only while connected to the bridge, only the skin server's own port, and only for
+   a profile with exactly one unsigned `textures` property.
    Chunk data (`chunks/`): a changed column is diffed against what the client
    holds (`diff.rs`) and sent as block update / section blocks update; neighbours get fixup edits as block updates
    and a `light_update` for the sections whose light hash changed; a full column goes out only when new, or when

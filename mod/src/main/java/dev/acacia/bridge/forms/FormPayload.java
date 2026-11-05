@@ -5,6 +5,7 @@ import java.nio.charset.StandardCharsets;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import dev.acacia.bridge.AcaciaBridgeClient;
+import dev.acacia.bridge.BridgeLink;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
 import net.minecraft.client.Minecraft;
@@ -27,10 +28,16 @@ public record FormPayload(String json) implements CustomPacketPayload {
 	}
 
 	static void send(JsonObject reply) {
-		ClientPlayNetworking.send(new FormPayload(reply.toString()));
+		if (BridgeLink.connected()) {
+			ClientPlayNetworking.send(new FormPayload(reply.toString()));
+		}
 	}
 
+	/** Forms come from the bridge only: any other server's payload on this channel is dropped. */
 	private static void handle(Minecraft client, FormPayload payload) {
+		if (!BridgeLink.connected()) {
+			return;
+		}
 		JsonObject form = JsonParser.parseString(payload.json).getAsJsonObject();
 		switch (form.get("op").getAsString()) {
 			case "open" -> client.gui.setScreen(new FormScreen(form));

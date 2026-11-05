@@ -29,12 +29,14 @@ public final class BridgeProcess {
 		this.clientThread = clientThread;
 	}
 
-	public static BridgeProcess start(Path binary, List<String> args, BridgeEvents events, Executor clientThread) throws IOException {
+	public static BridgeProcess start(Path binary, List<String> args, String token, BridgeEvents events, Executor clientThread) throws IOException {
 		List<String> command = new ArrayList<>();
 		command.add(binary.toString());
 		command.addAll(args);
 		AcaciaBridgeClient.LOGGER.info("Starting bridge: {}", String.join(" ", command));
-		Process process = new ProcessBuilder(command).start();
+		ProcessBuilder builder = new ProcessBuilder(command);
+		builder.environment().put(BridgeLink.TOKEN_ENV, token);
+		Process process = builder.start();
 		BridgeProcess bridge = new BridgeProcess(process, events, clientThread);
 		bridge.readLines(process.getInputStream(), "stdout", bridge::handleStdout);
 		bridge.readLines(process.getErrorStream(), "stderr", line -> AcaciaBridgeClient.LOGGER.info("[bridge] {}", line));

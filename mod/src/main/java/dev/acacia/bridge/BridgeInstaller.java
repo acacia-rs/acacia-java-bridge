@@ -4,10 +4,13 @@ import java.io.BufferedReader;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.InputStreamReader;
+import java.io.OutputStream;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.time.Duration;
+import java.time.Instant;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -31,6 +34,9 @@ public final class BridgeInstaller {
 	private static final String RELEASES = "https://github.com/acacia-rs/acacia-java-bridge/releases/download/v";
 	private static final String HASHES = "/assets/" + AcaciaBridgeClient.MOD_ID + "/bridge.sha256";
 
+	private static final long MAX_BYTES = 200L << 20;
+	private static final Duration MAX_DOWNLOAD = Duration.ofMinutes(10);
+
 	private BridgeInstaller() {}
 
 	/** The binary to run, downloading it first when needed. Blocking: call it off the client thread. */
@@ -41,7 +47,9 @@ public final class BridgeInstaller {
 		}
 		Map<String, String> hashes = bakedHashes();
 		if (hashes.isEmpty()) {
-			// a dev build: no release to download from
+			if (!FabricLoader.getInstance().isDevelopmentEnvironment()) {
+				throw new IOException("This build carries no bridge checksum and is not a development run; refusing to run an unverified binary");
+			}
 			return config.devPath();
 		}
 		String asset = assetName();
@@ -62,16 +70,23 @@ public final class BridgeInstaller {
 	private static void download(URI uri, Path target, String expected) throws IOException {
 		Files.createDirectories(target.getParent());
 		Path partial = target.resolveSibling(target.getFileName() + ".part");
-		HttpClient http = HttpClient.newBuilder().followRedirects(HttpClient.Redirect.NORMAL).build();
+		HttpClient http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(15)).followRedirects(HttpClient.Redirect.NORMAL).build();
 		AcaciaBridgeClient.LOGGER.info("Downloading bridge from {}", uri);
 		try {
-			HttpResponse<Path> response = http.send(HttpRequest.newBuilder(uri).build(), HttpResponse.BodyHandlers.ofFile(partial));
-			if (response.statusCode() != 200) {
-				throw new IOException("Downloading " + uri + ": HTTP " + response.statusCode());
+			HttpResponse<InputStream> response = http.send(HttpRequest.newBuilder(uri).timeout(Duration.ofSeconds(30)).build(), HttpResponse.BodyHandlers.ofInputStream());
+			try (InputStream body = response.body()) {
+				if (response.statusCode() != 200) {
+					throw new IOException("Downloading " + uri + ": HTTP " + response.statusCode());
+				}
+				copyCapped(body, partial);
 			}
 		} catch (InterruptedException e) {
+			Files.deleteIfExists(partial);
 			Thread.currentThread().interrupt();
 			throw new IOException("Download interrupted", e);
+		} catch (IOException e) {
+			Files.deleteIfExists(partial);
+			throw e;
 		}
 		String actual = sha256(partial);
 		if (!expected.equals(actual)) {
@@ -81,6 +96,22 @@ public final class BridgeInstaller {
 		Files.move(partial, target, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
 		if (!target.toFile().setExecutable(true)) {
 			throw new IOException("Could not make " + target + " executable");
+		}
+	}
+
+	/** Writes at most {@link #MAX_BYTES} and gives up after {@link #MAX_DOWNLOAD}: a stalled or endless response must not wedge the screen or fill the disk. */
+	private static void copyCapped(InputStream in, Path file) throws IOException {
+		Instant deadline = Instant.now().plus(MAX_DOWNLOAD);
+		long total = 0;
+		try (OutputStream out = Files.newOutputStream(file)) {
+			byte[] buffer = new byte[1 << 16];
+			for (int n; (n = in.read(buffer)) > 0; ) {
+				total += n;
+				if (total > MAX_BYTES || Instant.now().isAfter(deadline)) {
+					throw new IOException("The bridge download is too large or too slow");
+				}
+				out.write(buffer, 0, n);
+			}
 		}
 	}
 

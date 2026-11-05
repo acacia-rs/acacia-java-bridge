@@ -38,12 +38,12 @@ use anyhow::Context;
 use tokio::net::TcpListener;
 
 pub async fn run(args: Args) -> anyhow::Result<()> {
-    let (server, login, listen) = match args {
+    let (server, login, listen, token) = match args {
         Args::SignIn(account) => return account::sign_in_only(&account).await,
-        Args::Join { server, login, listen } => (server, login, listen),
+        Args::Join { server, login, listen, token } => (server, login, listen, token),
     };
     let bot = bedrock::connect(&server, &login).await?;
     let listener = TcpListener::bind(listen).await.context("binding the Java listener")?;
     events::listening(listener.local_addr()?.port());
-    java::serve(&listener, bot).await
+    java::serve(listener, token, bot).await
 }

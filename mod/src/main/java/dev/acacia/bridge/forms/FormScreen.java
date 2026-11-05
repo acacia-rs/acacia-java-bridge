@@ -173,6 +173,7 @@ final class FormScreen extends Screen {
 	/** Esc, or any other screen taking over: the X button. */
 	@Override
 	public void removed() {
+		FormImages.release();
 		if (!answered) {
 			answered = true;
 			JsonObject reply = new JsonObject();

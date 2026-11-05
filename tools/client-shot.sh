@@ -6,6 +6,7 @@
 # (then use shot=<png> steps; CONSOLE_STEPS runs from the same moment; the final shot is still taken).
 # Build the bridge first (tools/smoke.sh builds it). Heavy: takes HEAVY_LOCK for the whole run.
 R=$(cd "$(dirname "$0")/.." && pwd)
+export ACACIA_BRIDGE_TOKEN=$(head -c16 /dev/urandom | od -An -tx1 | tr -d " \n")  # the login token both the bridge and the client read
 POOL=${POOL:-/srv/agents/work/acacia/acacia/tools/bds-pool.sh}
 exec flock -o "${HEAVY_LOCK:-/tmp/acacia-java-bridge-heavy.lock}" bash "$POOL" run bash -c '
   repo=$1 shot=$2 wait=$3 out=$(mktemp)

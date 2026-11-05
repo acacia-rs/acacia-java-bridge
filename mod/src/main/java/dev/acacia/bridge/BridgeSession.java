@@ -54,12 +54,17 @@ public final class BridgeSession implements BridgeEvents {
 	}
 
 	private static List<String> tokenArgs(String flag, String accountId) {
-		return List.of(flag, accountId, "--tokens", BridgeConfig.tokensDir().toString());
+		try {
+			return List.of(flag, accountId, "--tokens", BridgeConfig.securedTokensDir().toString());
+		} catch (IOException e) {
+			throw new UncheckedIOException(e);
+		}
 	}
 
 	/** Kills any running bridge, shows this one's status screen, then finds (or downloads) the binary and starts it. */
 	private static void start(BridgeSession session, List<String> args) {
 		stop();
+		String token = BridgeLink.begin();
 		current = session;
 		session.client.gui.setScreen(session.status);
 		BridgeConfig config = BridgeConfig.load();
@@ -80,7 +85,7 @@ public final class BridgeSession implements BridgeEvents {
 				return;
 			}
 			try {
-				session.process = BridgeProcess.start(binary, args, session, session.client);
+				session.process = BridgeProcess.start(binary, args, token, session, session.client);
 			} catch (IOException e) {
 				AcaciaBridgeClient.LOGGER.error("Could not start bridge at {}", binary, e);
 				session.fail(Component.translatable(AcaciaBridgeClient.MOD_ID + ".error.spawn", binary.toString(), e.getMessage()));
@@ -90,6 +95,7 @@ public final class BridgeSession implements BridgeEvents {
 
 	/** Kills the running bridge, if any. Safe from any thread and when nothing runs. */
 	public static synchronized void stop() {
+		BridgeLink.clear();
 		BridgeSession session = current;
 		current = null;
 		if (session != null && session.process != null) {
@@ -112,6 +118,7 @@ public final class BridgeSession implements BridgeEvents {
 		if (current != this || failed) {
 			return;
 		}
+		BridgeLink.listening(port);
 		ServerData data = new ServerData("Bedrock " + server, "127.0.0.1:" + port, ServerData.Type.OTHER);
 		ConnectScreen.startConnecting(parent, client, new ServerAddress("127.0.0.1", port), data, false, null);
 	}

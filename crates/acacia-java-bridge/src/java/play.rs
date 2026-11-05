@@ -42,7 +42,7 @@ const KEEP_ALIVE: Duration = Duration::from_secs(10);
 /// One Bedrock tick: entity moves are forwarded no coarser than the server sends them.
 const SYNC_POLL: Duration = Duration::from_millis(50);
 
-pub async fn play(conn: GameConn, profile: GameProfile, mut bot: Bot, registries: &Registries) -> anyhow::Result<()> {
+pub async fn play(conn: GameConn, profile: GameProfile, mut bot: Bot, registries: &Registries, skins: SkinHost) -> anyhow::Result<()> {
     let (mut inbox, outbox, writing) = io::split(conn);
     let send = |packet: Outgoing| outbox.send(packet).map_err(|_| anyhow!("the Java connection closed"));
     send(Outgoing::Frame(login(&bot, registries)?.frame()?))?;
@@ -59,7 +59,7 @@ pub async fn play(conn: GameConn, profile: GameProfile, mut bot: Bot, registries
 
     let mut level_dimension = bot.state().player.dimension;
     let mut chunks = chunks::spawn(registries, outbox.clone())?;
-    let mut players = PlayerListSync::new(&profile, SkinHost::start().await.context("starting the skin server")?);
+    let mut players = PlayerListSync::new(&profile, skins);
     let mut effects = Effects::default();
     let mut status = Tracker::new(&bot);
     let mut sync = tokio::time::interval(SYNC_POLL);

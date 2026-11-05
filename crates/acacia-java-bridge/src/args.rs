@@ -2,10 +2,12 @@ use std::{net::SocketAddr, path::PathBuf};
 
 use anyhow::{Context, bail};
 
+use crate::java::auth::Token;
+
 /// `--server <host:port> (--offline <name> | --account <id> --tokens <dir>) [--listen <addr>]` joins;
-/// `--sign-in <id> --tokens <dir>` only signs the account in (the mod's "add account").
+/// a join needs the login token in the environment (java/auth.rs); `--sign-in <id> --tokens <dir>` only signs the account in (the mod's "add account").
 pub enum Args {
-    Join { server: String, login: Login, listen: SocketAddr },
+    Join { server: String, login: Login, listen: SocketAddr, token: Token },
     SignIn(AccountRef),
 }
 
@@ -52,6 +54,7 @@ impl Args {
             server: server.context("--server is required")?,
             login,
             listen: listen.parse().context("--listen")?,
+            token: Token::from_env()?,
         })
     }
 }

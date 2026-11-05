@@ -5,6 +5,7 @@ import java.io.Reader;
 import java.io.Writer;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.attribute.PosixFilePermissions;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -65,6 +66,21 @@ public final class BridgeConfig {
 	/** Refresh tokens: one file per account, written by the bridge. */
 	public static Path tokensDir() {
 		return dataDir().resolve("tokens");
+	}
+
+	/** {@link #tokensDir()} made owner-only (`rwx------`), an existing one tightened: that protects the files the bridge writes inside. */
+	public static Path securedTokensDir() throws IOException {
+		Path dir = tokensDir();
+		Files.createDirectories(dir.getParent());
+		try {
+			if (!Files.isDirectory(dir)) {
+				Files.createDirectory(dir, PosixFilePermissions.asFileAttribute(PosixFilePermissions.fromString("rwx------")));
+			}
+			Files.setPosixFilePermissions(dir, PosixFilePermissions.fromString("rwx------"));
+		} catch (UnsupportedOperationException e) {
+			Files.createDirectories(dir);
+		}
+		return dir;
 	}
 
 	public String address() {

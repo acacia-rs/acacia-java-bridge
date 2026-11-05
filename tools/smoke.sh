@@ -14,6 +14,7 @@ grep -E "error|warning|Finished" "$log" | cut -c1-300 | head -30
 [ $status = 0 ] || exit 1
 [ -z "$TIMES" ] || phase build "$t0"
 export TIMES T0=$(now)
+export ACACIA_BRIDGE_TOKEN=$(head -c16 /dev/urandom | od -An -tx1 | tr -d " \n")  # the login token both the bridge and the client read
 POOL=${POOL:-/srv/agents/work/acacia/acacia/tools/bds-pool.sh}
 exec bash "$POOL" run bash -c '
   repo=$1 seconds=$2 out=$(mktemp)

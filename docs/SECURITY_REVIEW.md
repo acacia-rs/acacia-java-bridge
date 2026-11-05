@@ -14,16 +14,16 @@ pages in the user's browser are also considered.
 
 | # | Severity | Finding | Status |
 |---|----------|---------|--------|
-| 1 | High | Forms channel and button-image fetch are open to any server and any URL (SSRF, memory DoS, IP leak) | open (Java) |
-| 2 | Medium | Skin exemption is global and not pinned to the bridge's port: any Java server can make the client GET any `127.0.0.1:<port>/acacia-skin/<hex>.png` | open (Java) |
-| 3 | Medium | Java listener has no authentication; any local process or user can take the Bedrock session | open |
+| 1 | High | Forms channel and button-image fetch are open to any server and any URL (SSRF, memory DoS, IP leak) | fixed: remote images dropped, receiver gated to the bridge session |
+| 2 | Medium | Skin exemption is global and not pinned to the bridge's port: any Java server can make the client GET any `127.0.0.1:<port>/acacia-skin/<hex>.png` | fixed: pinned to the bridge's skin port, bridge session only |
+| 3 | Medium | Java listener has no authentication; any local process or user can take the Bedrock session | fixed: per-run token in a login query, first valid login wins |
 | 4 | Medium | One stray connection or malformed handshake ended the whole bridge (web-page-triggerable) | fixed |
-| 5 | Low | Form image path from the Bedrock server crashes the client render (`Identifier` exception) | fixed (bridge side) |
+| 5 | Low | Form image path from the Bedrock server crashes the client render (`Identifier` exception) | fixed (bridge and mod) |
 | 6 | Low | Bedrock player name with astral characters gets the Java client disconnected | fixed |
 | 7 | Low | Skin server did not check `Host` (DNS rebinding hardening) | fixed |
-| 8 | Low | Token files written with default permissions | open (needs acacia-auth) |
-| 9 | Low | Installer: fail-open to a dev path when `bridge.sha256` is missing; no download size or time cap | open |
-| 10 | Low | Only the first `textures` property is inspected by `isBridgeProfile` | open |
+| 8 | Low | Token files written with default permissions | fixed in the mod (directory `rwx------`); files inside not 0600 upstream |
+| 9 | Low | Installer: fail-open to a dev path when `bridge.sha256` is missing; no download size or time cap | fixed |
+| 10 | Low | Only the first `textures` property is inspected by `isBridgeProfile` | fixed |
 | 11 | Info | Skin hash is a 64-bit non-cryptographic hash; store eviction vs. property cache mismatch | open |
 | 12 | Info | Things checked and found sound | n/a |
 
@@ -231,7 +231,31 @@ this is theoretical; make it robust by requiring exactly one `textures` property
 - Bridge stdout JSON parsing is defensive for non-JSON; a missing `port` field would throw in the reader thread
   only (the bridge is trusted).
 
-## Fixed on this branch
+## Status of the findings left open by the first review (branch `secfix`)
+
+Design: docs/DESIGN.md, Security. Proven = unit test and/or the real client (`tools/qa-shots.sh forms skins`).
+
+- 1 fixed. The mod fetches nothing for forms: `FormImages` only maps Bedrock texture paths to Java resources and
+  releases its textures when the form screen closes; the bridge drops `http(s)` images in `safe_image` (a bridge-side
+  fetcher was not added: it needs an HTTP client and image decoders, so URL button images are now not shown, a
+  feature loss). `FormPayload` ignores and does not send anything unless `BridgeLink.connected()`. Proven: `forms.rs`
+  `safe_image` test; real client forms run.
+- 2 fixed. The login query tells the mod the skin server port; `BridgeSkins` accepts only that port while connected, and
+  exactly one unsigned `textures` property (also closes 10). Proven: real client skins run (red cape on the
+  bridge's own port). Not unit tested: the Java side has no test harness, and a hostile-server run was not made.
+- 3 fixed. `ACACIA_BRIDGE_TOKEN` (128 bit, env, not argv) answered in login query `acacia_bridge:auth`; constant-time
+  compare; wrong or missing answers drop that connection only; the first valid login closes the listener. Proven:
+  `java/login.rs` test (no answer and wrong token dropped, listener survives, right token logs in) and `java/auth.rs`.
+  Not done: `SO_PEERCRED` uid check. Residual: status pings are unauthenticated; a bridge started by hand needs the
+  variable in the client's environment (dev path), which makes the mod answer on any loopback server.
+- 8 fixed in the mod: `securedTokensDir` creates or tightens the directory to `rwx------` before each launch.
+  Upstream file mode is still default (the directory protects them).
+- 9 fixed: no dev-path fallback outside a Fabric development environment; download capped at 200 MiB and 10 minutes,
+  15 s connect and 30 s header timeouts, partial file deleted on failure. `configuredPath()` unchanged (deliberate
+  override). Java side not unit tested.
+- 11 not changed (cosmetic).
+
+## Fixed on this branch (first review)
 
 - `java/login.rs`: per-connection timeout and non-fatal handshake/login errors (finding 4).
 - `skins/server.rs`: `Host` check plus tests (finding 7).

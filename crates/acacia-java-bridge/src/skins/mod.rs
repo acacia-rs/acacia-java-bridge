@@ -48,6 +48,10 @@ impl SkinHost {
         Ok(Self { port, files, built: Mutex::default() })
     }
 
+    pub fn port(&self) -> u16 {
+        self.port
+    }
+
     /// Hosts what Java can draw of `skin` and returns the profile property pointing at it, plus a hash that changes
     /// with the pictures. `None` when there is nothing (custom geometry without a cape, blank or odd-sized images):
     /// the client then draws the default skin for the UUID.

@@ -1,5 +1,6 @@
 //! The Java-protocol side: one client, handshake → login → configuration → play.
 
+pub mod auth;
 mod config;
 mod dimension;
 mod hand_frames;
@@ -15,18 +16,24 @@ mod serverbound;
 mod signed_chat;
 
 use acacia_bot::Bot;
+use anyhow::Context;
 use tokio::net::TcpListener;
 
-use crate::bedrock;
+use self::auth::Token;
 
-pub async fn serve(listener: &TcpListener, mut bot: Bot) -> anyhow::Result<()> {
+use crate::{bedrock, skins::SkinHost};
+
+/// Takes the listener so it closes after the first valid login: no second client can connect.
+pub async fn serve(listener: TcpListener, token: Token, mut bot: Bot) -> anyhow::Result<()> {
     let registries = recorded::Registries::load()?;
+    let skins = SkinHost::start().await.context("starting the skin server")?;
     let (conn, profile) = tokio::select! {
         joined = async {
-            let (conn, profile) = login::accept(listener).await?;
+            let (conn, profile) = login::accept(&listener, &token, skins.port()).await?;
             anyhow::Ok((config::configure(conn).await?, profile))
         } => joined?,
         lost = bedrock::keep_alive(&mut bot) => return Err(lost),
     };
-    play::play(conn, profile, bot, &registries).await
+    drop(listener);
+    play::play(conn, profile, bot, &registries, skins).await
 }
