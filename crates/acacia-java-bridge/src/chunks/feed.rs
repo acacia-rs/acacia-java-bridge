@@ -76,7 +76,7 @@ impl ChunkFeed {
         self.dirty.extend(self.watch.changed(bot));
 
         let center = {
-            let p = &bot.state().player.position;
+            let p = crate::ride::position(bot);
             ((p.x.floor() as i32) >> 4, (p.z.floor() as i32) >> 4)
         };
         let batch = nearest(&self.dirty, center, MAX_COLUMNS_PER_POLL);

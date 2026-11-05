@@ -12,11 +12,15 @@ const PLAYER_ACTION_ID: u32 = 41;
 const CHANGE_DESTROY_DIRECTION: u8 = 1;
 const STAB: u8 = 8;
 
+/// `play/serverbound` id of `move_vehicle`: vanilla ends it with an on-ground bool that azalea's struct lacks.
+const MOVE_VEHICLE_ID: u32 = 34;
+
 /// The frame azalea should decode, or `None` for one to skip: azalea's numbering fixed, chat reduced to its text.
 pub fn prepare(mut frame: Box<[u8]>) -> Option<Box<[u8]>> {
     if !keep(&mut frame) {
         return None;
     }
+    let frame = drop_vehicle_ground_flag(frame);
     match filter(&frame) {
         Chat::Untouched => Some(frame),
         Chat::Replace(plain) => Some(plain.into()),
@@ -25,6 +29,14 @@ pub fn prepare(mut frame: Box<[u8]>) -> Option<Box<[u8]>> {
             None
         }
     }
+}
+
+/// azalea reads `MoveVehicle` as position and rotation and fails on the byte left over (audit: docs/PROTOCOL_AUDIT.md).
+fn drop_vehicle_ground_flag(frame: Box<[u8]>) -> Box<[u8]> {
+    if u32::azalea_read_var(&mut Cursor::new(&*frame)).ok() != Some(MOVE_VEHICLE_ID) {
+        return frame;
+    }
+    frame[..frame.len() - 1].into()
 }
 
 /// Rewrites a `PlayerAction`'s action to azalea's numbering, which lacks vanilla's `CHANGE_DESTROY_DIRECTION` (1):
@@ -86,6 +98,24 @@ mod tests {
     fn actions_azalea_cannot_represent_are_dropped() {
         assert_eq!(decode(CHANGE_DESTROY_DIRECTION), None);
         assert_eq!(decode(STAB), None);
+    }
+
+    /// Vanilla 26.3 `ServerboundMoveVehiclePacket` (javap): Vec3 doubles, yRot and xRot floats, on-ground bool.
+    #[test]
+    fn move_vehicle_loses_its_ground_flag() {
+        let mut frame = vec![MOVE_VEHICLE_ID as u8];
+        for d in [1.5f64, 64.0, -2.25] {
+            frame.extend(d.to_be_bytes());
+        }
+        for f in [90.0f32, 0.0] {
+            frame.extend(f.to_be_bytes());
+        }
+        frame.push(1);
+        let frame = prepare(frame.into()).unwrap();
+        match deserialize_packet::<ServerboundGamePacket>(&mut Cursor::new(&frame[..])).unwrap() {
+            ServerboundGamePacket::MoveVehicle(p) => assert_eq!((p.pos.x, p.pos.y, p.pos.z, p.look_direction.y_rot()), (1.5, 64.0, -2.25, 90.0)),
+            other => panic!("{other:?}"),
+        }
     }
 
     #[test]

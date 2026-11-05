@@ -19,6 +19,7 @@ use azalea_protocol::packets::game::{
     c_hurt_animation::ClientboundHurtAnimation,
     c_set_entity_data::ClientboundSetEntityData,
     s_interact::InteractionHand,
+    s_player_action::Action as PlayerAction,
 };
 use std::collections::HashMap;
 
@@ -66,13 +67,24 @@ impl CombatSync {
                     bot.swing();
                 }
             }
+            // Bedrock uses only the held slot: the client's offhand attempt, made when the main hand passes, is dropped
+            ServerboundGamePacket::UseItem(p) => {
+                if p.hand == InteractionHand::MainHand {
+                    bot.use_item();
+                }
+            }
+            ServerboundGamePacket::PlayerAction(p) if p.action == PlayerAction::ReleaseUseItem => bot.release_item(),
             _ => return false,
         }
         true
     }
 
     fn click(&mut self, bot: &mut Bot, entities: &EntitySync, id: MinecraftEntityId, attack: bool) {
-        let Some(runtime_id) = entities.runtime_id(id) else { return };
+        let Some(runtime_id) = entities.runtime_id(id) else {
+            tracing::debug!(id = id.0, attack, "click on an entity the client was never sent");
+            return;
+        };
+        tracing::debug!(id = id.0, runtime_id, attack, "click from the client");
         self.last_click = Some(Instant::now());
         self.last_target = Some(runtime_id);
         if let Err(e) = bot.click_entity_aimed(runtime_id, attack) {

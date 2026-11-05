@@ -9,6 +9,7 @@ mod dims;
 mod ents;
 mod fx;
 mod paintings;
+mod rides;
 use containers::{ANVIL, CARTOGRAPHY, ENCHANT, GRIND, ITEMS, LOOM, RENAME, SMITH, STONECUT};
 use dims::{DIE, DIM, DIM_LOOP, END, END_EXIT, NETHER_SLOW};
 
@@ -101,6 +102,10 @@ pub fn script(name: Option<&str>) -> Script {
         Some("skulls") => ents::SKULLS,
         Some("hanging") => ents::HANGING,
         Some("chips") => ents::CHIPS,
+        Some("rideboat") => rides::BOAT,
+        Some("ridecart") => rides::CART,
+        Some("ridehorse") => rides::HORSE,
+        Some("ridepig") => rides::PIG,
         Some("mobs") => MOBS,
         Some("items") => ITEMS,
         Some("anvil") => ANVIL,

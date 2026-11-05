@@ -8,11 +8,12 @@ mod metadata;
 mod painting_sizes;
 mod paintings;
 mod variants;
+mod vehicle;
 mod villagers;
 #[cfg(test)]
 mod wire_tests;
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 use acacia_bot::{
     Bot,
@@ -31,7 +32,10 @@ use azalea_protocol::packets::game::{
 };
 use uuid::Uuid;
 
-pub use self::paintings::{PACKETS as PAINTING_PACKETS, is_painting_packet};
+pub use self::{
+    paintings::{PACKETS as PAINTING_PACKETS, is_painting_packet},
+    vehicle::{java_feet, java_yaw},
+};
 use self::{falling::FallingBlocks, paintings::Paintings, variants::Variants};
 use acacia_bot::proto::RawPacket;
 use azalea_registry::builtin::EntityKind;
@@ -64,6 +68,8 @@ pub struct EntitySync {
     paintings: Paintings,
     /// Java id by Bedrock unique id of the paintings sent.
     painted: HashMap<i64, MinecraftEntityId>,
+    /// Entities whose position the client works out itself (a vehicle it drives, riders): no position syncs.
+    held: HashSet<u64>,
 }
 
 impl EntitySync {
@@ -75,7 +81,12 @@ impl EntitySync {
             falling: FallingBlocks::default(),
             paintings: Paintings::new(registries),
             painted: HashMap::new(),
+            held: HashSet::new(),
         }
+    }
+
+    pub fn hold_positions(&mut self, held: HashSet<u64>) {
+        self.held = held;
     }
 
     /// Removes everything the client holds: a Respawn into the same dimension keeps the client's entities.
@@ -90,6 +101,11 @@ impl EntitySync {
 
     pub fn runtime_id(&self, id: MinecraftEntityId) -> Option<u64> {
         self.sent.iter().find(|(_, s)| s.id == id).map(|(runtime_id, _)| *runtime_id)
+    }
+
+    /// Whether the client has been sent an entity with this Java id.
+    pub fn contains(&self, id: MinecraftEntityId) -> bool {
+        self.sent.values().any(|s| s.id == id)
     }
 
     pub fn java_id(&self, runtime_id: u64) -> Option<MinecraftEntityId> {
@@ -109,7 +125,7 @@ impl EntitySync {
         for e in entities.iter() {
             match self.sent.get_mut(&e.runtime_id) {
                 Some(sent) => {
-                    moved(sent, e, &mut out);
+                    moved(sent, e, self.held.contains(&e.runtime_id), &mut out);
                     let data = metadata::of(e, bot, &self.variants);
                     let update = metadata::changed(&sent.data, &data);
                     sent.data = data;
@@ -183,7 +199,7 @@ impl EntitySync {
         };
         let id = MinecraftEntityId(self.next_id);
         self.next_id += 1;
-        let pos = e.feet();
+        let pos = java_feet(e);
         self.sent.insert(e.runtime_id, Sent { id, pos: pos.clone(), yaw: e.yaw, pitch: e.pitch, head_yaw: e.head_yaw, data: Vec::new(), equipment: Vec::new() });
         let data = if e.kind == "minecraft:falling_block" { self.falling.state(bot, e) } else { 0 };
         Some(ClientboundAddEntity {
@@ -193,20 +209,20 @@ impl EntitySync {
             position: java_vec(&pos),
             movement: LpVec3::Zero,
             x_rot: angle(e.pitch),
-            y_rot: angle(e.yaw),
+            y_rot: angle(java_yaw(e)),
             y_head_rot: angle(e.head_yaw),
             data,
         })
     }
 }
 
-fn moved(sent: &mut Sent, e: &Entity, out: &mut Vec<ClientboundGamePacket>) {
-    let pos = e.feet();
-    if pos != sent.pos || e.yaw != sent.yaw || e.pitch != sent.pitch {
+fn moved(sent: &mut Sent, e: &Entity, held: bool, out: &mut Vec<ClientboundGamePacket>) {
+    let pos = java_feet(e);
+    if !held && (pos != sent.pos || e.yaw != sent.yaw || e.pitch != sent.pitch) {
         out.push(ClientboundGamePacket::EntityPositionSync(ClientboundEntityPositionSync {
             id: sent.id,
             position: PositionPath::Linear(java_vec(&pos)),
-            look_direction: LookDirection::new(e.yaw, e.pitch),
+            look_direction: LookDirection::new(java_yaw(e), e.pitch),
             on_ground: e.on_ground,
         }));
         (sent.pos, sent.yaw, sent.pitch) = (pos, e.yaw, e.pitch);
