@@ -68,6 +68,7 @@ impl LevelSync {
 
     pub fn observe(&mut self, packet: &RawPacket) {
         self.entities.observe(packet);
+        self.inventory.observe(packet);
     }
 
     pub fn title(&self, packet: &RawPacket) -> Option<ClientboundGamePacket> {

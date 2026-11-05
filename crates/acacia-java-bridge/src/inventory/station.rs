@@ -1,5 +1,5 @@
 //! Workstation screens: the Java menu and slot order of each, and what a Java client picks there that Bedrock
-//! never sees as slots (anvil text, the stonecutter's and loom's selected result).
+//! never sees as slots (anvil text, the stonecutter's and loom's selected result, the trade being made).
 
 use acacia_bot::{
     Bot,
@@ -10,6 +10,7 @@ use acacia_bot::{
 };
 use azalea_registry::builtin::MenuKind;
 
+use super::{beacon, brewing};
 use crate::items::components::java_enchantment_id;
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -21,6 +22,9 @@ pub enum Station {
     Stonecutter,
     Loom,
     Cartography,
+    Brewing,
+    Beacon,
+    Trade,
 }
 
 /// What the Java client chose at the open station.
@@ -28,7 +32,8 @@ pub enum Station {
 pub struct Picks {
     /// The anvil's text box; `None` until the client sends one.
     pub rename: Option<String>,
-    /// The stonecutter's recipe or the loom's pattern, as an index into the choices acacia lists.
+    /// The stonecutter's recipe or the loom's pattern, as an index into the choices acacia lists; a trade's index
+    /// into the Bedrock offer list.
     pub selected: Option<usize>,
 }
 
@@ -45,6 +50,9 @@ impl Station {
             WindowType::Stonecutter => Station::Stonecutter,
             WindowType::Loom => Station::Loom,
             WindowType::Cartography => Station::Cartography,
+            WindowType::BrewingStand => Station::Brewing,
+            WindowType::Beacon => Station::Beacon,
+            WindowType::Trading => Station::Trade,
             _ => return None,
         })
     }
@@ -58,30 +66,41 @@ impl Station {
             Station::Stonecutter => (MenuKind::Stonecutter, "container.stonecutter"),
             Station::Loom => (MenuKind::Loom, "container.loom"),
             Station::Cartography => (MenuKind::CartographyTable, "container.cartography_table"),
+            Station::Brewing => (MenuKind::BrewingStand, "container.brewing"),
+            Station::Beacon => (MenuKind::Beacon, "block.minecraft.beacon"),
+            Station::Trade => (MenuKind::Merchant, "entity.minecraft.villager"),
         }
     }
 
-    /// The acacia UI slot behind each input slot, in Java's slot order.
-    fn inputs(self) -> &'static [u8] {
+    /// The acacia slot behind each input slot, in Java's slot order.
+    fn inputs(self) -> &'static [SlotRef] {
+        use SlotRef::{Container, Ui};
         match self {
-            Station::Anvil => &[ui::ANVIL_INPUT, ui::ANVIL_MATERIAL],
-            Station::Enchanting => &[ui::ENCHANTING_INPUT, ui::ENCHANTING_LAPIS],
-            Station::Smithing => &[ui::SMITHING_TEMPLATE, ui::SMITHING_INPUT, ui::SMITHING_MATERIAL],
-            Station::Grindstone => &[ui::GRINDSTONE_INPUT, ui::GRINDSTONE_ADDITIONAL],
-            Station::Stonecutter => &[ui::STONECUTTER_INPUT],
-            Station::Loom => &[ui::LOOM_BANNER, ui::LOOM_DYE, ui::LOOM_PATTERN],
-            Station::Cartography => &[ui::CARTOGRAPHY_INPUT, ui::CARTOGRAPHY_ADDITIONAL],
+            Station::Anvil => &[Ui(ui::ANVIL_INPUT), Ui(ui::ANVIL_MATERIAL)],
+            Station::Enchanting => &[Ui(ui::ENCHANTING_INPUT), Ui(ui::ENCHANTING_LAPIS)],
+            Station::Smithing => &[Ui(ui::SMITHING_TEMPLATE), Ui(ui::SMITHING_INPUT), Ui(ui::SMITHING_MATERIAL)],
+            Station::Grindstone => &[Ui(ui::GRINDSTONE_INPUT), Ui(ui::GRINDSTONE_ADDITIONAL)],
+            Station::Stonecutter => &[Ui(ui::STONECUTTER_INPUT)],
+            Station::Loom => &[Ui(ui::LOOM_BANNER), Ui(ui::LOOM_DYE), Ui(ui::LOOM_PATTERN)],
+            Station::Cartography => &[Ui(ui::CARTOGRAPHY_INPUT), Ui(ui::CARTOGRAPHY_ADDITIONAL)],
+            Station::Brewing => &[Container(1), Container(2), Container(3), Container(0), Container(4)],
+            Station::Beacon => &[Ui(ui::BEACON_PAYMENT)],
+            Station::Trade => &[Ui(ui::TRADE_INGREDIENT_1), Ui(ui::TRADE_INGREDIENT_2)],
         }
     }
 
-    /// The Java slot of the result, right after the inputs; the enchanting table has none.
+    /// Whether the screen has a result slot, right after the inputs.
+    fn has_result(self) -> bool {
+        !matches!(self, Station::Enchanting | Station::Brewing | Station::Beacon)
+    }
+
     pub fn result(self) -> Option<i16> {
-        (self != Station::Enchanting).then_some(self.inputs().len() as i16)
+        self.has_result().then_some(self.inputs().len() as i16)
     }
 
     /// Slots before the player's inventory.
     fn own_slots(self) -> i16 {
-        self.inputs().len() as i16 + i16::from(self.result().is_some())
+        self.inputs().len() as i16 + i16::from(self.has_result())
     }
 
     pub fn len(self) -> i16 {
@@ -92,7 +111,7 @@ impl Station {
     pub fn slot(self, java: i16) -> Option<SlotRef> {
         let own = self.own_slots();
         if let Some(&slot) = usize::try_from(java).ok().and_then(|i| self.inputs().get(i)) {
-            return Some(SlotRef::Ui(slot));
+            return Some(slot);
         }
         match u8::try_from(java.checked_sub(own)?).ok()? {
             p @ 0..=26 => Some(SlotRef::Main(9 + p)),
@@ -101,27 +120,30 @@ impl Station {
         }
     }
 
-    /// Where a shift-click on an inventory stack goes: the first input slot that is free (the enchanting
-    /// table's lapis slot for lapis, the smithing table's template slot for templates).
+    /// Where a shift-click on an inventory stack goes: the first input slot that is free and takes it (the
+    /// enchanting table's lapis slot for lapis, the smithing table's template slot for templates, a stand's
+    /// bottle slots for potions and its fuel slot for blaze powder).
     pub fn quick_target(self, bot: &Bot, stack: &BedrockStack) -> Option<SlotRef> {
         let name = bot.state().items.name(stack.network_id).unwrap_or_default();
-        let free = |slot: &&u8| SlotRef::Ui(**slot).stack(bot.state()).is_none_or(BedrockStack::is_empty);
-        let wanted = |slot: &&u8| match self {
-            Station::Enchanting => (**slot == ui::ENCHANTING_LAPIS) == name.ends_with("lapis_lazuli"),
-            Station::Smithing => (**slot == ui::SMITHING_TEMPLATE) == name.ends_with("_smithing_template"),
+        let free = |slot: &&SlotRef| slot.stack(bot.state()).is_none_or(BedrockStack::is_empty);
+        let inputs = self.inputs();
+        let wanted = |slot: &&SlotRef| match self {
+            Station::Enchanting => (**slot == SlotRef::Ui(ui::ENCHANTING_LAPIS)) == name.ends_with("lapis_lazuli"),
+            Station::Smithing => (**slot == SlotRef::Ui(ui::SMITHING_TEMPLATE)) == name.ends_with("_smithing_template"),
+            Station::Brewing => brewing::takes(inputs.iter().position(|s| s == *slot), name),
             _ => true,
         };
-        self.inputs().iter().filter(wanted).find(free).map(|&slot| SlotRef::Ui(slot))
+        inputs.iter().filter(wanted).find(free).copied()
     }
 
-    /// What the result slot holds now.
+    /// What the result slot holds now; a trade's is the trade book's (`merchant::TradeBook::result`).
     pub fn result_stack(self, bot: &Bot, picks: &Picks) -> Option<BedrockStack> {
         match self {
             Station::Anvil => bot.station_result(picks.rename.as_deref()),
             Station::Smithing | Station::Grindstone | Station::Cartography => bot.station_result(None),
             Station::Stonecutter => Some(bot.stonecutter_choices().get(picks.selected?)?.1.clone()),
             Station::Loom => bot.loom_result(bot.loom_choices().get(picks.selected?)?),
-            Station::Enchanting => None,
+            Station::Enchanting | Station::Brewing | Station::Beacon | Station::Trade => None,
         }
     }
 
@@ -138,6 +160,8 @@ impl Station {
             }
             Station::Stonecutter | Station::Loom => vec![(0, picks.selected.map_or(u16::MAX, |i| i as u16))],
             Station::Enchanting => enchanting_properties(bot),
+            Station::Brewing => brewing::properties(&bot.state().containers.data),
+            Station::Beacon => beacon::properties(bot),
             _ => Vec::new(),
         }
     }
@@ -200,5 +224,23 @@ mod tests {
         assert_eq!(Station::Enchanting.result(), None);
         assert_eq!(Station::Enchanting.slot(2), Some(SlotRef::Main(9)));
         assert_eq!(Station::Enchanting.len(), 38);
+    }
+
+    #[test]
+    fn brewing_slots_are_bottles_then_ingredient_then_fuel() {
+        assert_eq!(Station::Brewing.slot(0), Some(SlotRef::Container(1)));
+        assert_eq!(Station::Brewing.slot(3), Some(SlotRef::Container(0)));
+        assert_eq!(Station::Brewing.slot(4), Some(SlotRef::Container(4)));
+        assert_eq!(Station::Brewing.slot(5), Some(SlotRef::Main(9)));
+        assert_eq!(Station::Brewing.len(), 41);
+    }
+
+    #[test]
+    fn beacon_and_trade_layouts() {
+        assert_eq!(Station::Beacon.slot(0), Some(SlotRef::Ui(ui::BEACON_PAYMENT)));
+        assert_eq!(Station::Beacon.len(), 37);
+        assert_eq!(Station::Trade.result(), Some(2));
+        assert_eq!(Station::Trade.slot(3), Some(SlotRef::Main(9)));
+        assert_eq!(Station::Trade.len(), 39);
     }
 }

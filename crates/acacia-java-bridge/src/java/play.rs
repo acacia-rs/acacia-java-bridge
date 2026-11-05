@@ -92,7 +92,10 @@ pub async fn play(conn: GameConn, profile: GameProfile, mut bot: Bot, registries
                                 tracing::debug!(error = %e, "inventory click refused");
                             }
                         }
-                        Inbound::Close => {
+                        Inbound::Close { tidy } => {
+                            if tidy && let Err(e) = bot.take_back_ui().await {
+                                tracing::debug!(error = %e, "returning the screen's items");
+                            }
                             if let Err(e) = bot.close_container().await {
                                 tracing::debug!(error = %e, "container close");
                             }

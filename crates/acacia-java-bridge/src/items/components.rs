@@ -14,6 +14,7 @@ use azalea_inventory::{
 };
 use azalea_registry::{DataRegistry, builtin::ItemKind, data::Enchantment};
 
+use super::potions;
 use crate::{chunks::banner, java::recorded::Registries, maps};
 
 /// `ItemLore.STREAM_CODEC` is `list(256)`: more lines fail the client's decode.
@@ -64,6 +65,11 @@ pub fn apply(stack: ItemStack, bedrock: &BedrockStack) -> ItemStack {
     }
     if let Some(id) = bedrock.map_id().filter(|_| kind == ItemKind::FilledMap) {
         stack = stack.with_component(MapId { id: maps::java_id(id) });
+    }
+    if matches!(kind, ItemKind::Potion | ItemKind::SplashPotion | ItemKind::LingeringPotion)
+        && let Some(contents) = potions::contents(bedrock.metadata)
+    {
+        stack = stack.with_component(contents);
     }
     let patterns = banner_layers(bedrock);
     if !patterns.is_empty() {

@@ -1,17 +1,19 @@
 //! The Bedrock player's inventory → Java's player container (id 0); an open Bedrock container (chest, furnace, ...)
 //! → a Java screen; the cursor; hotbar selection both ways; Java clicks back as acacia moves (`clicks.rs`).
 
+mod beacon;
+mod brewing;
 mod clicks;
 mod layout;
+mod merchant;
 mod recipes;
+mod stacks;
 mod station;
 mod window;
 
-use std::collections::HashSet;
-
-use acacia_bot::{Bot, proto::types::WindowType, state::ItemStack as BedrockStack};
+use acacia_bot::{Bot, proto::{RawPacket, types::WindowType}};
 use azalea_chat::{FormattedText, translatable_component::TranslatableComponent};
-use azalea_inventory::{ItemStack, ItemStackData};
+use azalea_inventory::ItemStack;
 use azalea_protocol::packets::game::{
     ClientboundGamePacket, ServerboundGamePacket, c_container_close::ClientboundContainerClose,
     c_open_screen::ClientboundOpenScreen, c_set_cursor_item::ClientboundSetCursorItem,
@@ -19,10 +21,10 @@ use azalea_protocol::packets::game::{
 };
 pub use clicks::{Move, run};
 use layout::Layout;
+use merchant::TradeBook;
+use stacks::Stacks;
 use station::{Picks, Station};
 use window::WindowSync;
-
-use crate::items;
 
 const PLAYER_CONTAINER: i32 = 0;
 
@@ -32,8 +34,9 @@ pub enum Inbound {
     Handled,
     /// A click to carry out with [`run`]; the contents are resent after it.
     Move(Move),
-    /// The player closed the container screen: close the Bedrock window too.
-    Close,
+    /// The player closed the container screen: close the Bedrock window too, after putting back what a trade or
+    /// beacon screen still holds (`tidy`).
+    Close { tidy: bool },
 }
 
 /// A Bedrock window shown as a Java screen.
@@ -41,6 +44,8 @@ struct Open {
     bedrock_id: i32,
     window: WindowSync,
     picks: Picks,
+    /// The trade book version whose offers went out for this screen.
+    offers_sent: Option<u64>,
 }
 
 pub struct InventorySync {
@@ -53,6 +58,7 @@ pub struct InventorySync {
     selected: Option<u8>,
     drag: clicks::Drag,
     stacks: Stacks,
+    trade: TradeBook,
 }
 
 impl InventorySync {
@@ -66,7 +72,12 @@ impl InventorySync {
             selected: None,
             drag: clicks::Drag::default(),
             stacks: Stacks::default(),
+            trade: TradeBook::default(),
         }
+    }
+
+    pub fn observe(&mut self, packet: &RawPacket) {
+        self.trade.observe(packet);
     }
 
     pub fn inbound(&mut self, packet: &ServerboundGamePacket, bot: &mut Bot) -> Inbound {
@@ -99,6 +110,20 @@ impl InventorySync {
                     _ => Inbound::Handled,
                 }
             }
+            ServerboundGamePacket::SelectTrade(p) => {
+                let Some(offer) = self.trade.bedrock_index(p.item) else { return Inbound::Handled };
+                let Some(open) = self.open.as_mut().filter(|o| o.window.layout == Layout::Station(Station::Trade)) else { return Inbound::Handled };
+                open.picks.selected = Some(offer);
+                open.window.resend();
+                Inbound::Move(Move::SelectTrade(offer))
+            }
+            ServerboundGamePacket::SetBeacon(p) => {
+                let effect = |id: Option<u32>| id.and_then(beacon::effect);
+                match (effect(p.primary), self.open.as_ref().is_some_and(|o| o.window.layout == Layout::Station(Station::Beacon))) {
+                    (Some(primary), true) => Inbound::Move(Move::Beacon { primary, secondary: effect(p.secondary) }),
+                    _ => Inbound::Handled,
+                }
+            }
             ServerboundGamePacket::RenameItem(p) => {
                 if let Some(open) = self.open.as_mut() {
                     open.picks.rename = Some(p.name.clone()).filter(|n| !n.is_empty());
@@ -106,8 +131,9 @@ impl InventorySync {
                 Inbound::Handled
             }
             ServerboundGamePacket::ContainerClose(p) if self.open.as_ref().is_some_and(|o| o.window.id == p.container_id) => {
+                let tidy = self.open.as_ref().is_some_and(|o| matches!(o.window.layout, Layout::Station(Station::Trade | Station::Beacon)));
                 self.open = None;
-                Inbound::Close
+                Inbound::Close { tidy }
             }
             ServerboundGamePacket::ContainerClose(_) => Inbound::Handled,
             _ => Inbound::NotMine,
@@ -116,6 +142,10 @@ impl InventorySync {
 
     pub fn poll(&mut self, bot: &Bot) -> Vec<ClientboundGamePacket> {
         let mut out = self.open_or_close(bot);
+        if let Some(open) = self.open.as_mut().filter(|o| o.window.layout == Layout::Station(Station::Trade) && o.offers_sent != Some(self.trade.version)) {
+            open.offers_sent = Some(self.trade.version);
+            out.extend(self.trade.packet(bot, &mut self.stacks, open.window.id));
+        }
         if let (Some(open), Some(container)) = (self.open.as_mut(), bot.open_container()) {
             let properties = match open.window.layout {
                 Layout::Station(station) => station.properties(bot, &open.picks),
@@ -128,6 +158,7 @@ impl InventorySync {
         // the table's grid is the one in use while it is open
         let crafting = if self.open.as_ref().is_some_and(|o| o.window.layout == Layout::Table) { Layout::Table } else { Layout::Player };
         let made = self.open.as_ref().and_then(|o| match o.window.layout {
+            Layout::Station(Station::Trade) => Some(self.trade.result(bot, o.picks.selected)),
             Layout::Station(station) => Some(station.result_stack(bot, &o.picks)),
             _ => None,
         });
@@ -189,44 +220,13 @@ impl InventorySync {
         }
         self.last_java_id = self.last_java_id % 100 + 1;
         let title = match &container.title {
+            Some(custom) if layout == Layout::Station(Station::Trade) => merchant::title(custom),
             Some(custom) => FormattedText::from(custom.as_str()),
             None => TranslatableComponent::new(title.to_owned(), Vec::new()).into(),
         };
         out.push(ClientboundGamePacket::OpenScreen(ClientboundOpenScreen { container_id: self.last_java_id, menu_type, title }));
         let window = WindowSync::new(self.last_java_id, layout);
-        self.open = Some(Open { bedrock_id: container.window_id, window, picks: Picks::default() });
+        self.open = Some(Open { bedrock_id: container.window_id, window, picks: Picks::default(), offers_sent: None });
         out
-    }
-}
-
-/// Bedrock stacks → Java stacks.
-#[derive(Default)]
-struct Stacks {
-    unmapped: HashSet<String>,
-}
-
-impl Stacks {
-    fn java_at(&mut self, bot: &Bot, slot: Option<acacia_bot::items::SlotRef>) -> ItemStack {
-        match slot.and_then(|s| s.stack(bot.state())) {
-            Some(stack) => self.java(bot, stack),
-            None => ItemStack::Empty,
-        }
-    }
-
-    // TODO: potion contents, banner patterns, book text
-    fn java(&mut self, bot: &Bot, stack: &BedrockStack) -> ItemStack {
-        if stack.is_empty() {
-            return ItemStack::Empty;
-        }
-        let name = bot.state().items.name(stack.network_id).unwrap_or("?");
-        match items::java(name, stack.metadata) {
-            Some(kind) => items::components::apply(ItemStack::Present(ItemStackData::new(kind, stack.count.into())), stack),
-            None => {
-                if self.unmapped.insert(name.to_owned()) {
-                    tracing::debug!(name, "no Java item");
-                }
-                ItemStack::Empty
-            }
-        }
     }
 }

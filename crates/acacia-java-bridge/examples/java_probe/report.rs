@@ -26,7 +26,23 @@ pub fn show(stack: &azalea_inventory::ItemStack) -> String {
     if let Some(StoredEnchantments { enchantments }) = patch.get() {
         out += &format!(" stored={}", enchantments.len());
     }
+    if let Some(azalea_inventory::components::PotionContents { potion: Some(potion), .. }) = patch.get() {
+        out += &format!(" potion={potion}");
+    }
     out
+}
+
+/// One line per offer of a `MerchantOffers`: price, goods, stock.
+pub fn offers(p: &azalea_protocol::packets::game::c_merchant_offers::ClientboundMerchantOffers) -> Vec<String> {
+    let mut lines = vec![format!("merchant offers {}: level {} xp {} progress {}", p.container_id, p.villager_level, p.villager_xp, p.show_progress)];
+    for o in &p.offers {
+        let b = o.cost_b.as_ref().map(|b| format!(" + {:?} x{}", b.item, b.count)).unwrap_or_default();
+        lines.push(format!(
+            "  {:?} x{}{b} -> {} uses {}/{} xp {} out_of_stock {}",
+            o.base_cost_a.item, o.base_cost_a.count, show(&o.result), o.uses, o.max_uses, o.xp, o.out_of_stock
+        ));
+    }
+    lines
 }
 
 /// `spawn <id> <type> data <n> at <pos>`; a falling block's data is also named as the block state it is.

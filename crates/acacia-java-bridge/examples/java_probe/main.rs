@@ -24,6 +24,7 @@ use azalea_protocol::{
             s_move_player_pos::ServerboundMovePlayerPos, s_move_player_rot::ServerboundMovePlayerRot,
             s_player_action::{Action, ServerboundPlayerAction}, s_player_input::ServerboundPlayerInput,
             s_player_loaded::ServerboundPlayerLoaded, s_rename_item::ServerboundRenameItem,
+            s_select_trade::ServerboundSelectTrade, s_set_beacon::ServerboundSetBeacon,
             s_use_item_on::{BlockHit, ServerboundUseItemOn},
         },
         handshake::s_intention::ServerboundIntention,
@@ -130,10 +131,10 @@ async fn main() -> anyhow::Result<()> {
                         let pos = BlockPos::new(*x, *y, *z);
                         conn.write(ServerboundPlayerAction { action: Action::StartDestroyBlock, pos, direction: Direction::Up, seq: 1 }).await?
                     }
-                    Step::Use([x, y, z]) | Step::UseNorth([x, y, z]) => {
+                    Step::Use([x, y, z]) | Step::UseNorth([x, y, z]) | Step::UseStand([x, y, z]) => {
                         let block_pos = BlockPos::new(*x, *y, *z);
                         let north = matches!(step, Step::UseNorth(_));
-                        let (dy, dz) = if north { (0.5, 0.0) } else { (1.0, 0.5) };
+                        let (dy, dz) = if north { (0.5, 0.0) } else if matches!(step, Step::UseStand(_)) { (0.875, 0.5) } else { (1.0, 0.5) };
                         let location = Vec3 { x: *x as f64 + 0.5, y: *y as f64 + dy, z: *z as f64 + dz };
                         let direction = if north { Direction::North } else { Direction::Up };
                         let block_hit = BlockHit { block_pos, direction, location, inside: false, world_border: false };
@@ -157,6 +158,8 @@ async fn main() -> anyhow::Result<()> {
                     }
                     Step::Close(container_id) => conn.write(ServerboundContainerClose { container_id: *container_id }).await?,
                     Step::Button(container_id, button_id) => conn.write(ServerboundContainerButtonClick { container_id: *container_id, button_id: *button_id }).await?,
+                    Step::Trade(offer) => conn.write(ServerboundSelectTrade { item: *offer }).await?,
+                    Step::Beacon(primary, secondary) => conn.write(ServerboundSetBeacon { primary: Some(*primary), secondary: *secondary }).await?,
                     Step::Rename(name) => conn.write(ServerboundRenameItem { name: (*name).into() }).await?,
                     Step::Sneak(shift) => {
                         sneaking = *shift;
@@ -274,6 +277,7 @@ async fn main() -> anyhow::Result<()> {
                 let sets: Vec<_> = p.item_sets.iter().map(|(k, v)| format!("{k}={}", v.items.len())).collect();
                 println!("recipes: {} stonecutter, sets {sets:?}", p.stonecutter_recipes.len())
             }
+            ClientboundGamePacket::MerchantOffers(p) => report::offers(&p).iter().for_each(|l| println!("{l}")),
             ClientboundGamePacket::ContainerClose(p) => println!("close screen {}", p.container_id),
             ClientboundGamePacket::ContainerSetData(p) if p.id != 2 || !furnace => println!("window {} property {} = {}", p.container_id, p.id, p.value),
             ClientboundGamePacket::SetCursorItem(p) => println!("cursor = {}", show(&p.contents)),

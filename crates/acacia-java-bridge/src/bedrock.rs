@@ -4,7 +4,7 @@ use acacia_bot::{
         Client, PacketFilter,
         proto::{
             Packet,
-            packets::{Animate, ClientboundCloseForm, CommandOutput, SetEntityMotion},
+            packets::{Animate, ClientboundCloseForm, CommandOutput, SetEntityMotion, UpdateTrade},
         },
     },
     state::Trackers,
@@ -32,6 +32,7 @@ pub async fn connect(server: &str, login: &Login) -> anyhow::Result<Bot> {
             .with(CommandOutput::ID)
             .with(SetEntityMotion::ID)
             .with(Animate::ID)
+            .with(UpdateTrade::ID)
             .with(ClientboundCloseForm::ID)
             .union(&crate::hud::TITLE_PACKETS.into_iter().fold(PacketFilter::none(), PacketFilter::with))
             .with(crate::entities::PICKUP_PACKET)
