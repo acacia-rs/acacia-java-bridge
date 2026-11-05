@@ -188,8 +188,30 @@ channel `acacia_bridge:form`; `forms.rs` is the bridge end. The payload is one U
   option set (Bedrock sends no seed).
 - Result slots (`clicks::result_move`): pickup, shift, number keys and the offhand key take the result; the drop key
   takes one craft and drops it (ctrl: repeats up to 64); drags, double-click and middle-click on it do nothing.
-- Open: shift-click out of a station result is `all`; potions, book text, trims, brewing, trades, beacon;
-  client-side anvil cost for creative; picking up a result onto a cursor already holding the same item.
+- Brewing stand (`inventory/brewing.rs`): Java slots bottles 0-2, ingredient 3, fuel 4 over Bedrock container slots
+  1-3, 0, 4; shift-clicks route potions to a bottle, blaze powder to fuel. Properties: brew time (Bedrock counts 400
+  down like Java, measured) and fuel (20 after one blaze powder). Verified on BDS and on the real client (awkward
+  potion turns night vision, arrow and bubbles animate). Setting a stand up with `replaceitem` leaves BDS refusing to
+  open it; fill it by shift-clicks (`PROBE_ARGS=brew` shows the failure, `brewshift` works).
+- Potions (`items/potions.rs`): Bedrock's potion type (the item's metadata) -> Java `potion_contents` for potion,
+  splash and lingering; types without a Java potion (decay, 2) stay plain. Tipped arrows are not done.
+- Trading (`inventory/merchant.rs`): `UpdateTrade` must be in the bot's packet subscription (`bedrock.rs`); the
+  `TradeBook` re-parses it for the item NBT the bot's own offer list drops (enchanted-book results). Offers up to the
+  trader's level go out as `MerchantOffers` (price = `buyCountA`, demand and multiplier 0; level = tier + 1, xp from
+  the entity's `TradeExperience`); `SelectTrade` moves the price into the trade slots and shows the result;
+  clicking the result runs `Bot::trade_once` (the goods land in the inventory, not on the cursor); shift repeats up
+  to 64. The title key is mapped to Java's. Closing a trade or beacon screen puts the slots back (`take_back_ui`).
+- Beacon (`inventory/beacon.rs`): levels from the pyramid, payment of one item, `SetBeacon` -> `Bot::take_beacon`
+  (Java effect id -> Bedrock via the six powers). The screen opens with no power chosen (Bedrock never sends the
+  current ones).
+- Probe: `PROBE_ARGS=brew|brewshift|trade|librarian|beacon` (`scripts/stations.rs`; `Step::Trade`, `Step::Beacon`,
+  `Step::UseStand`); real client: `tools/qa-shots.sh brewing trade beacon` (`tools/qa-stations.sh`, by name only).
+- Open: book text, trims, tipped arrows; shift-click out of a station result is `all` (matches the stonecutter
+  capture; unchecked for the others); client-side anvil cost for creative; picking up a result onto a cursor holding
+  the same item (acacia's `onto_cursor` merges when it can); a wandering trader walks off before the probe's
+  `Interact` unless it comes at once; a trade result's NBT (enchanted book) is lost in acacia's own prediction after
+  the trade (the book lands in the inventory without its enchantments until the slot is resent); trade payments with
+  components (potions, enchanted books as payment) are sent without the component predicate.
 
 ## Milestones
 

@@ -55,6 +55,7 @@ impl LevelSync {
 
     pub fn observe(&mut self, packet: &RawPacket) {
         self.entities.observe(packet);
+        self.inventory.observe(packet);
     }
 
     pub fn animation(&self, packet: &RawPacket, bot: &Bot) -> Option<ClientboundGamePacket> {

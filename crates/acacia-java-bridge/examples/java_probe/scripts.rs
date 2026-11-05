@@ -9,6 +9,7 @@ mod dims;
 mod ents;
 mod fx;
 mod paintings;
+mod stations;
 use containers::{ANVIL, CARTOGRAPHY, ENCHANT, GRIND, ITEMS, LOOM, RENAME, SMITH, STONECUT};
 use dims::{DIE, DIM, DIM_LOOP, END, END_EXIT, NETHER_SLOW};
 
@@ -24,6 +25,8 @@ pub enum Step {
     Use([i32; 3]),
     /// Right-click the centre of the north face.
     UseNorth([i32; 3]),
+    /// Right-click the top face at the height of a brewing stand (7/8 of a block).
+    UseStand([i32; 3]),
     /// The death screen's button.
     Respawn,
     /// A left click in a window (0 is the player's inventory): window id, slot.
@@ -35,6 +38,10 @@ pub enum Step {
     Button(i32, u32),
     /// A shift-click in a window: window id, slot.
     Shift(i32, i16),
+    /// A click on a trade offer: Java's offer number.
+    Trade(u32),
+    /// The beacon's confirm: primary and secondary Java mob effect ids.
+    Beacon(u32, Option<u32>),
     /// The anvil's text box.
     Rename(&'static str),
     /// Face the newest mob and hit it.
@@ -111,6 +118,11 @@ pub fn script(name: Option<&str>) -> Script {
         Some("stonecut") => STONECUT,
         Some("loom") => LOOM,
         Some("cartography") => CARTOGRAPHY,
+        Some("brew") => stations::BREW,
+        Some("brewshift") => stations::BREWSHIFT,
+        Some("trade") => stations::TRADE,
+        Some("librarian") => stations::LIBRARIAN,
+        Some("beacon") => stations::BEACON,
         _ => &[],
     }
 }

@@ -4,12 +4,14 @@
 use acacia_bot::{
     ActionError, Bot,
     items::{Click, SlotRef},
+    workstation::BeaconEffect,
 };
 use azalea_inventory::operations::ClickType;
 use azalea_protocol::packets::game::s_container_click::ServerboundContainerClick;
 
 use super::{
     layout::Layout,
+    merchant,
     station::{Picks, Station},
 };
 
@@ -42,6 +44,10 @@ pub enum Move {
     ResultDrop { take: Box<Move>, all: bool },
     /// A shift-click on an inventory stack: into the station's input slot it fits.
     Fill { station: Station, from: SlotRef },
+    /// A click on a trade offer (a Bedrock offer index): its price moves into the trade slots.
+    SelectTrade(usize),
+    /// The beacon's confirm button.
+    Beacon { primary: BeaconEffect, secondary: Option<BeaconEffect> },
 }
 
 /// A drag in progress: Java sends its start, each slot, then its end as separate clicks.
@@ -126,6 +132,7 @@ async fn take(bot: &mut Bot, station: Station, picks: &Picks, all: bool) -> Resu
             let pattern = picks.selected.and_then(|i| bot.loom_choices().get(i).copied()).ok_or_else(gone)?;
             bot.take_loom(pattern).await
         }
+        Station::Trade => merchant::take(bot, picks.selected.ok_or_else(gone)?, all).await,
         _ => bot.take_station_result(all, picks.rename.as_deref()).await,
     }
 }
@@ -163,10 +170,14 @@ pub async fn run(bot: &mut Bot, m: Move) -> Result<(), ActionError> {
         Move::Craft { times, to_cursor } => bot.craft_grid(times, to_cursor).await.map(|_| ()),
         Move::Take { station, picks, all } => take(bot, station, &picks, all).await,
         Move::Enchant(option) => bot.take_enchant(option).await,
+        Move::SelectTrade(offer) => merchant::select(bot, offer).await,
+        Move::Beacon { primary, secondary } => bot.take_beacon(primary, secondary).await,
         Move::Fill { station, from } => {
             let Some(stack) = from.stack(bot.state()).filter(|s| !s.is_empty()) else { return Ok(()) };
             let Some(to) = station.quick_target(bot, stack) else { return Ok(()) };
             let count = u8::try_from(stack.count).unwrap_or(u8::MAX);
+            // the beacon's payment slot holds one item
+            let count = if station == Station::Beacon { count.min(1) } else { count };
             bot.move_item(from, to, count).await
         }
         Move::DropCursor { one } => bot.drop_cursor(one).await,

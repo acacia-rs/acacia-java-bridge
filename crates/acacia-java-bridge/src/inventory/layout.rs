@@ -78,7 +78,6 @@ impl Layout {
 
 /// The Java menu showing a Bedrock window, its layout and default title; `None` for windows not shown (yet: a
 /// chest's slot count is only known once its contents arrived).
-// TODO: brewing, villager trades, beacon
 pub fn menu(container: &Container) -> Option<(MenuKind, Layout, &'static str)> {
     if let Some(station) = Station::of(container.window_type) {
         let (kind, title) = station.menu();

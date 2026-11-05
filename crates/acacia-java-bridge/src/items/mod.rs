@@ -5,6 +5,7 @@ use std::{collections::HashMap, str::FromStr, sync::LazyLock};
 use azalea_registry::builtin::ItemKind;
 
 pub mod components;
+mod potions;
 #[cfg(test)]
 mod wire_tests;
 

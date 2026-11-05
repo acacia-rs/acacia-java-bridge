@@ -2,7 +2,7 @@
 # Repeatable real-client pass: runs tools/client-shot.sh scenarios (Xvfb, quick-play into the bridge, XTEST input)
 # and prints one PASS/FAIL line per check with the screenshot paths. Usage: tools/qa-shots.sh [check ...]
 # Checks: world forms dim chat containers fight protocol ents skins sounds (default all) and, by name only, the slow
-# ones in tools/qa-extra.sh: toast loadretry skulls paintings stands. Shots land in $OUT (default target/qa-shots).
+# ones in tools/qa-extra.sh: toast loadretry skulls paintings stands, and in tools/qa-stations.sh: brewing trade beacon. Shots land in $OUT (default target/qa-shots).
 # PASS only means the metrics held (screenshot changed as expected, server saw the answers, client log clean):
 # read the pngs too. Heavy: every scenario is one client run under HEAVY_LOCK; needs python3 http.server and ffmpeg.
 R=$(cd "$(dirname "$0")/.." && pwd)
@@ -177,6 +177,7 @@ check_sounds() {
 }
 
 . "$R/tools/qa-extra.sh"
+. "$R/tools/qa-stations.sh"
 
 # Heavy runs share one http server for form images
 python3 -m http.server 19199 --bind 127.0.0.1 --directory "$R/tools/formtest-pack" > /dev/null 2>&1 &
