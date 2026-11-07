@@ -5,6 +5,22 @@ use azalea_inventory::operations::ClickType;
 
 use super::{Script, Step};
 
+/// The scenario for a `shift...` probe name.
+pub fn named(name: &str) -> Script {
+    match name {
+        "shiftanvil" => ANVIL,
+        "shiftrename" => ANVIL_RENAME,
+        "shiftgrind" => GRIND,
+        "shiftsmith" => SMITH,
+        "shiftstonecut" => STONECUT,
+        "shiftloom" => LOOM,
+        "shiftcarto" => CARTOGRAPHY,
+        "shiftcraft" => CRAFT,
+        "shiftfurnace" => FURNACE,
+        _ => &[],
+    }
+}
+
 /// A damaged sword and two diamonds (Java 31, 32) repaired and shift-clicked out of the anvil.
 pub const ANVIL: Script = &[
     (3, Step::Command("xp 30L @s")),

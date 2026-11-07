@@ -7,6 +7,7 @@ mod chat;
 mod containers;
 mod dims;
 mod ents;
+mod frames;
 mod fx;
 mod gear;
 mod hud;
@@ -130,6 +131,11 @@ pub fn script(name: Option<&str>) -> Script {
         Some("slots") => hud::SLOTS,
         Some("titletimes") => hud::TITLE_TIMES,
         Some("painting") => ents::PAINTING,
+        Some("frames") => frames::FRAMES,
+        Some("framemap") => frames::MAP,
+        Some("framemapother") => frames::MAP_OTHER,
+        Some("framemapheld") => frames::MAP_HELD,
+        Some("framemapfar") => frames::MAP_FAR,
         Some("fall") => ents::FALL,
         Some("skulls") => ents::SKULLS,
         Some("hanging") => ents::HANGING,
@@ -172,15 +178,8 @@ pub fn script(name: Option<&str>) -> Script {
         Some("trim") => gear::TRIM,
         Some("arrows") => gear::ARROWS,
         Some("librariancursor") => gear::LIBRARIAN_CURSOR,
-        Some("shiftanvil") => shifts::ANVIL,
-        Some("shiftrename") => shifts::ANVIL_RENAME,
-        Some("shiftgrind") => shifts::GRIND,
-        Some("shiftsmith") => shifts::SMITH,
-        Some("shiftstonecut") => shifts::STONECUT,
-        Some("shiftloom") => shifts::LOOM,
-        Some("shiftcarto") => shifts::CARTOGRAPHY,
-        Some("shiftcraft") => shifts::CRAFT,
-        Some("shiftfurnace") => shifts::FURNACE,
+        Some("sidesort") => hud::SORT,
+        Some(shift) if shift.starts_with("shift") => shifts::named(shift),
         _ => &[],
     }
 }

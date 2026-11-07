@@ -8,10 +8,10 @@ use acacia_bot::{ActionError, Bot, interact::Face};
 use azalea_core::{direction::Direction, position::BlockPos};
 use azalea_protocol::packets::game::{
     ClientboundGamePacket, ServerboundGamePacket, c_block_changed_ack::ClientboundBlockChangedAck,
-    s_player_action::Action as PlayerAction,
+    s_interact::InteractionHand, s_player_action::Action as PlayerAction,
 };
 
-use crate::java::io::Inbox;
+use crate::{entities::EntitySync, java::io::Inbox};
 
 pub enum Action {
     Break(BlockPos),
@@ -33,6 +33,19 @@ pub fn action(packet: &ServerboundGamePacket) -> Option<(Action, u32)> {
         }
         _ => None,
     }
+}
+
+/// A click on an item frame entity: Bedrock's frame is a block, so it becomes a use (an item in, a turn) or a break of
+/// that block, with no sequence to acknowledge (0 is below any the client predicts).
+pub fn frame_action(packet: &ServerboundGamePacket, entities: &EntitySync) -> Option<(Action, u32)> {
+    let (id, attack) = match packet {
+        ServerboundGamePacket::Attack(p) => (p.entity_id, true),
+        ServerboundGamePacket::Interact(p) if p.hand == InteractionHand::MainHand => (p.entity_id, false),
+        _ => return None,
+    };
+    let (block, facing) = entities.frame_block(id)?;
+    let pos = BlockPos::new(block[0], block[1], block[2]);
+    Some((if attack { Action::Break(pos) } else { Action::Use(pos, face(facing), [0.5; 3]) }, 0))
 }
 
 /// Runs `action` to the server's answer (or the client's abort), then acknowledges `seq`. Java packets that
@@ -87,7 +100,7 @@ const USED: &[&str] = &[
     "chest", "barrel", "furnace", "smoker", "hopper", "dispenser", "dropper", "crafting_table", "shulker_box",
     "anvil", "enchanting_table", "brewing_stand", "door", "trapdoor", "fence_gate", "button", "lever", "bed",
     "noteblock", "repeater", "comparator", "cartography_table", "loom", "stonecutter_block", "grindstone",
-    "smithing_table", "beacon", "lectern", "crafter",
+    "smithing_table", "beacon", "lectern", "crafter", "frame",
 ];
 
 /// Whether a right-click on the block at `pos` uses it: an interactive block, and the player isn't sneaking.
