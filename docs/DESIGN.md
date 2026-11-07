@@ -587,8 +587,10 @@ the server. The bridge adds only the Java side:
    both do), has not toasted yet, and `enforcesSecureChat()` is false, which is `!(Services.canValidateProfileKeys() &&
    login.enforcesSecureChat)`. `canValidateProfileKeys` is only "the services key set has profile keys": Mojang's public
    keys, fetched without an account, so an offline-account client on a networked box still passes. Proven on the real
-   client (`tools/qa-shots.sh toast`, 30 shots per run): with `true` no shot shows the toast, with the hook
-   `JAVA_BRIDGE_TEST_INSECURE_CHAT=1` (Login false) the toast is visible for about 5 shots (7 s). Not tested: a client that
+   client (`tools/qa-shots.sh toast`, 40 shots per run): with `true` no shot shows the toast, with the hook
+   `JAVA_BRIDGE_TEST_INSECURE_CHAT=1` (Login false) the toast is visible for about 5 shots (7 s). The shots start at
+   the client's "Connecting to" log line (`AFTER_JOIN=1 JOIN_LOG=... JOIN_SETTLE=0`), not a timer from launch: the
+   client's start-up time varies by tens of seconds under load and the old timer missed the toast. Not tested: a client that
    cannot fetch the key set (no network): by the code the toast then shows whatever Login says and nothing we send
    can suppress it (status values are not involved: the check is on Login only). It is not a chat packet problem, we
    send no player chat.
@@ -637,6 +639,11 @@ the server. The bridge adds only the Java side:
 - HUD and status probes: `PROBE_ARGS=hud|slots|titletimes|effects|mapbanner|deathplace` (`scripts/hud.rs`, `status.rs`; the probe
   prints `boss`, `objective`, `score`, `display slot`, `title ...`, `effect +/- ... on <id>` and the `respawn:` line with the last
   death location). `tools/qa-extra.sh` also has `hudswitch`, `hudslots`, `fxothers`, `mapdeco` and `recovery`.
+- QA metrics must not depend on the world: `book.type` counts near-black pixels in the page's text box (`qa-img.py dark`),
+  not a whole-window diff (fails at night); `open_block` aims with BDS `tp ... facing` (a target 1.1 below the floor looks
+  26 degrees down at the block), not relative mouse moves from an unknown view. `mapdeco` tests the white player marker
+  BDS puts on a held map (bridge log `map frame sent`, target maps): BDS added no marker for a banner. `client-shot.sh`
+  `JOIN_LOG`/`JOIN_SETTLE` change what `AFTER_JOIN` waits for.
 - `tools/qa-extra.sh` (sourced by qa-shots, run by name): `stands`, `skulls`, `paintings`, `loadretry`, `toast`, `hud`, `status`, `ride`,
   `ridecart`, `ridehorse` (a right-click only mounts within the client's 3-block entity range, and the crosshair must be on
   the hitbox: a `look=0,<px>` down from the `tp ... facing` view; a click that misses sends `UseItem` instead of `Interact`). Gotchas for

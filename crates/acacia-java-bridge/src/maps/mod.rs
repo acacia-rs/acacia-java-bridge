@@ -48,6 +48,7 @@ impl MapSync {
                 continue;
             }
             self.sent.insert(id, (image.clone(), detail.revision));
+            tracing::debug!(target: "maps", map = id, markers = ?image.markers.iter().map(|m| (decoration(m.kind), m.offset)).collect::<Vec<_>>(), "map frame sent");
             out.extend(item_data_frame(id, image, &detail).map(Outgoing::Frame));
         }
         out
