@@ -405,6 +405,11 @@ effects and map data) resends everything.
   5 s unanswered. On BDS the picture arrives unasked in every case tried (a walker's held map, a walker's map put into a
   frame 70 blocks away), so the ask only fires for a map BDS never sent; `JAVA_BRIDGE_TEST_ASK_MAPS=1` asks for every map
   once to exercise it (`RUST_LOG=maps=trace` prints each `map packet`).
+- Verified on the real client (`tools/qa-shots.sh frames framemap mapheld`, shots in `target/qa-shots`, read): a frame
+  and a glow frame placed by right-click, filled by right-clicking the frame entity (diamond, sword drawn); a map the
+  walker hung in the frame shows as a green picture; the walker's held map is drawn in its hand. Ascending sidebar and
+  the ask path are probe-level only (`sidesort`: scores -3, -10, -1 then 3, 10, 1 on the switch back; `JAVA_BRIDGE_TEST_ASK_MAPS=1`:
+  a picture packet 9 ms after "asking for a map"); the ascending sidebar has no real-client shot.
 - Open: the particle list uses each effect's base colour, not Java's blended potion colour; max absorption (server side
   only on Java); frame item drop chance, invisible and fixed frames (Bedrock has neither).
 
@@ -646,8 +651,9 @@ the server. The bridge adds only the Java side:
 - Status probes: `PROBE_ARGS=status|pickup` (effects, attributes, world spawn, pickup; `map_frame` in `report.rs` reads
   `MapItemData` by hand).
 - Frame and map probes (`scripts/frames.rs`): `PROBE_ARGS=frames|framemap` (frames placed, filled, turned, a glow frame, a
-  floor frame; a map framed and the frame broken), and with `SCENE=1` and the walker's `WALKER_MAP=1|x,y,z` (it fills the
-  empty map the console gives it, keeps it or hangs it in the frame at x,y,z; `WALKER_STAY=1`): `framemapother`,
+  floor frame; a map framed and the frame broken), and with `SCENE=1` and the walker's `WALKER_MAP=1|x,y,z` (it waits for the
+  map the console gives it, which BDS hands out already filled, and keeps it or hangs it in the frame at x,y,z;
+  `WALKER_STAY=1`): `framemapother`,
   `framemapheld`, `framemapfar`. `PROBE_ARGS=sidesort` is the ascending sidebar. Real client: `tools/qa-shots.sh frames
   framemap mapheld` (`tools/qa-frames.sh`). `client-shot.sh` now wraps its final ffmpeg grab in `timeout 30`: a wedged grab
   held the shared heavy lock for hours on 2026-11-07.
