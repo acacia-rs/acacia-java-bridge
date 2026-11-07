@@ -28,8 +28,8 @@ check_framemap() {
   local k="cmd=gamemode+creative+Bridge cmd=fill+3+-60+8+13+-57+8+stone cmd=replaceitem+entity+Bridge+slot.hotbar+1+frame+1"
   k+=" wait=1 $(frames_at 8) 2=0.1 wait=0.3 mouse3=0.2 wait=1 cmd=tp+Walker+8.5+-60+5.5 wait=1"
   k+=" cmd=tp+Bridge+8.5+-60+3.5+facing+8.5+-60+8 wait=1.5 shot=$OUT/framemap-0-empty.png"
-  k+=" cmd=replaceitem+entity+Walker+slot.hotbar+0+map+1 wait=6 shot=$OUT/framemap-1-map.png"
-  run framemap SCENE=1 WALKER_MAP=8,-59,7 WALKER_STAY=1 AFTER_JOIN=1 RUST_LOG=frames=debug,maps=debug BRIDGE_LOG_LINES=300 BDS_GREP="Replaced|ERROR" KEYS="$k"
+  k+=" cmd=replaceitem+entity+Walker+slot.hotbar+0+map+1 wait=6 cmd=tp+Walker+12.5+-60+3.5 wait=1.5 shot=$OUT/framemap-1-map.png"
+  run framemap SCENE=1 WALKER_MAP=8,-59,7 WALKER_STAY=1 AFTER_JOIN=1 RUST_LOG=frames=debug,maps=debug BRIDGE_LOG_LINES=3000 BDS_GREP="Replaced|ERROR" KEYS="$k"
   verdict framemap.sent "$(plain "$OUT/framemap.log" | grep -q 'frame changed.*FilledMap'; echo $?)" "$OUT/framemap.log"
   verdict framemap.render "$(gt "$(img diff "$OUT/framemap-0-empty.png" "$OUT/framemap-1-map.png" 213,120,1067,600)" 0.01; echo $?)" "read $OUT/framemap-1-map.png"
   verdict framemap.log "$(client_clean framemap; echo $?)" "$OUT/framemap.client.log"
@@ -37,8 +37,8 @@ check_framemap() {
 
 # Another player's held map: the walker fills a map and keeps it in hand next to the player.
 check_mapheld() {
-  local k="cmd=gamemode+creative+Bridge cmd=tp+Walker+4.5+-60+3.5 wait=1 cmd=tp+Bridge+4.5+-60+0.5+facing+4.5+-60+3.5 wait=1.5 shot=$OUT/mapheld-0-before.png"
-  k+=" cmd=replaceitem+entity+Walker+slot.hotbar+0+map+1 wait=6 shot=$OUT/mapheld-1-held.png"
+  local k="cmd=gamemode+creative+Bridge cmd=tp+Walker+4.5+-60+3.5+facing+4.5+-60+0.5 wait=1 cmd=tp+Bridge+4.5+-60+0.5+facing+4.5+-60+3.5 wait=1.5 shot=$OUT/mapheld-0-before.png"
+  k+=" cmd=replaceitem+entity+Walker+slot.hotbar+0+map+1 wait=6 cmd=tp+Walker+4.5+-60+2.5+facing+4.5+-60+0.5 wait=1.5 shot=$OUT/mapheld-1-held.png"
   run mapheld SCENE=1 WALKER_MAP=1 WALKER_STAY=1 AFTER_JOIN=1 RUST_LOG=maps=debug BRIDGE_LOG_LINES=300 BDS_GREP="Replaced|ERROR" KEYS="$k"
   verdict mapheld.render "$(gt "$(img diff "$OUT/mapheld-0-before.png" "$OUT/mapheld-1-held.png" 213,120,1067,600)" 0.003; echo $?)" "read $OUT/mapheld-1-held.png"
   verdict mapheld.log "$(client_clean mapheld; echo $?)" "$OUT/mapheld.client.log"
