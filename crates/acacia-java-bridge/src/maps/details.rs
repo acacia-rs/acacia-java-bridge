@@ -27,6 +27,7 @@ impl Details {
             return;
         }
         if let Ok(p) = packet.decode::<ClientboundMapItemData>() {
+            tracing::trace!(target: "maps", map = p.map_id, picture = p.pixels.is_some(), "map packet");
             self.apply(&p);
         }
     }

@@ -76,7 +76,7 @@ pub async fn play(conn: GameConn, profile: GameProfile, mut bot: Bot, registries
                         tracing::debug!(error = %e, "dismount refused");
                     }
                 }
-                if let Some(action) = blocks::action(&packet) {
+                if let Some(action) = blocks::action(&packet).or_else(|| blocks::frame_action(&packet, level.entities())) {
                     let ack = blocks::run(&mut bot, action, &mut inbox, &mut backlog).await;
                     // the changed blocks first: on the ack the client drops its prediction for what it was last sent
                     poll_chunks(&mut chunks, &bot, level_dimension);

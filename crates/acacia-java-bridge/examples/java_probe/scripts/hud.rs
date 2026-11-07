@@ -33,6 +33,17 @@ pub const SLOTS: Script = &[
     (13, Step::Command("scoreboard objectives setdisplay sidebar kills")),
 ];
 
+/// An ascending sidebar (Bedrock's `ascending`), then descending again: the `score` lines show the scores sent (negated
+/// while ascending, with a number format) and a resend when only the order changes.
+pub const SORT: Script = &[
+    (3, Step::Command("scoreboard objectives add ranks dummy Ranks")),
+    (3, Step::Command("scoreboard players set Alice ranks 3")),
+    (3, Step::Command("scoreboard players set Bob ranks 10")),
+    (3, Step::Command("scoreboard players set Carol ranks 1")),
+    (4, Step::Command("scoreboard objectives setdisplay sidebar ranks ascending")),
+    (8, Step::Command("scoreboard objectives setdisplay sidebar ranks descending")),
+];
+
 /// Fade times: `times` first (SetDurations), then titles with the other times, and a reset.
 pub const TITLE_TIMES: Script = &[
     (3, Step::Command("title @s times 5 400 20")),

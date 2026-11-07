@@ -119,7 +119,7 @@ impl LevelSync {
         out.extend(self.entity_effects.poll(bot, &self.entities, status.marks()));
         out.extend(self.combat.poll(bot, &self.entities));
         out.extend(self.hud.poll(bot));
-        out.into_iter().map(Outgoing::from).chain(self.maps.poll(bot, status.map_details())).collect()
+        out.into_iter().map(Outgoing::from).chain(self.maps.poll(bot, status.map_details(), self.entities.shown_maps(bot))).collect()
     }
 }
 

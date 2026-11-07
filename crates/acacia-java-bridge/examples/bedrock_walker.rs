@@ -23,6 +23,18 @@ async fn main() -> anyhow::Result<()> {
         let result = bot.break_block([target[0], target[1], target[2]]).await;
         eprintln!("walker dig {target:?}: {result:?}");
     }
+    // WALKER_MAP=1|x,y,z: once the console has given it an empty map (replaceitem ... slot.hotbar 0 map 1), fill it and
+    // keep it in hand, or put it into the frame at x,y,z (the north face, the way tests hang them)
+    if let Ok(spec) = std::env::var("WALKER_MAP") {
+        while bot.state().items.name(bot.state().inventory.held().network_id) != Some("minecraft:empty_map") {
+            bot.wait_ticks(10).await?;
+        }
+        eprintln!("walker map: {:?}", bot.make_map().await);
+        if let Some(at) = spec.split(',').map(|c| c.parse().ok()).collect::<Option<Vec<i32>>>().filter(|c| c.len() == 3) {
+            bot.wait_ticks(20).await?;
+            eprintln!("walker frame {at:?}: {:?}", bot.use_item_on_block([at[0], at[1], at[2]], acacia_bot::interact::Face::North).await);
+        }
+    }
     // WALKER_STAY=1: stand where the server put it (tests tp it into view)
     while std::env::var_os("WALKER_STAY").is_some() {
         bot.wait_ticks(20).await?;

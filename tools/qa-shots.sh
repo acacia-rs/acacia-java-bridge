@@ -180,6 +180,7 @@ check_sounds() {
 . "$R/tools/qa-stations.sh"
 . "$R/tools/qa-rides.sh"
 . "$R/tools/qa-gear.sh"
+. "$R/tools/qa-frames.sh"
 
 # Heavy runs share one http server for form images
 python3 -m http.server 19199 --bind 127.0.0.1 --directory "$R/tools/formtest-pack" > /dev/null 2>&1 &

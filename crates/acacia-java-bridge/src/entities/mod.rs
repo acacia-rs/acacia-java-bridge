@@ -3,6 +3,8 @@
 mod armor_stand;
 mod equipment;
 mod falling;
+mod frame_sync;
+mod frames;
 mod kinds;
 mod metadata;
 mod painting_sizes;
@@ -21,7 +23,7 @@ use acacia_bot::{
     proto::types::{MetadataDictionaryItemKey as Key, Vec3f},
     state::Entity,
 };
-use azalea_core::{delta::LpVec3, entity_id::MinecraftEntityId, position::Vec3};
+use azalea_core::{delta::LpVec3, direction::Direction, entity_id::MinecraftEntityId, position::Vec3};
 use azalea_entity::{EntityDataItem, EntityMetadataItems, LookDirection};
 use azalea_protocol::packets::game::{
     ClientboundGamePacket,
@@ -38,7 +40,7 @@ pub use self::{
     pickup::PACKET as PICKUP_PACKET,
     vehicle::{java_feet, java_yaw},
 };
-use self::{falling::FallingBlocks, paintings::Paintings, variants::Variants};
+use self::{falling::FallingBlocks, frame_sync::FrameSync, paintings::Paintings, variants::Variants};
 use acacia_bot::proto::RawPacket;
 use azalea_registry::builtin::EntityKind;
 use crate::{
@@ -70,6 +72,7 @@ pub struct EntitySync {
     paintings: Paintings,
     /// Java id by Bedrock unique id of the paintings sent.
     painted: HashMap<i64, MinecraftEntityId>,
+    frames: FrameSync,
     /// Entities whose position the client works out itself (a vehicle it drives, riders): no position syncs.
     held: HashSet<u64>,
 }
@@ -83,6 +86,7 @@ impl EntitySync {
             falling: FallingBlocks::default(),
             paintings: Paintings::new(registries),
             painted: HashMap::new(),
+            frames: FrameSync::default(),
             held: HashSet::new(),
         }
     }
@@ -93,7 +97,7 @@ impl EntitySync {
 
     /// Removes everything the client holds: a Respawn into the same dimension keeps the client's entities.
     pub fn remove_all(&self) -> Option<ClientboundGamePacket> {
-        let entity_ids: Vec<_> = self.sent.values().map(|s| s.id).chain(self.painted.values().copied()).collect();
+        let entity_ids: Vec<_> = self.sent.values().map(|s| s.id).chain(self.painted.values().copied()).chain(self.frames.entity_ids()).collect();
         (!entity_ids.is_empty()).then(|| ClientboundGamePacket::RemoveEntities(ClientboundRemoveEntities { entity_ids }))
     }
 
@@ -149,6 +153,7 @@ impl EntitySync {
             }
         }
         out.extend(self.poll_paintings());
+        out.extend(self.frames.poll(bot, &mut self.next_id));
         out
     }
 
@@ -179,6 +184,23 @@ impl EntitySync {
             out.extend(data_packet(id, painting.data.clone()));
         }
         out
+    }
+
+    /// The block and facing of the item frame with this Java id.
+    pub fn frame_block(&self, id: MinecraftEntityId) -> Option<([i32; 3], Direction)> {
+        self.frames.block_of(id)
+    }
+
+    /// The Bedrock maps the client sees outside the player's inventory: in frames, in other entities' hands, on the ground.
+    pub fn shown_maps(&self, bot: &Bot) -> Vec<i64> {
+        let mut maps: Vec<i64> = self.frames.maps().collect();
+        for e in bot.state().entities.iter().filter(|e| self.sent.contains_key(&e.runtime_id)) {
+            maps.extend(e.item.iter().filter_map(|s| s.map_id()));
+            if let Some(eq) = e.equipment.as_deref() {
+                maps.extend([&eq.main_hand, &eq.off_hand].into_iter().filter_map(|s| s.map_id()));
+            }
+        }
+        maps
     }
 
     /// Keeps the paintings `old` knew about (same dimension, new Java level).

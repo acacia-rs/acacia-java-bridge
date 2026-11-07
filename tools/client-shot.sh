@@ -41,7 +41,7 @@ exec flock -o "${HEAVY_LOCK:-/tmp/acacia-java-bridge-heavy.lock}" bash "$POOL" r
     else
       sleep "$wait"
     fi
-    ffmpeg -loglevel error -y -f x11grab -video_size 1280x720 -i :97 -frames:v 1 "$shot"
+    timeout 30 ffmpeg -loglevel error -y -f x11grab -video_size 1280x720 -i :97 -frames:v 1 "$shot"
     kill -- -$client 2>/dev/null
     for _ in $(seq 20); do kill -0 $client 2>/dev/null || break; sleep 0.1; done
     kill -9 -- -$client 2>/dev/null; kill $xvfb

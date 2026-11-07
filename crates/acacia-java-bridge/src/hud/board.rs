@@ -5,7 +5,7 @@ use std::collections::{BTreeMap, HashMap};
 
 use acacia_bot::{
     Bot,
-    state::{SLOT_BELOW_NAME, SLOT_LIST, SLOT_SIDEBAR},
+    state::{SLOT_BELOW_NAME, SLOT_LIST, SLOT_SIDEBAR, SortOrder},
 };
 use azalea_chat::numbers::NumberFormat;
 use azalea_core::objectives::ObjectiveCriteria;
@@ -30,6 +30,8 @@ pub struct Line {
     owner: String,
     display: Option<String>,
     score: i32,
+    /// Java's sidebar only sorts descending: an ascending objective sends the negated score and shows the real one.
+    ascending: bool,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -54,23 +56,26 @@ impl Snapshot {
             .map(|p| (p.entity_unique_id, p.username.chars().take(MAX_NAME).collect()))
             .collect();
         let mut snapshot = Self::default();
-        for (slot, _) in SLOTS {
-            let Some(o) = state.scoreboard.displayed(slot) else { continue };
+        let displayed: Vec<_> = SLOTS.iter().filter_map(|(slot, _)| Some((*slot, state.scoreboard.displayed(slot)?))).collect();
+        for (slot, o) in &displayed {
             snapshot.slots.insert(slot, o.name.clone());
-            snapshot.objectives.entry(o.name.clone()).or_insert_with(|| shown(o, &names));
+            // negated scores would show in the other slots
+            let alone = displayed.iter().filter(|(_, other)| other.name == o.name).count() == 1;
+            let ascending = alone && *slot == SLOT_SIDEBAR && o.sort_order == SortOrder::Ascending;
+            snapshot.objectives.entry(o.name.clone()).or_insert_with(|| shown(o, &names, ascending));
         }
         snapshot
     }
 }
 
-fn shown(o: &acacia_bot::state::Objective, names: &HashMap<i64, String>) -> Shown {
+fn shown(o: &acacia_bot::state::Objective, names: &HashMap<i64, String>, ascending: bool) -> Shown {
     let scores = o
         .scores
         .iter()
         .map(|(&id, e)| {
             let line = match e.entity_unique_id {
-                None => Line { owner: format!("b{id}"), display: Some(e.display.clone()), score: e.score },
-                Some(uid) => Line { owner: names.get(&uid).cloned().unwrap_or_else(|| format!("#{uid}")), display: None, score: e.score },
+                None => Line { owner: format!("b{id}"), display: Some(e.display.clone()), score: e.score, ascending },
+                Some(uid) => Line { owner: names.get(&uid).cloned().unwrap_or_else(|| format!("#{uid}")), display: None, score: e.score, ascending },
             };
             (id, line)
         })
@@ -145,12 +150,18 @@ fn add_or_change(shown: &Shown, add: bool) -> Method {
 
 fn set_score(objective: &str, line: &Line) -> ClientboundGamePacket {
     tracing::debug!(target: "hud", objective, ?line, "score");
+    let (score, number_format) = if line.ascending {
+        // Java's default sidebar numbers are red
+        (line.score.checked_neg().unwrap_or(i32::MAX), Some(NumberFormat::Fixed { value: chat::coloured(&format!("§c{}", line.score)) }))
+    } else {
+        (line.score, None)
+    };
     ClientboundGamePacket::SetScore(ClientboundSetScore {
         owner: line.owner.clone(),
         objective_name: objective.to_owned(),
-        score: line.score as u32,
+        score: score as u32,
         display: line.display.as_deref().map(chat::coloured),
-        number_format: None,
+        number_format,
     })
 }
 

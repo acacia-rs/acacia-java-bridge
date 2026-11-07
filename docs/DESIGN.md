@@ -183,9 +183,14 @@ against the 26.3 jar with javap and read back by hand in `hud/wire_tests.rs`.
   action bar (plain and JSON rawtext variants), `SetDurations` -> titles animation, clear, reset (clear + reset times).
 - Scoreboard (`board.rs`): only objectives some slot shows (sidebar, list, below name) are sent: Remove + Add, scores,
   then the slot. Fake players are owner `b<scoreboard id>` with the Bedrock name as the display component; player and
-  entity entries use the player-list name (else `#<unique id>`). Sorting is Java's (descending); Bedrock's ascending
-  order is not reproduced. azalea's `SetObjective` writes the number format without vanilla's presence byte, so we send
-  `NumberFormat::Blank` (byte 0 = absent, default red numbers); custom number formats are not supported.
+  entity entries use the player-list name (else `#<unique id>`). Java's sidebar only sorts descending, so an ascending
+  objective (`setdisplay sidebar <o> ascending`) that only the sidebar shows sends each score negated, with a per-score
+  `Fixed` number format that draws the real value in red (`SetScore`'s optional number format, read off the jar: a bool,
+  the format type VarInt, the component). The objective's own format stays `NumberFormat::Blank`: azalea's
+  `SetObjective` writes it without vanilla's presence byte, so Blank's kind 0 reads as "absent" (default red numbers).
+  Ties sort by owner on Java (`b<id>` for fake players) but by display name on Bedrock, so equal scores can swap. An
+  ascending objective also shown in the list or below-name slot stays descending (the negated numbers would show
+  there). Bedrock has no number formats of its own, so nothing else uses them.
 - Nothing to translate: Bedrock has no tab list header/footer packet and no teams.
 - Verified on the real client (`tools/qa-shots.sh hud`): sidebar with title and score, score change and reset, title +
   subtitle + action bar with colours, clear, wither boss bar (named, purple, partial) and its removal.
@@ -381,10 +386,27 @@ effects and map data) resends everything.
   differently after a death 40 blocks east than after one 40 blocks west; probe `deathplace` prints `last death ...`.
   Java has no client representation for Bedrock's player (bed) spawn or respawn anchors (the compass shows the world spawn
   and the last death only), so those are not translated.
-- Open: item-frame maps (a Bedrock frame is a block with a block entity, not an entity; nothing creates a Java
-  `item_frame`), maps in other players' hands, tracking of Bedrock's `MapInfoRequest` for maps first seen after the server
-  stops sending them; the particle list uses each effect's base colour, not Java's blended potion colour; max absorption
-  (server side only on Java).
+- Item frames (`entities/frames.rs`, `frame_sync.rs`): a Bedrock frame is a block (`frame`, `glow_frame`, state
+  `facing_direction` 0..5 = down, up, north, south, west, east, the way its face points) with an `ItemFrame` /
+  `GlowItemFrame` block entity: `Item` (save-format stack: `Name`, `Count`, `Damage`, `tag`, a map's `tag.map_uuid`),
+  `ItemRotation` (float degrees, 45 per turn), `ItemDropChance`; an empty frame has no `Item`. Seen on BDS
+  (`PROBE_ARGS=frames`, `RUST_LOG=frames=debug`). The bridge scans the bot's block entities each poll and keeps one Java
+  `item_frame` / `glow_item_frame` entity per frame: spawn data = `Direction.get3DDataValue` (same numbering as
+  Bedrock's), position = the block's centre (`BlockAttachedEntity.setPos` takes `BlockPos.containing`), entity data
+  8 direction, 9 item, 10 rotation in eighths (javap `ItemFrame`: `DATA_ITEM`, `DATA_ROTATION` after
+  `HangingEntity.DATA_DIRECTION`). The item goes through the normal conversion (`items::components::apply`), so a
+  framed map carries `MapId`. An item change or a turn is a `SetEntityData`; a different facing or glow is a new entity;
+  a destroyed frame (its block entity gone) is removed. A frame placed by `setblock` spawns too. The Java chunk holds air
+  where the frame block is (the frame block maps to nothing). A click on the frame entity (`Interact`, main hand) becomes a
+  Bedrock use of the frame block, an `Attack` a break (`blocks::frame_action`; the ack carries sequence 0).
+- Maps outside the inventory (`maps/mod.rs`): `MapSync::poll` also takes the maps in frames, in other entities' hands
+  and in dropped items (`EntitySync::shown_maps`), so a framed or someone else's map has its picture on the client. A
+  map whose picture acacia lacks gets a Bedrock `MapInfoRequest` (no client pixels, as the viewer sends), repeated after
+  5 s unanswered. On BDS the picture arrives unasked in every case tried (a walker's held map, a walker's map put into a
+  frame 70 blocks away), so the ask only fires for a map BDS never sent; `JAVA_BRIDGE_TEST_ASK_MAPS=1` asks for every map
+  once to exercise it (`RUST_LOG=maps=trace` prints each `map packet`).
+- Open: the particle list uses each effect's base colour, not Java's blended potion colour; max absorption (server side
+  only on Java); frame item drop chance, invisible and fixed frames (Bedrock has neither).
 
 ## Riding
 
@@ -623,6 +645,12 @@ the server. The bridge adds only the Java side:
   logs client vs simulated positions per poll.
 - Status probes: `PROBE_ARGS=status|pickup` (effects, attributes, world spawn, pickup; `map_frame` in `report.rs` reads
   `MapItemData` by hand).
+- Frame and map probes (`scripts/frames.rs`): `PROBE_ARGS=frames|framemap` (frames placed, filled, turned, a glow frame, a
+  floor frame; a map framed and the frame broken), and with `SCENE=1` and the walker's `WALKER_MAP=1|x,y,z` (it fills the
+  empty map the console gives it, keeps it or hangs it in the frame at x,y,z; `WALKER_STAY=1`): `framemapother`,
+  `framemapheld`, `framemapfar`. `PROBE_ARGS=sidesort` is the ascending sidebar. Real client: `tools/qa-shots.sh frames
+  framemap mapheld` (`tools/qa-frames.sh`). `client-shot.sh` now wraps its final ffmpeg grab in `timeout 30`: a wedged grab
+  held the shared heavy lock for hours on 2026-11-07.
 - Entity probes: `PROBE_ARGS=boats|stand|standsneak|painting|fall|skulls|hanging` (`scripts/ents.rs`; `paintsizes|paintdim` in `scripts/paintings.rs`; dispensers, summons,
   placed items), `chips` with `SCENE=1 WALKER_DIG=1,-61,0` (a second player breaks a block: block-chip particles and
   level event 2001 arrive with the grass state, verified). `endexit` falls through an end portal from y 140 (portal

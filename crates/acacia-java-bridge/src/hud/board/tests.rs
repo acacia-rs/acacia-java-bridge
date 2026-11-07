@@ -1,7 +1,17 @@
 use super::*;
 
 fn line(owner: &str, score: i32) -> Line {
-    Line { owner: owner.into(), display: None, score }
+    Line { owner: owner.into(), display: None, score, ascending: false }
+}
+
+#[test]
+fn an_ascending_line_sends_the_negated_score_and_shows_the_real_one() {
+    let line = Line { ascending: true, ..line("a", 7) };
+    let ClientboundGamePacket::SetScore(p) = set_score("kills", &line) else { panic!("not a score") };
+    assert_eq!(p.score as i32, -7);
+    assert!(matches!(p.number_format, Some(NumberFormat::Fixed { ref value }) if value.to_string().contains('7')));
+    let ClientboundGamePacket::SetScore(plain) = set_score("kills", &self::line("a", 7)) else { panic!("not a score") };
+    assert_eq!((plain.score, plain.number_format), (7, None));
 }
 
 fn snapshot(slot: &'static str, name: &str, scores: &[(i64, Line)]) -> Snapshot {

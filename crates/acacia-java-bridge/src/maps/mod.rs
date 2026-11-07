@@ -6,11 +6,16 @@
 mod details;
 mod palette;
 
-use std::{collections::HashMap, io, sync::Arc};
+use std::{
+    collections::{BTreeSet, HashMap},
+    io,
+    sync::{Arc, LazyLock},
+    time::{Duration, Instant},
+};
 
 use acacia_bot::{
     Bot,
-    proto::types::MapDecorationType as Bedrock,
+    proto::{packets::MapInfoRequest, types::MapDecorationType as Bedrock},
     state::{MAP_SIZE, MapImage},
 };
 use azalea_buf::{AzBuf, AzBufVar};
@@ -31,18 +36,34 @@ pub fn java_id(bedrock: i64) -> i32 {
 /// The picture and the details last sent for a map.
 type SentMap = (Arc<MapImage>, u64);
 
+/// How long a `MapInfoRequest` goes unanswered before it is sent again.
+const ASK_AGAIN: Duration = Duration::from_secs(5);
+
+/// Test hook: ask for every map once, even one BDS already sent (BDS sends them unasked, so the ask path never runs).
+static TEST_ASK_ALL: LazyLock<bool> = LazyLock::new(|| std::env::var_os("JAVA_BRIDGE_TEST_ASK_MAPS").is_some());
+
 #[derive(Default)]
 pub struct MapSync {
     sent: HashMap<i64, SentMap>,
+    asked: HashMap<i64, Instant>,
 }
 
 impl MapSync {
-    pub fn poll(&mut self, bot: &Bot, details: &Details) -> Vec<Outgoing> {
+    /// Pictures for the maps in the player's inventory and `shown`, the ones in frames and other entities' hands. BDS
+    /// sends a held map unasked; any other the client has to ask for (`MapInfoRequest`), as the Bedrock client does.
+    pub fn poll(&mut self, bot: &Bot, details: &Details, shown: impl IntoIterator<Item = i64>) -> Vec<Outgoing> {
         let state = bot.state();
         let held = state.inventory.iter().map(|(_, _, s)| s).chain([state.inventory.cursor()]).filter_map(|s| s.map_id());
+        let wanted: BTreeSet<i64> = held.chain(shown).collect();
         let mut out = Vec::new();
-        for id in held {
-            let Some(image) = state.maps.get(id) else { continue };
+        for id in wanted {
+            if *TEST_ASK_ALL && !self.asked.contains_key(&id) {
+                self.ask(bot, id);
+            }
+            let Some(image) = state.maps.get(id) else {
+                self.ask(bot, id);
+                continue;
+            };
             let detail = details.get(id);
             if self.sent.get(&id).is_some_and(|(sent, revision)| Arc::ptr_eq(sent, image) && *revision == detail.revision) {
                 continue;
@@ -51,6 +72,15 @@ impl MapSync {
             out.extend(item_data_frame(id, image, &detail).map(Outgoing::Frame));
         }
         out
+    }
+
+    fn ask(&mut self, bot: &Bot, id: i64) {
+        if self.asked.get(&id).is_some_and(|at| at.elapsed() < ASK_AGAIN) {
+            return;
+        }
+        self.asked.insert(id, Instant::now());
+        tracing::debug!(target: "maps", id, "asking for a map");
+        bot.client().send(&MapInfoRequest { map_id: id, client_pixels: Vec::new() });
     }
 }
 
