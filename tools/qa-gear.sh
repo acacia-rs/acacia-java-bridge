@@ -25,13 +25,20 @@ check_anvilcreative() {
   verdict anvilcreative.log "$(client_clean anvilc; echo $?)" "$OUT/anvilc.client.log"
 }
 
+# book_ink <before.png> <after.png>: extra near-black pixels (fraction) in the page's text box. The page is light whatever the
+# time of day, so unlike a whole-window diff this does not depend on the world behind the screen or the cursor blink.
+book_ink() {
+  local box=519,184,747,300
+  awk -v a="$(img dark "$1" "$box")" -v b="$(img dark "$2" "$box")" 'BEGIN { print b - a }'
+}
+
 # Book and quill: opened with a right-click, text typed, closed; then the same book signed from the screen.
 check_book() {
-  local k="cmd=give+Bridge+writable_book+1 wait=1 1=0.1 2=0.1 wait=0.5 mouse3=0.2 wait=2 shot=$OUT/book-1-open.png h=0.1 i=0.1 wait=1 shot=$OUT/book-2-typed.png"
+  local k="cmd=give+Bridge+writable_book+1 wait=1 1=0.1 2=0.1 wait=0.5 mouse3=0.2 wait=2 shot=$OUT/book-1-open.png h=0.1 e=0.1 l=0.1 l=0.1 o=0.1 wait=1 shot=$OUT/book-2-typed.png"
   k+=" click=536,531 wait=1 shot=$OUT/book-3-title.png t=0.1 o=0.1 m=0.1 wait=0.5 shot=$OUT/book-4-titled.png click=536,531 wait=2"
   k+=" e=0.1 wait=1.5 move=531,494 wait=1 shot=$OUT/book-5-hover.png Escape=0.1 wait=1"
   run book AFTER_JOIN=1 BDS_GREP="Gave|ERROR" KEYS="$k"
-  verdict book.type "$(gt "$(img diff "$OUT/book-1-open.png" "$OUT/book-2-typed.png" 213,120,1067,600)" 0.0003; echo $?)" "$OUT/book-2-typed.png"
+  verdict book.type "$(gt "$(book_ink "$OUT/book-1-open.png" "$OUT/book-2-typed.png")" 0.002; echo $?)" "typed text on the page: $OUT/book-2-typed.png"
   verdict book.signed "$(gt "$(img diff "$OUT/book-4-titled.png" "$OUT/book-5-hover.png" 213,120,1067,600)" 0.1; echo $?)" "title and author in the tooltip: read $OUT/book-5-hover.png"
   verdict book.log "$(client_clean book; echo $?)" "$OUT/book.client.log"
 }

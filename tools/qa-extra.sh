@@ -5,18 +5,20 @@ plain() { sed 's/\x1b\[[0-9;]*m//g' "$1"; }
 
 # Secure-chat toast ("Chat messages can't be verified", dark blue box at the top right of the window): the client
 # shows it unless it can validate profile keys and Login says enforcesSecureChat (docs/DESIGN.md, Secure chat).
-# toast_run <name> <ENV=value>...: a shot every 1.5 s from 20 s after launch, which spans the join and the toast's few seconds.
+# toast_run <name> <ENV=value>...: shots back to back (about one a second) from the client's "Connecting to" log line, which
+# is just before the Login that raises the toast. A timer from launch missed it: the client's start-up time varies by 20 s.
+TOAST_SHOTS=40
 toast_run() {
-  local name=$1 k="wait=20" i; shift
-  for i in $(seq -w 1 30); do k+=" shot=$OUT/$name-$i.png wait=1.5"; done
-  env "$@" KEYS="$k" KEYS_SECONDS=100 bash "$R/tools/client-shot.sh" "$OUT/$name-final.png" 100 > "$OUT/$name.log" 2>&1
+  local name=$1 k="wait=0.1" i; shift
+  for i in $(seq -w 1 $TOAST_SHOTS); do k+=" shot=$OUT/$name-$i.png wait=0.3"; done
+  env "$@" AFTER_JOIN=1 JOIN_LOG="Connecting to" JOIN_SETTLE=0 KEYS="$k" bash "$R/tools/client-shot.sh" "$OUT/$name-final.png" 100 > "$OUT/$name.log" 2>&1
   cp "$R/mod/run/logs/latest.log" "$OUT/$name.client.log" 2> /dev/null
 }
 
 # toast_frames <name>: how many shots show the toast (the box's blue covers well over 3% of the window)
 toast_frames() {
   local i n=0
-  for i in $(seq -w 1 30); do gt "$(img color "$OUT/$1-$i.png" 8,44,76 4)" 0.03 && n=$((n + 1)); done
+  for i in $(seq -w 1 $TOAST_SHOTS); do gt "$(img color "$OUT/$1-$i.png" 8,44,76 4)" 0.03 && n=$((n + 1)); done
   echo "$n"
 }
 
@@ -25,8 +27,8 @@ check_toast() {
   toast_run toast-insecure JAVA_BRIDGE_TEST_INSECURE_CHAT=1
   local secure insecure
   secure=$(toast_frames toast-secure); insecure=$(toast_frames toast-insecure)
-  verdict toast.secure "$([ "$secure" = 0 ]; echo $?)" "shots with the toast: $secure of 30, none expected ($OUT/toast-secure-NN.png)"
-  verdict toast.insecure "$([ "$insecure" -ge 2 ]; echo $?)" "shots with the toast: $insecure of 30 ($OUT/toast-insecure-NN.png)"
+  verdict toast.secure "$([ "$secure" = 0 ]; echo $?)" "shots with the toast: $secure of $TOAST_SHOTS, none expected ($OUT/toast-secure-NN.png)"
+  verdict toast.insecure "$([ "$insecure" -ge 2 ]; echo $?)" "shots with the toast: $insecure of $TOAST_SHOTS ($OUT/toast-insecure-NN.png)"
   verdict toast.log "$(client_clean toast-secure; echo $?)" "$OUT/toast-secure.client.log"
 }
 
@@ -203,14 +205,26 @@ check_fxothers() {
   verdict fxothers.log "$(client_clean fxothers; echo $?)" "$OUT/fxothers.client.log"
 }
 
-# Map decorations: a filled map used on a banner gets a banner marker (Bedrock sends its type and colour; a named banner would
-# add a label). The map is held up before and after; the bridge log lists each decoration BDS sent (target maps).
+# Map decorations: BDS marks the holder on a filled map (a white marker, type 0, that follows the player), and the bridge
+# sends it in the Java MapItemData. The map is filled, a banner is placed and the map used on it, then the player is moved
+# 40 blocks; the bridge log ("map frame sent", target maps) must list the white marker at two different offsets. BDS adds no
+# marker for the banner (a use on a placed banner leaves the list unchanged, 2026-11), so the log's other markers are only reported.
+map_markers() {
+  plain "$OUT/mapdeco.log" | grep 'map frame sent' | grep -o 'markers=.*'
+}
+
 check_mapdeco() {
-  local k="cmd=gamemode+survival+Bridge cmd=replaceitem+entity+Bridge+slot.hotbar+3+map+1 4=0.1 wait=1 mouse3=0.2 wait=4 shot=$OUT/mapdeco-0-plain.png"
-  k+=" cmd=setblock+3+-60+3+standing_banner cmd=tp+Bridge+3+-60+0.5+facing+3.5+-60+3.5 wait=1.5 look=0,120 wait=0.5 mouse3=0.2 wait=3"
-  k+=" look=0,-120 wait=0.5 shot=$OUT/mapdeco-1-banner.png"
-  run mapdeco AFTER_JOIN=1 RUST_LOG=maps=debug BRIDGE_LOG_LINES=60 BDS_GREP="Replaced|ERROR" KEYS="$k"
-  verdict mapdeco.decoration "$(plain "$OUT/mapdeco.log" | grep -q 'map decorations.*\[(.*)'; echo $?)" "$OUT/mapdeco.log"
+  local k="cmd=gamemode+survival+Bridge cmd=replaceitem+entity+Bridge+slot.hotbar+3+map+1 cmd=replaceitem+entity+Bridge+slot.hotbar+4+banner+1+15"
+  k+=" 4=0.1 wait=1 mouse3=0.2 wait=4 shot=$OUT/mapdeco-0-plain.png"
+  k+=" 5=0.1 cmd=tp+Bridge+4.5+-60+0.2+facing+4.5+-61.1+2.5 wait=1.5 mouse3=0.2 wait=1"
+  k+=" 4=0.1 cmd=tp+Bridge+4.5+-60+1.2+facing+4.5+-61.1+3.5 wait=1.5 mouse3=0.2 wait=3 shot=$OUT/mapdeco-1-banner.png"
+  k+=" cmd=tp+Bridge+-40+-60+40 wait=3 shot=$OUT/mapdeco-2-moved.png"
+  run mapdeco AFTER_JOIN=1 RUST_LOG=maps=debug BRIDGE_LOG_LINES=200 BDS_GREP="Replaced|ERROR" KEYS="$k"
+  local own others
+  own=$(map_markers | grep -o '(Some(0), \[[-0-9]*, [-0-9]*\])' | sort -u | wc -l)
+  others=$(map_markers | grep -o '(Some([1-9][0-9]*), ' | sort -u | tr '\n' ' ')
+  verdict mapdeco.marker "$([ "$own" -ge 2 ]; echo $?)" "own white marker seen at $own offsets, other kinds: ${others:-none} ($OUT/mapdeco.log)"
+  verdict mapdeco.moved "$(gt "$(img diff "$OUT/mapdeco-1-banner.png" "$OUT/mapdeco-2-moved.png" 440,300,880,600)" 0.002; echo $?)" "marker moves on the held map: $OUT/mapdeco-1-banner.png $OUT/mapdeco-2-moved.png"
   verdict mapdeco.log "$(client_clean mapdeco; echo $?)" "$OUT/mapdeco.client.log"
 }
 

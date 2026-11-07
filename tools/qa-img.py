@@ -2,6 +2,7 @@
 
 usage: qa-img.py diff <a.png> <b.png> [x0,y0,x1,y1]   fraction of pixels that changed by more than 24 (box default: all)
        qa-img.py color <a.png> <r,g,b> [tol]          fraction of pixels within tol (default 8) of a colour
+       qa-img.py dark <a.png> [x0,y0,x1,y1]           fraction of near-black pixels (text on a light page, whatever the world's light)
        qa-img.py bright <a.png>                       fraction of pixels brighter than 40 in the game window
        qa-img.py dominant <a.png>                     mean r,g,b of the game window
 The game window is the 854x480 area at (213,120) in the 1280x720 display.
@@ -33,6 +34,9 @@ def main() -> None:
         want = tuple(int(v) for v in sys.argv[3].split(","))
         tol = int(sys.argv[4]) if len(sys.argv) > 4 else 8
         print(f"{fraction(1 if all(abs(a - b) <= tol for a, b in zip(p, want)) else 0 for p in load(sys.argv[2]).getdata()):.4f}")
+    elif cmd == "dark":
+        box = tuple(int(v) for v in sys.argv[3].split(",")) if len(sys.argv) > 3 else WINDOW
+        print(f"{fraction(1 if max(p) < 70 else 0 for p in load(sys.argv[2], box).getdata()):.4f}")
     elif cmd == "bright":
         print(f"{fraction(1 if max(p) > 40 else 0 for p in load(sys.argv[2]).getdata()):.4f}")
     else:

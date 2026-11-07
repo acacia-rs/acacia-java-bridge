@@ -4,6 +4,7 @@
 # SCENE=1 adds mobs and a walking second player (see tools/scene.sh). KEYS="w=3 ..." presses keys in the client
 # (tools/xkeys.py), starting KEYS_SECONDS (default 10) before the shot, or with AFTER_JOIN=1 once the world renders
 # (then use shot=<png> steps; CONSOLE_STEPS runs from the same moment; the final shot is still taken).
+# JOIN_LOG=<pattern> and JOIN_SETTLE=<s> change what AFTER_JOIN waits for in the client log and the pause after it.
 # Build the bridge first (tools/smoke.sh builds it). Heavy: takes HEAVY_LOCK for the whole run.
 R=$(cd "$(dirname "$0")/.." && pwd)
 export ACACIA_BRIDGE_TOKEN=$(head -c16 /dev/urandom | od -An -tx1 | tr -d " \n")  # the login token both the bridge and the client read
@@ -29,8 +30,8 @@ exec flock -o "${HEAVY_LOCK:-/tmp/acacia-java-bridge-heavy.lock}" bash "$POOL" r
     if [ -n "$KEYS" ]; then
       if [ -n "$AFTER_JOIN" ]; then
         # keys and CONSOLE_STEPS start once the world renders; shots are the shot= steps
-        wait_for "$repo/mod/run/logs/latest.log" "Resizing Chunk Sections" 150
-        sleep 4
+        wait_for "$repo/mod/run/logs/latest.log" "${JOIN_LOG:-Resizing Chunk Sections}" 150
+        sleep "${JOIN_SETTLE:-4}"
         console_steps &
       else
         # key steps (tools/xkeys.py) end just before the shot
