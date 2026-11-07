@@ -5,6 +5,8 @@
 //! position and the client corrected with `MoveVehicle` when they part. A vehicle the client does not drive
 //! (minecarts, pigs) is streamed as any entity. See docs/DESIGN.md, Riding.
 
+mod mounts;
+mod pace;
 mod passengers;
 
 use std::time::{Duration, Instant};
@@ -17,12 +19,16 @@ use azalea_protocol::packets::game::{
 };
 
 use crate::{
-    drift::Drift,
+    drift::{DRIFT, Drift},
     entities::{EntitySync, java_feet, java_yaw},
 };
 
 /// A `MoveVehicle` this recent means the client is driving the vehicle (it sends one every tick).
 const DRIVING: Duration = Duration::from_millis(400);
+
+/// Java turns a pig or strider to its rider's yaw at once while BDS turns it slowly, so on boarding the two paths part
+/// by a few blocks before BDS catches up; only a larger gap is corrected (the speed match keeps it from growing).
+const STEERED_DRIFT: f64 = 3.5;
 
 #[derive(Default)]
 pub struct RideSync {
@@ -32,7 +38,10 @@ pub struct RideSync {
     client: Option<(Instant, Vec3)>,
     driving: Option<u64>,
     drift: Drift,
+    pace: pace::Pace,
+    health: mounts::MountHealth,
     shift: bool,
+    was_driven: bool,
     /// The forward key is held for the Java client (see `steer`).
     forced: bool,
 }
@@ -41,7 +50,10 @@ impl RideSync {
     /// Whether `packet` asks to leave the vehicle (shift pressed while seated). Also notes `MoveVehicle`.
     pub fn inbound(&mut self, packet: &ServerboundGamePacket, bot: &Bot) -> bool {
         match packet {
-            ServerboundGamePacket::MoveVehicle(p) => self.client = Some((Instant::now(), p.pos)),
+            ServerboundGamePacket::MoveVehicle(p) => {
+                self.client = Some((Instant::now(), p.pos));
+                self.pace.client(p.pos);
+            }
             ServerboundGamePacket::PlayerInput(p) => {
                 let pressed = p.shift && !self.shift;
                 self.shift = p.shift;
@@ -55,6 +67,7 @@ impl RideSync {
     /// Keeps the order riders boarded in.
     pub fn observe(&mut self, packet: &RawPacket) {
         self.seats.observe(packet);
+        self.health.observe(packet);
     }
 
     /// Java moves a pig or strider that its rider steers (carrot or fungus held, so the client sends `MoveVehicle`)
@@ -77,16 +90,29 @@ impl RideSync {
         if driving != self.driving {
             (self.driving, self.client) = (driving, None);
             self.drift = Drift::default();
+            self.pace.restart();
         }
         let mut held = passengers::riders(bot, entities);
         if let Some(correction) = driving.and_then(|id| self.compare(bot, id)) {
             out.push(correction);
         }
-        if self.driven() {
-            held.extend(driving);
+        let driven = self.driven();
+        if driven != self.was_driven {
+            tracing::debug!(target: "ride", driven, "the client's vehicle steering changed");
+            self.was_driven = driven;
         }
+        if driven {
+            held.extend(driving);
+            out.extend(driving.and_then(|id| self.match_speed(bot, entities, id)));
+        }
+        out.extend(self.health.poll(bot, entities));
         entities.hold_positions(held);
         out
+    }
+
+    fn match_speed(&mut self, bot: &Bot, entities: &EntitySync, runtime_id: u64) -> Option<ClientboundGamePacket> {
+        let kind = &bot.state().entities.get(runtime_id)?.kind;
+        self.pace.poll(kind, entities.java_id(runtime_id)?)
     }
 
     fn driven(&self) -> bool {
@@ -97,14 +123,17 @@ impl RideSync {
         let e = bot.state().entities.get(runtime_id)?;
         let simulated = java_vec(&java_feet(e));
         self.drift.simulated(simulated);
+        self.pace.simulated(simulated);
         let (_, client) = self.client.filter(|(at, _)| at.elapsed() < DRIVING)?;
-        let (err, correct) = self.drift.check(client, simulated);
+        let limit = if pace::is_steered(&e.kind) { STEERED_DRIFT } else { DRIFT };
+        let (err, correct) = self.drift.check_within(client, simulated, limit);
         tracing::trace!(err, ?client, ?simulated, yaw = e.yaw, "vehicle error");
         if !correct {
             return None;
         }
         tracing::debug!(?client, ?simulated, "correcting the vehicle");
         self.client = None;
+        self.pace.restart();
         Some(ClientboundGamePacket::MoveVehicle(ClientboundMoveVehicle { pos: simulated, look_direction: LookDirection::new(java_yaw(e), e.pitch) }))
     }
 }

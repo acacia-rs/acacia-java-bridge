@@ -21,6 +21,8 @@ const ITEM: u8 = 8;
 const PLAYER_SKIN_PARTS: u8 = 16;
 const BABY: u8 = 16;
 const HEALTH: u8 = 9;
+/// `AbstractChestedHorse`: the saddlebags on a donkey, mule or llama.
+const CHESTED: u8 = 19;
 const ALL_SKIN_PARTS: u8 = 0x7f;
 
 /// Mobs whose index 16 is the baby flag (`AgeableMob` and `Zombie` both put it there).
@@ -32,6 +34,12 @@ const AGEABLE: &[&str] = &[
 
 /// Mounts: the client draws the rider's heart row from the vehicle's health, which Java only learns through entity data.
 const MOUNTS: &[&str] = &["camel", "donkey", "horse", "llama", "mule", "pig", "skeleton_horse", "strider", "trader_llama", "zombie_horse"];
+
+/// Whether `kind` (a Bedrock identifier) is a mount.
+pub fn is_mount(kind: &str) -> bool {
+    let name = kind.strip_prefix("minecraft:").unwrap_or(kind);
+    MOUNTS.contains(&name.strip_suffix("_v2").unwrap_or(name))
+}
 
 /// The Java data for `e` as it stands now: the full set this module knows, to diff against what was sent.
 pub fn of(e: &Entity, bot: &Bot, variants: &Variants) -> Vec<EntityDataItem> {
@@ -72,6 +80,9 @@ fn mob(name: &str, e: &Entity, flags: Flag, variants: &Variants) -> Vec<EntityDa
         out.extend(e.health().map(|h| item(HEALTH, EntityDataValue::Float(h))));
     }
     let bedrock_variant = m.int(Key::Variant);
+    if matches!(name, "donkey" | "mule" | "llama" | "trader_llama") {
+        out.push(item(CHESTED, EntityDataValue::Boolean(flags.contains(Flag::CHESTED))));
+    }
     match name {
         "sheep" => {
             let sheared = if flags.contains(Flag::SHEARED) { 0x10 } else { 0 };

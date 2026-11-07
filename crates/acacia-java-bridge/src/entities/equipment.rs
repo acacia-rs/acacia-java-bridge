@@ -49,5 +49,10 @@ pub fn changed(id: MinecraftEntityId, old: &Slots, new: &Slots) -> Option<Client
         .filter(|(slot, item)| old.iter().find(|(s, _)| s == slot).map_or(&ItemStack::Empty, |(_, i)| i) != item)
         .cloned()
         .collect();
-    (!slots.is_empty()).then(|| ClientboundGamePacket::SetEquipment(ClientboundSetEquipment { entity_id: id, slots: EquipmentSlots { slots } }))
+    if slots.is_empty() {
+        return None;
+    }
+    let saddle = slots.iter().any(|(s, i)| *s == EquipmentSlot::Saddle && *i != ItemStack::Empty);
+    tracing::debug!(target: "ride", id = id.0, slots = slots.len(), saddle, "equipment changed");
+    Some(ClientboundGamePacket::SetEquipment(ClientboundSetEquipment { entity_id: id, slots: EquipmentSlots { slots } }))
 }

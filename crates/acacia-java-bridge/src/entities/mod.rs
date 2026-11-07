@@ -34,6 +34,7 @@ use azalea_protocol::packets::game::{
 use uuid::Uuid;
 
 pub use self::{
+    metadata::is_mount,
     paintings::{PACKETS as PAINTING_PACKETS, is_painting_packet},
     pickup::PACKET as PICKUP_PACKET,
     vehicle::{java_feet, java_yaw},

@@ -1,5 +1,5 @@
 # Sourced by qa-shots.sh after qa-extra.sh (uses ride_run, ride_tail, plain, verdict, gt, img, run, OUT): more vehicles.
-# Checks: ridecarrot ridecamel ridedonkey ridestrider ridetwo ridechest ridecartslope ridedim
+# Checks: ridecarrot ridecamel ridedonkey ridestrider ridetwo ridechest ridecartslope ridedim rideretry
 # Every mob stands at (0,-60,3), the player at (0,-60,1.2). `tp ... facing` takes the pitch from a level eye, so the
 # facing target is the mob's centre height minus the eye's (-60 + h - 1.62).
 
@@ -66,4 +66,20 @@ check_ridedim() {
   verdict ridedim.walk1 "$(gt "$(img diff "$OUT/ridedim-2-nether.png" "$OUT/ridedim-3-walked.png")" 0.01; echo $?)" "walked after the change: $OUT/ridedim-3-walked.png"
   verdict ridedim.walk2 "$(gt "$(img diff "$OUT/ridedim-4-back.png" "$OUT/ridedim-5-walked.png")" 0.01; echo $?)" "$OUT/ridedim-5-walked.png"
   verdict ridedim.log "$(client_clean ridedim; echo $?)" "$OUT/ridedim.client.log"
+}
+
+# Level resend while seated: the Nether level is started with its wait event left out (JAVA_BRIDGE_TEST_SKIP_WAIT), a
+# minecart is boarded there, and the 35 s watch sends the same level again with the Bedrock link intact. SetPassengers
+# must go out again for the new entities and the client must come back seated.
+check_rideretry() {
+  local k="wait=1 cmd=execute+in+nether+run+tp+Bridge+30+70+30 wait=3 cmd=execute+in+nether+positioned+30+70+30+run+summon+minecart+30+70+30"
+  k+=" wait=1 cmd=execute+in+nether+positioned+30+70+30+run+ride+Bridge+start_riding+@e[type=minecart,r=6]+teleport_rider wait=15 shot=$OUT/rideretry-1-stuck.png"
+  k+=" wait=40 shot=$OUT/rideretry-2-recovered.png F5=0.1 wait=1 shot=$OUT/rideretry-3-outside.png F5=0.1 Shift_L=0.3 wait=2.5 shot=$OUT/rideretry-4-left.png"
+  run rideretry AFTER_JOIN=1 JAVA_BRIDGE_TEST_SKIP_WAIT=1 RUST_LOG=ride=debug,acacia_java_bridge::ride=debug BRIDGE_LOG_LINES=300 KEYS="$k"
+  local l=$OUT/rideretry.log
+  verdict rideretry.retry "$(plain "$l" | grep -q 'client still loading.*resend=true'; echo $?)" "$l"
+  verdict rideretry.resent "$([ "$(plain "$l" | grep -c 'passengers.*riders=\[1\]')" -ge 2 ]; echo $?)" "SetPassengers sent for the old and the resent level"
+  verdict rideretry.recovered "$(plain "$l" | grep -q 'client loaded the level.*retries=1'; echo $?)" "$OUT/rideretry-2-recovered.png"
+  verdict rideretry.left "$(plain "$l" | grep -qE 'passengers.*riders=\[\]'; echo $?)" "$OUT/rideretry-4-left.png"
+  verdict rideretry.log "$(client_clean rideretry; echo $?)" "$OUT/rideretry.client.log"
 }

@@ -6,7 +6,7 @@ use std::collections::VecDeque;
 use azalea_core::position::Vec3;
 
 /// Blocks between the client and every recent simulated position before it is corrected.
-const DRIFT: f64 = 0.6;
+pub const DRIFT: f64 = 0.6;
 /// Jump arcs and surface bobbing have a different phase in Java and Bedrock (1 block apart is normal), so
 /// height counts for less than distance along the ground.
 const VERTICAL_WEIGHT: f64 = 0.3;
@@ -46,10 +46,15 @@ impl Drift {
     /// The gap to the closest recent pair, and whether it has been over the limit for `SUSTAIN` polls: then the
     /// caller corrects the client, and the client's history is dropped.
     pub fn check(&mut self, client: Vec3, simulated: Vec3) -> (f64, bool) {
+        self.check_within(client, simulated, DRIFT)
+    }
+
+    /// `check` with a wider limit, for a vehicle whose heading the client decides (see `ride::STEERED_DRIFT`).
+    pub fn check_within(&mut self, client: Vec3, simulated: Vec3, limit: f64) -> (f64, bool) {
         push(&mut self.client, client);
         let gap = |p: Vec3, recent: &VecDeque<Vec3>| recent.iter().map(|q| separation(*q, p)).fold(f64::MAX, f64::min);
         let err = gap(client, &self.simulated).min(gap(simulated, &self.client));
-        if err <= DRIFT {
+        if err <= limit {
             self.drifting = 0;
             return (err, false);
         }
