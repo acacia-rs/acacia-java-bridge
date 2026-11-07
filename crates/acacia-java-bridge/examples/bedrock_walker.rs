@@ -35,6 +35,20 @@ async fn main() -> anyhow::Result<()> {
             eprintln!("walker frame {at:?}: {:?}", bot.use_item_on_block([at[0], at[1], at[2]], acacia_bot::interact::Face::North).await);
         }
     }
+    // WALKER_GLIDE=1: wait to be given an elytra and teleported up (tests do both), then glide until killed
+    if std::env::var_os("WALKER_GLIDE").is_some() {
+        loop {
+            bot.wait_ticks(20).await?;
+            if bot.wears_elytra() && bot.state().player.position.y > -50.0 {
+                let result = bot.start_gliding().await;
+                eprintln!("walker glide: {result:?}");
+                break;
+            }
+        }
+        loop {
+            bot.wait_ticks(20).await?;
+        }
+    }
     // WALKER_STAY=1: stand where the server put it (tests tp it into view)
     while std::env::var_os("WALKER_STAY").is_some() {
         bot.wait_ticks(20).await?;
