@@ -105,10 +105,19 @@ Java 26.3 client ──Java protocol 777 (127.0.0.1:<port>)──► bridge (Rus
   players' glide flag and pose were already mapped (`entities/metadata.rs`). A correction while gliding teleports the
   client with acacia's last per-tick velocity (`Drift::velocity`): at rest the client crawled and drifted again.
   `phys-measure.sh glide` (client drops from y 150, jump, then a rocket): glide starts on both sides and tracks within
-  lag (raw mean 15.8 -> 3.1, corrections 7 -> 4). Not proven: the rocket boost. The bridge forwards the use as a plain
-  `UseItem` (acacia predicts the boost only for its own `boost_with_firework`, else waits for the server's GLIDEBOOST),
-  and the Java client probably only predicts a boost from a rocket entity attached to it (unchecked whether the
-  bridge sets that); the run's rocket use never logged a boost, so even the BDS side is unconfirmed.
+  lag (raw mean 15.8 -> 3.1, corrections 7 -> 4).
+  Rocket boost: BDS answers the use with a `MovementEffect` GLIDEBOOST (acacia logs `glide boost duration=44` and boosts
+  its own simulation) and spawns a `fireworks_rocket` entity 50 ms later (measured 2026-11-07). The Java client
+  predicts the boost only from a `FireworkRocketEntity` whose `DATA_ATTACHED_TO_TARGET` (entity data 9, `javap` on
+  26.3) holds the rider's id; before, the bridge sent the rocket unattached and the client lagged the boost by about
+  2 blocks per 250 ms until corrected (glide runs: 5-7 corrections, raw mean 3.4-7.8). `entities/metadata.rs`
+  `attached_rider` now attaches the rocket to the player when BDS names the player in its owner/target metadata or the
+  player glides within 4 blocks of it; BDS removing the rocket ends the boost. UNPROVEN: that change compiled and ran
+  nowhere (the shared `/tmp/jb-heavy.lock` stayed held by other sessions for 3 h), and whether BDS sets owner/target
+  is unread. Re-run `tools/phys-measure.sh glide`: the report now prints `boosts acacia=N` (BDS boosts seen), and
+  corrections should fall below the 5-7 above.
+- Second player: `bedrock_walker` has `WALKER_GLIDE=1` and `tools/qa-elytra.sh` (`qa-shots.sh elytra`) gives it an
+  elytra, then teleports it up so it glides; read the shots for the chest-slot wings and the fall-flying pose. Not run.
 - Skull owners: acacia exposes no owner (Bedrock's Skull block entity carries `SkullType`, `Rotation` only), so heads
   keep the default skin.
 
@@ -129,7 +138,8 @@ Threat model and findings: docs/SECURITY_REVIEW.md. The mechanisms:
   stay open. A vanilla client does not answer the query, so it cannot log in.
 - Bridge session = `BridgeLink`. The mod answers the query only with a live session's token after `listening`
   (or, for a bridge started by hand as `tools/client-shot.sh` does, when `ACACIA_BRIDGE_TOKEN` is in the client's
-  environment: a development path). The answer stores the skin port; every disconnect and `BridgeSession.stop()` clears
+  environment and `FabricLoader.isDevelopmentEnvironment()`: an installed client ignores the variable, so it never
+  answers a foreign loopback server; `BridgeLink.handStartedToken`). The answer stores the skin port; every disconnect and `BridgeSession.stop()` clears
   it. Forms (`FormPayload`) and the skin exemption (`BridgeSkins`) work only while it is set.
 - Skins: URL must be `http://127.0.0.1:<that skin port>/acacia-skin/<16 hex>.png`; the profile needs exactly one
   `textures` property, unsigned. The skin server checks `Host`.

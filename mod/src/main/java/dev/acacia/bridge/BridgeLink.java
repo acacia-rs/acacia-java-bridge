@@ -7,13 +7,14 @@ import java.util.concurrent.CompletableFuture;
 
 import io.netty.buffer.Unpooled;
 import net.fabricmc.fabric.api.client.networking.v1.ClientLoginNetworking;
+import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.resources.Identifier;
 
 /**
  * Whether the current connection is to our own bridge (docs/DESIGN.md, Security). The bridge's login query
  * `acacia_bridge:auth` is answered with the run's token only while a bridge session is listening (or, for a bridge started by
- * hand, when {@link #TOKEN_ENV} is set); that answer is what turns the bridge-only features on (forms, bridge skins). Every
+ * hand in a development environment, when {@link #TOKEN_ENV} is set); that answer is what turns the bridge-only features on (forms, bridge skins). Every
  * disconnect clears it, so ordinary servers never see them.
  */
 public final class BridgeLink {
@@ -29,7 +30,7 @@ public final class BridgeLink {
 
 	public static void register() {
 		ClientLoginNetworking.registerGlobalReceiver(AUTH, (client, handler, query, callbacks) -> {
-			String token = sessionToken != null ? (sessionPort > 0 ? sessionToken : null) : System.getenv(TOKEN_ENV);
+			String token = sessionToken != null ? (sessionPort > 0 ? sessionToken : null) : handStartedToken();
 			int port = parsePort(query);
 			if (token == null || token.isEmpty() || port <= 0) {
 				return CompletableFuture.completedFuture(null);
@@ -39,6 +40,11 @@ public final class BridgeLink {
 			answer.writeBytes(token.getBytes(StandardCharsets.UTF_8));
 			return CompletableFuture.completedFuture(answer);
 		});
+	}
+
+	/** The env token only counts in a Fabric development environment (qa harnesses), never in an installed client. */
+	private static String handStartedToken() {
+		return FabricLoader.getInstance().isDevelopmentEnvironment() ? System.getenv(TOKEN_ENV) : null;
 	}
 
 	/** A fresh 128-bit token for the bridge about to start. */

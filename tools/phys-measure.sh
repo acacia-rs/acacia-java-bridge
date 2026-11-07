@@ -44,6 +44,6 @@ KEYS="cmd=gamemode+survival+Bridge $(echo $BUILD) $GEAR wait=3"
 for s in $want; do KEYS="$KEYS $(steps "$s")"; done
 
 HEAVY_LOCK=${HEAVY_LOCK:-/tmp/jb-heavy-inner.lock} AFTER_JOIN=1 KEYS="$KEYS" BDS_GREP="ladder|stairs|fill|blocks|Could not|Unknown" BRIDGE_LOG_LINES=400000 \
-  RUST_LOG="info,acacia_java_bridge::movement=trace,chat=debug" NO_COLOR=1 \
+  RUST_LOG="info,acacia_java_bridge::movement=trace,acacia_java_bridge::glide=debug,acacia_bot::movement=debug,entities=debug,chat=debug" NO_COLOR=1 \
   "$R/tools/client-shot.sh" "${SHOT:-/tmp/phys-measure.png}" 150 > "$LOG" 2>&1
 python3 -I "$R/tools/phys-report.py" "$LOG"

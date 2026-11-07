@@ -7,10 +7,10 @@ use acacia_bot::{
     state::Entity,
 };
 use azalea_chat::FormattedText;
-use azalea_entity::{EntityDataItem, EntityDataValue, Pose};
+use azalea_entity::{EntityDataItem, EntityDataValue, OptionalUnsignedInt, Pose};
 use azalea_inventory::{ItemStack, ItemStackData};
 
-use super::{armor_stand, variants::Variants, villagers};
+use super::{PLAYER_ID, armor_stand, variants::Variants, villagers};
 use crate::items;
 
 const FLAGS: u8 = 0;
@@ -22,6 +22,9 @@ const PLAYER_SKIN_PARTS: u8 = 16;
 const BABY: u8 = 16;
 const HEALTH: u8 = 9;
 const ALL_SKIN_PARTS: u8 = 0x7f;
+/// `FireworkRocketEntity.DATA_ATTACHED_TO_TARGET`, after Entity's 0-7 and the rocket's item at 8.
+const ROCKET_ATTACHED: u8 = 9;
+const RIDER_REACH: f32 = 4.0;
 
 /// Mobs whose index 16 is the baby flag (`AgeableMob` and `Zombie` both put it there).
 const AGEABLE: &[&str] = &[
@@ -52,7 +55,7 @@ pub fn of(e: &Entity, bot: &Bot, variants: &Variants) -> Vec<EntityDataItem> {
     } else if e.kind == acacia_bot::state::ITEM_KIND {
         out.push(item(ITEM, EntityDataValue::ItemStack(e.item.as_ref().map_or(ItemStack::Empty, |s| stack(bot, s)))));
     } else {
-        out.extend(mob(name, e, flags, variants));
+        out.extend(mob(name, e, bot, flags, variants));
     }
     out
 }
@@ -62,7 +65,7 @@ pub fn changed(old: &[EntityDataItem], new: &[EntityDataItem]) -> Vec<EntityData
     new.iter().filter(|n| !old.iter().any(|o| o == *n)).cloned().collect()
 }
 
-fn mob(name: &str, e: &Entity, flags: Flag, variants: &Variants) -> Vec<EntityDataItem> {
+fn mob(name: &str, e: &Entity, bot: &Bot, flags: Flag, variants: &Variants) -> Vec<EntityDataItem> {
     let m = &e.metadata;
     let mut out = Vec::new();
     if AGEABLE.contains(&name) {
@@ -92,12 +95,26 @@ fn mob(name: &str, e: &Entity, flags: Flag, variants: &Variants) -> Vec<EntityDa
         }
         "horse" => out.push(item(19, EntityDataValue::Int(bedrock_variant & 0xff | (m.int(Key::MarkVariant) & 0xff) << 8))),
         "armor_stand" => out.extend(armor_stand::data(e)),
+        "fireworks_rocket" => out.extend(attached_rider(e, bot).map(|id| item(ROCKET_ATTACHED, EntityDataValue::OptionalUnsignedInt(OptionalUnsignedInt(Some(id)))))),
         "rabbit" => out.push(item(18, EntityDataValue::Int(bedrock_variant))),
         "villager" => out.extend(villagers::data(e).map(|d| item(19, EntityDataValue::VillagerData(d)))),
         "zombie_villager" => out.extend(villagers::data(e).map(|d| item(20, EntityDataValue::VillagerData(d)))),
         _ => {}
     }
     out
+}
+
+/// The Java client predicts a firework boost only from a rocket attached to the gliding player (see docs/DESIGN.md,
+/// Elytra), so the player's rocket gets the player's id: BDS names the rider in the rocket's owner or target, else
+/// any rocket within `RIDER_REACH` of a gliding player is theirs.
+fn attached_rider(e: &Entity, bot: &Bot) -> Option<u32> {
+    let me = &bot.state().player;
+    let named = [Key::OwnerEid, Key::TargetEid].iter().any(|k| e.metadata.entity(*k) == Some(me.runtime_entity_id as i64));
+    let near = bot.is_gliding() && {
+        let d = (e.position.x - me.position.x, e.position.y - me.position.y, e.position.z - me.position.z);
+        d.0 * d.0 + d.1 * d.1 + d.2 * d.2 < RIDER_REACH * RIDER_REACH
+    };
+    (named || near).then_some(PLAYER_ID.0 as u32)
 }
 
 fn base_flags(f: Flag) -> u8 {

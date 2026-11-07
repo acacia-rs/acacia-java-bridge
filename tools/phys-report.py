@@ -20,10 +20,14 @@ def main() -> None:
     for line in open(sys.argv[1], errors="replace"):
         line = ANSI.sub("", line)
         if "bedrock chat" in line and (m := MARK.search(line)):
-            current = stats.setdefault(m[2], {"err": [], "raw": [], "fix": 0}) if m[1] == "START" else None
+            current = stats.setdefault(m[2], {"err": [], "raw": [], "fix": 0, "boost": 0, "rocket": 0}) if m[1] == "START" else None
             continue
         if current is None:
             continue
+        if "glide boost rocket" in line:
+            current["rocket"] += 1
+        elif "glide boost" in line:
+            current["boost"] += 1
         if "correcting drift" in line:
             current["fix"] += 1
         elif "movement error" in line:
@@ -35,7 +39,8 @@ def main() -> None:
             print(f"{name:12} no samples")
             continue
         print(f"{name:12} {len(s['err']):6} {s['fix']:6} {statistics.mean(s['err']):9.3f} {max(s['err']):8.3f} "
-              f"{statistics.mean(s['raw']):9.3f} {max(s['raw']):8.3f}")
+              f"{statistics.mean(s['raw']):9.3f} {max(s['raw']):8.3f}"
+              + (f"  boosts acacia={s['boost']} rockets sent={s['rocket']}" if s["boost"] or s["rocket"] else ""))
 
 
 if __name__ == "__main__":
