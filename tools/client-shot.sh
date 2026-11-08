@@ -12,6 +12,7 @@ POOL=${POOL:-/srv/agents/work/acacia/acacia/tools/bds-pool.sh}
 exec flock -o "${HEAVY_LOCK:-/tmp/acacia-java-bridge-heavy.lock}" bash "$POOL" run bash -c '
   repo=$1 shot=$2 wait=$3 out=$(mktemp)
   . "$repo/tools/scene.sh"
+  scene_pre_bridge "$repo" "$out"
   "$repo/target/debug/acacia-java-bridge" --offline Bridge --server "127.0.0.1:$BDS_PORT" > "$out" 2> "$out.err" &
   bridge=$!
   . "$repo/tools/lib.sh"

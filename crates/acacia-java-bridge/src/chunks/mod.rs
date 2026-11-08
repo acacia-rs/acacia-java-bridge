@@ -50,6 +50,14 @@ struct Batch {
     center: Pos,
 }
 
+/// Whether the client keeps a column around `center`: its cache drops what lies outside its storage range (the view radius
+/// plus 3, `ClientChunkCache.calculateStorageRange`) whenever the centre moves (a far teleport), so such a column must be
+/// sent in full again on the way back.
+fn in_range((x, z): Pos, (cx, cz): Pos) -> bool {
+    let keep = crate::bedrock::CHUNK_RADIUS + 3;
+    (x - cx).abs() <= keep && (z - cz).abs() <= keep
+}
+
 /// Squared distance in columns: the order columns are converted and sent in.
 fn distance((x, z): Pos, (cx, cz): Pos) -> i64 {
     let (dx, dz) = (i64::from(x - cx), i64::from(z - cz));

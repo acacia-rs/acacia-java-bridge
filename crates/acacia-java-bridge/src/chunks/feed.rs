@@ -16,7 +16,7 @@ use acacia_anvil::{
 use acacia_bot::Bot;
 use acacia_world::{ChunkChange, World};
 
-use super::{Batch, Converted, Epoch, Pos, Update, blockentity, distance, skull, watch::Watch};
+use super::{Batch, Converted, Epoch, Pos, Update, blockentity, distance, in_range, skull, watch::Watch};
 
 /// Columns converted per poll: conversion runs on the play loop, which must keep ticking the bot.
 const MAX_COLUMNS_PER_POLL: usize = 4;
@@ -27,6 +27,9 @@ pub struct ChunkFeed {
     scratch: Scratch,
     buf: Box<[JavaState; VOLUME]>,
     dirty: HashSet<Pos>,
+    /// Columns the client holds, as far as sent: the ones a far teleport pushed out of its range come back as dirty.
+    sent: HashSet<Pos>,
+    center: Option<Pos>,
     watch: Watch,
     batches: Sender<Batch>,
     epoch: Epoch,
@@ -39,6 +42,8 @@ impl ChunkFeed {
             scratch: Scratch::default(),
             buf: Box::new([0; VOLUME]),
             dirty: HashSet::new(),
+            sent: HashSet::new(),
+            center: None,
             watch: Watch::default(),
             batches,
             epoch,
@@ -62,6 +67,8 @@ impl ChunkFeed {
             // subscribe first: a column created between the two calls would be missed by both and never sent
             let changes = world.subscribe();
             self.dirty = world.chunk_positions().into_iter().collect();
+            self.sent.clear();
+            self.center = None;
             self.watch = Watch::default();
             let converter = Converter::new(world.registry());
             self.world = Some((world, changes, converter));
@@ -79,6 +86,10 @@ impl ChunkFeed {
             let p = crate::ride::position(bot);
             ((p.x.floor() as i32) >> 4, (p.z.floor() as i32) >> 4)
         };
+        if self.center.replace(center) != Some(center) {
+            self.sent.retain(|&p| in_range(p, center));
+            self.dirty.extend(world.chunk_positions().into_iter().filter(|&p| in_range(p, center) && !self.sent.contains(&p)));
+        }
         let batch = nearest(&self.dirty, center, MAX_COLUMNS_PER_POLL);
         for pos in batch {
             self.dirty.remove(&pos);
@@ -99,6 +110,11 @@ impl ChunkFeed {
                 let entities = blockentity::convert(&col, bes);
                 Converted { col, entities }
             });
+            if converted.is_some() {
+                self.sent.insert(pos);
+            } else {
+                self.sent.remove(&pos);
+            }
             updates.push(Update::Column(pos, converted));
         }
         if !updates.is_empty() {

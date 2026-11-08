@@ -3,6 +3,6 @@
 	"minVersion": "0.8",
 	"package": "dev.acacia.bridge.mixin",
 	"compatibilityLevel": "JAVA_21",
-	"client": ["ClimbSpeedMixin", "PlayerInfoSkinMixin", "SkinDomainMixin"],
+	"client": ["ClimbSpeedMixin", "FakeProfileKeyMixin","PlayerInfoSkinMixin", "SkinDomainMixin"],
 	"injectors": { "defaultRequire": 1 }
 }

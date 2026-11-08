@@ -20,7 +20,7 @@ check_ridecarrot() { ride_mob carrot pig -61.17 "" carrot_on_a_stick "w=3"; }
 check_ridecamel() { ride_mob camel camel -60.42 "" air "down=w wait=1 space=1.5 up=w"; }
 
 # Donkey: the horse's family, tamed by event.
-check_ridedonkey() { ride_mob donkey donkey -60.87 "cmd=event+entity+@e[type=donkey]+minecraft:on_tame" air "w=2.5"; }
+check_ridedonkey() { ride_mob donkey donkey -60.87 "cmd=event+entity+@e[type=donkey]+minecraft:on_tame" air "snap=0 down=w waitdiff=20,0.03 wait=0.5 up=w"; }
 
 # Strider on land, steered with a warped fungus on a stick.
 check_ridestrider() { ride_mob strider strider -60.77 "cmd=event+entity+@e[type=strider]+minecraft:on_saddled" warped_fungus_on_a_stick "w=3"; }

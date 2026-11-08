@@ -14,6 +14,28 @@ scene_start() {
   cat "$1/tools/scene.txt" > "$BDS_DIR/console"
 }
 
+# PRE_BRIDGE_MAP=1 (run before the bridge starts): the walker fills a map and hangs it in a frame at (8,-59,7), then leaves, so
+# the map's picture is made before the bridge's Bedrock player ever joins (BDS then has nothing to push to it)
+scene_pre_bridge() {
+  [ -n "$PRE_BRIDGE_MAP" ] || return 0
+  . "$1/tools/lib.sh"
+  WALKER_MAP=8,-59,7 WALKER_STAY=1 "$1/target/debug/examples/bedrock_walker" "127.0.0.1:$BDS_PORT" > "$2.prewalker" 2>&1 &
+  local pre=$!
+  wait_for "$BDS_DIR/bds.log" "Player connected: Walker" 90 || { echo "prewalker never joined"; tail -n 5 "$BDS_DIR/bds.log"; cat "$2.prewalker"; }
+  sleep 8
+  for c in "difficulty peaceful" "fill 3 -60 8 13 -57 8 stone" "setblock 8 -59 7 frame [\"facing_direction\"=2]" "tp Walker 8.5 -60 5.5"; do
+    echo "$c" > "$BDS_DIR/console"; sleep 0.6
+  done
+  # the console drops lines while the walker is still spawning: give the map until it is held
+  for _ in 1 2 3 4 5 6; do
+    echo "replaceitem entity Walker slot.hotbar 0 map 1" > "$BDS_DIR/console"
+    wait_for "$2.prewalker" "walker holds a map" 8 && break
+  done
+  wait_for "$2.prewalker" "walker frame" 30 || { echo "prewalker never framed the map"; cat "$2.prewalker"; tail -n 8 "$BDS_DIR/bds.log"; }
+  sleep 2; kill $pre 2> /dev/null; wait $pre 2> /dev/null
+  echo "--- prewalker"; tail -n 3 "$2.prewalker" | cut -c1-200
+}
+
 # CONSOLE_STEPS: lines of "<seconds to wait> <command>", run in order; client-shot.sh starts it once the client joined
 console_steps() {
   [ -n "$CONSOLE_STEPS" ] || return 0

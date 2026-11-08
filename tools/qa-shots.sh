@@ -2,7 +2,7 @@
 # Repeatable real-client pass: runs tools/client-shot.sh scenarios (Xvfb, quick-play into the bridge, XTEST input)
 # and prints one PASS/FAIL line per check with the screenshot paths. Usage: tools/qa-shots.sh [check ...]
 # Checks: world forms dim chat containers fight protocol ents skins sounds (default all) and, by name only, the slow
-# ones in tools/qa-extra.sh: toast loadretry skulls paintings stands hud hudswitch hudslots fxothers mapdeco recovery status ride ridecart ridehorse, in tools/qa-rides.sh: ridecarrot ridecamel ridedonkey ridestrider ridetwo ridechest ridecartslope ridedim rideretry, and in tools/qa-stations.sh: brewing trade beacon. and in tools/qa-gear.sh: tradebook anvilcreative book trim arrows beaconagain, in tools/qa-elytra.sh: elytra. Shots land in $OUT (default target/qa-shots).
+# ones in tools/qa-extra.sh: toast loadretry skulls paintings stands hud hudswitch hudslots fxothers mapdeco recovery status ride ridecart ridehorse, in tools/qa-rides.sh: ridecarrot ridecamel ridedonkey ridestrider ridetwo ridechest ridecartslope ridedim rideretry, and in tools/qa-stations.sh: brewing trade beacon. and in tools/qa-gear.sh: tradebook anvilcreative book trim arrows beaconagain, in tools/qa-elytra.sh: elytra, in tools/qa-board.sh: board, in tools/qa-mapask.sh: mapask mapunasked, in tools/qa-palette.sh: palette, in tools/qa-signedchat.sh: signedchat. Pass rates of a check run singly: tools/qa-rate.sh (STRESS_CPUS pins to few cores). Shots land in $OUT (default target/qa-shots).
 # PASS only means the metrics held (screenshot changed as expected, server saw the answers, client log clean):
 # read the pngs too. Heavy: every scenario is one client run under HEAVY_LOCK; needs python3 http.server and ffmpeg.
 R=$(cd "$(dirname "$0")/.." && pwd)
@@ -101,11 +101,11 @@ check_chat() {
 # Gui slot centre pixels at scale 2: inventory screen left/top = 125/37
 check_containers() {
   local at=0+-60+2
-  local k="cmd=give+Bridge+oak_planks+4 cmd=setblock+$at+chest cmd=replaceitem+block+$at+slot.container+0+cobblestone+5"
-  k+=" look=0,200 wait=1 mouse3=0.2 wait=2 shot=$OUT/cont-1-chest.png Escape=0.1 wait=1 cmd=setblock+$at+crafting_table wait=2"
-  k+=" mouse3=0.2 wait=2 shot=$OUT/cont-2-crafting.png Escape=0.1 wait=1 cmd=setblock+$at+furnace wait=1"
+  local k="cmd=give+Bridge+oak_planks+4 cmdv=placed@@setblock+$at+chest cmd=replaceitem+block+$at+slot.container+0+cobblestone+5"
+  k+=" look=0,200 wait=2 open=20 wait=1 shot=$OUT/cont-1-chest.png Escape=0.1 wait=1 cmdv=placed@@setblock+$at+crafting_table wait=1"
+  k+=" open=20 wait=1 shot=$OUT/cont-2-crafting.png Escape=0.1 wait=1 cmdv=placed@@setblock+$at+furnace wait=1"
   k+=" cmd=replaceitem+block+$at+slot.container+0+raw_iron+3 cmd=replaceitem+block+$at+slot.container+1+coal+2 wait=3"
-  k+=" mouse3=0.2 wait=3 shot=$OUT/cont-3-furnace.png Escape=0.1 wait=1 e=0.1 wait=1.5 shot=$OUT/cont-4-inventory.png"
+  k+=" open=20 wait=2 shot=$OUT/cont-3-furnace.png Escape=0.1 wait=1 e=0.1 waitgrey=20 wait=1 shot=$OUT/cont-4-inventory.png"
   k+=" click=531,494 rclick=675,246 rclick=675,282 wait=1 shot=$OUT/cont-5-grid.png click=787,266 click=567,494 wait=1 shot=$OUT/cont-6-crafted.png"
   run containers AFTER_JOIN=1 BDS_GREP="Gave|placed|Replaced|ERROR|Could not|No " KEYS="$k"
   local panel
@@ -146,13 +146,14 @@ check_protocol() {
   verdict protocol.particles "$(gt "$p" 0.9; echo $?)" "still connected and lit after 7 particle kinds: $OUT/protocol-1-particles.png"
   verdict protocol.west "$(gt "$(img diff "$OUT/protocol-1-particles.png" "$OUT/protocol-2-west.png")" 0.01; echo $?)" "$OUT/protocol-2-west.png"
   verdict protocol.back "$(gt "$(img bright "$OUT/protocol-3-back.png")" 0.9; echo $?)" "$OUT/protocol-3-back.png"
+  verdict protocol.ground "$(gt "$(img color "$OUT/protocol-3-back.png" 90,125,45 35)" 0.2; echo $?)" "grass drawn again after the far teleport (sky alone is bright too): $OUT/protocol-3-back.png"
   verdict protocol.log "$(client_clean protocol; echo $?)" "$OUT/protocol.client.log"
 }
 
 # Entities the real client has to decode: a painting placed on a wall, an armor stand, a boat, sand falling
 check_ents() {
   local k="cmd=fill+-3+-60+4+3+-58+4+stone cmd=summon+armor_stand+-1.5+-60+2 cmd=summon+boat+1.5+-60+2 cmd=give+Bridge+painting+2"
-  k+=" wait=1 2=0.1 wait=0.5 mouse3=0.2 wait=1.5 cmd=setblock+0+-56+3+sand wait=2.5 shot=$OUT/ents-1.png look=0,-120 wait=1 shot=$OUT/ents-2-wall.png"
+  k+=" wait=1 2=0.1 wait=0.5 mouse3=0.2 wait=1.5 cmd=setblock+0+-56+3+sand wait=2.5 waitbright=30 shot=$OUT/ents-1.png look=0,-120 wait=1 shot=$OUT/ents-2-wall.png"
   run ents AFTER_JOIN=1 BDS_GREP="Success|Summon|Give|painting" KEYS="$k"
   verdict ents.render "$(gt "$(img bright "$OUT/ents-1.png")" 0.9; echo $?)" "stand, boat, sand, painting: $OUT/ents-1.png $OUT/ents-2-wall.png"
   verdict ents.log "$(client_clean ents; echo $?)" "$OUT/ents.client.log"
@@ -182,6 +183,10 @@ check_sounds() {
 . "$R/tools/qa-gear.sh"
 . "$R/tools/qa-frames.sh"
 . "$R/tools/qa-elytra.sh"
+. "$R/tools/qa-board.sh"
+. "$R/tools/qa-mapask.sh"
+. "$R/tools/qa-palette.sh"
+. "$R/tools/qa-signedchat.sh"
 
 # Heavy runs share one http server for form images
 python3 -m http.server 19199 --bind 127.0.0.1 --directory "$R/tools/formtest-pack" > /dev/null 2>&1 &

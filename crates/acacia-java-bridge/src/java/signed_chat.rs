@@ -71,6 +71,7 @@ fn signed_command(body: &[u8]) -> Result<Option<Vec<u8>>> {
     let command = r.string(32767)?;
     r.take(16)?;
     let arguments = r.var_int()?;
+    tracing::debug!(target: "chat", arguments, "serverbound signed command");
     if arguments > MAX_ARGUMENTS {
         return Err(format!("{arguments} argument signatures"));
     }
@@ -89,7 +90,9 @@ fn chat(body: &[u8]) -> Result<Option<Vec<u8>>> {
     let mut r = Reader::new(body);
     let message = r.string(256)?;
     r.take(16)?;
-    if r.bool()? {
+    let signed = r.bool()?;
+    tracing::debug!(target: "chat", signed, "serverbound chat");
+    if signed {
         r.take(SIGNATURE)?;
     }
     last_seen(&mut r)?;

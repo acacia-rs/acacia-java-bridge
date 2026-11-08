@@ -75,7 +75,8 @@ pub fn login(bot: &Bot, registries: &Registries, status: &Tracker) -> anyhow::Re
         show_death_screen: true,
         do_limited_crafting: false,
         spawn: spawn_info(bot, registries, status)?,
-        online_mode: false,
+        // vanilla only fetches profile keys and signs chat when this is set; the env var is a test hook, see docs/DESIGN.md, Secure chat
+        online_mode: std::env::var_os("JAVA_BRIDGE_TEST_ONLINE_MODE").is_some(),
         // see docs/DESIGN.md, Secure chat; the env var is the test hook that shows the toast
         enforces_secure_chat: std::env::var_os("JAVA_BRIDGE_TEST_INSECURE_CHAT").is_none(),
     })

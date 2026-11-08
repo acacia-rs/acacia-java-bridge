@@ -6,7 +6,12 @@
 # open_block <command that places it>: look down at the block two south and use it. The BDS `tp ... facing` aim tried
 # for anvilcreative left the view level (brewing and beacon missed the block), so the relative look stays.
 open_block() {
-  echo "cmd=$1 look=0,200 wait=1 mouse3=0.2 wait=2"
+  echo "cmdv=placed@@$1 look=0,200 wait=1 open=20 wait=0.5"
+}
+
+# librarian: a villager two blocks south of the player, summoned again until BDS reports one (a slow BDS drops console lines)
+librarian() {
+  echo "cmdv=Found@@execute+as+Bridge+at+@s+run+summon+villager+~+~+~2+0+0+minecraft:become_librarian@@testfor+@e[type=villager] wait=1"
 }
 
 # Brewing: awkward potion, blaze powder and golden carrot are shift-clicked into the stand; the brew (20 s) turns the
@@ -27,8 +32,7 @@ check_brewing() {
 # result shift-clicked. Shots: the screen with its offers, the offer selected (payment in the slots, result shown), after
 # the trade.
 check_trade() {
-  local as=execute+as+Bridge+at+@s+run+summon
-  local k="cmd=give+Bridge+emerald+64 cmd=give+Bridge+book+8 cmd=$as+villager+~+~+~2+0+0+minecraft:become_librarian wait=2 look=0,0 mouse3=0.2 wait=2"
+  local k="cmd=give+Bridge+emerald+64 cmd=give+Bridge+book+8 $(librarian) look=0,0 open=20 wait=0.5"
   k+=" shot=$OUT/trade-1-offers.png click=453,290 wait=2 shot=$OUT/trade-2-selected.png down=Shift_L click=819,284 up=Shift_L wait=2 shot=$OUT/trade-3-done.png Escape=0.1 wait=1"
   run trade AFTER_JOIN=1 BDS_GREP="Gave|Summon|ERROR" KEYS="$k"
   verdict trade.offers "$(gt "$(img color "$OUT/trade-1-offers.png" 198,198,198 6)" 0.05; echo $?)" "$OUT/trade-1-offers.png"
