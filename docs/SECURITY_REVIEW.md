@@ -246,8 +246,13 @@ Design: docs/DESIGN.md, Security. Proven = unit test and/or the real client (`to
 - 3 fixed. `ACACIA_BRIDGE_TOKEN` (128 bit, env, not argv) answered in login query `acacia_bridge:auth`; constant-time
   compare; wrong or missing answers drop that connection only; the first valid login closes the listener. Proven:
   `java/login.rs` test (no answer and wrong token dropped, listener survives, right token logs in) and `java/auth.rs`.
-  Not done: `SO_PEERCRED` uid check. Residual: status pings are unauthenticated; a bridge started by hand needs the
-  variable in the client's environment (dev path), which makes the mod answer on any loopback server.
+  Not done: `SO_PEERCRED` uid check. Residual: status pings are unauthenticated. A bridge the mod spawns is answered
+  from the session token, in every environment. A bridge started by hand needs `ACACIA_BRIDGE_TOKEN` in the
+  client's environment, and the mod reads it only when `FabricLoader.isDevelopmentEnvironment()` (an installed client
+  ignores the variable, so it never answers a foreign loopback server). Proven on the real client 2026-11-08
+  (`tools/token-check.sh`, docs/DESIGN.md Security): a dev client with the variable answered a fake loopback server
+  with the token, a not-dev one did not and was refused by the real bridge. The earlier text here said the dev path
+  makes the mod answer on any loopback server; that is true only in a development environment.
 - 8 fixed in the mod: `securedTokensDir` creates or tightens the directory to `rwx------` before each launch.
   Upstream file mode is still default (the directory protects them).
 - 9 fixed: no dev-path fallback outside a Fabric development environment; download capped at 200 MiB and 10 minutes,
