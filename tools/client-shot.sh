@@ -12,8 +12,18 @@ POOL=${POOL:-/srv/agents/work/acacia/acacia/tools/bds-pool.sh}
 exec flock -o "${HEAVY_LOCK:-/tmp/acacia-java-bridge-heavy.lock}" bash "$POOL" run bash -c '
   repo=$1 shot=$2 wait=$3 out=$(mktemp)
   . "$repo/tools/scene.sh"
-  "$repo/target/debug/acacia-java-bridge" --offline Bridge --server "127.0.0.1:$BDS_PORT" > "$out" 2> "$out.err" &
-  bridge=$!
+  if [ -n "$GUI_JOIN" ]; then
+    # GUI_JOIN=1: no bridge of ours and no token in the client; its Bedrock join screen (address saved here) spawns the bridge
+    unset ACACIA_BRIDGE_TOKEN
+    mkdir -p "$repo/mod/run/config"
+    printf "last.address=127.0.0.1:%s\nlast.username=Bridge\n" "$BDS_PORT" > "$repo/mod/run/config/acacia_bridge.properties"
+    echo "{\"event\":\"gui\",\"port\":0}" > "$out"
+    sleep 1 & bridge=$!
+    qp="--quickPlayMultiplayer 127.0.0.1:1"  # refused: lands on the disconnect screen, whose back button leads to the server list
+  else
+    "$repo/target/debug/acacia-java-bridge" --offline Bridge --server "127.0.0.1:$BDS_PORT" > "$out" 2> "$out.err" &
+    bridge=$!
+  fi
   . "$repo/tools/lib.sh"
   wait_for "$out" event 120
   cat "$out"
@@ -24,8 +34,8 @@ exec flock -o "${HEAVY_LOCK:-/tmp/acacia-java-bridge-heavy.lock}" bash "$POOL" r
     Xvfb :97 -screen 0 1280x720x24 +extension GLX +render -nolisten tcp -noreset 2> "$out.xvfb" &
     xvfb=$!
     for _ in $(seq 50); do [ -S /tmp/.X11-unix/X97 ] && break; sleep 0.1; done
-    DISPLAY=:97 LIBGL_ALWAYS_SOFTWARE=1 setsid "$repo/mod/gradlew" -p "$repo/mod" runClient --console=plain -q \
-      --args="--quickPlayMultiplayer 127.0.0.1:$port" > "$out.client" 2>&1 &
+    DISPLAY=:97 LIBGL_ALWAYS_SOFTWARE=1 setsid "$repo/mod/gradlew" -p "$repo/mod" runClient --console=plain -q $CLIENT_GRADLE_ARGS \
+      --args="${qp-"--quickPlayMultiplayer 127.0.0.1:$port"}" > "$out.client" 2>&1 &
     client=$!
     if [ -n "$KEYS" ]; then
       if [ -n "$AFTER_JOIN" ]; then

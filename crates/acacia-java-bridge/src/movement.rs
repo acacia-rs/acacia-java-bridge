@@ -19,7 +19,10 @@ use azalea_protocol::{
     },
 };
 
-use crate::{drift::Drift, entities::PLAYER_ID};
+use crate::{
+    drift::{DRIFT, Drift},
+    entities::PLAYER_ID,
+};
 
 pub struct MovementSync {
     next_teleport: u32,
@@ -100,7 +103,8 @@ impl MovementSync {
         }
         tracing::trace!(client = ?self.client.map(|c| (c.y, c.z)), simulated = ?(simulated.y, simulated.z), controls = ?bot.movement().map(|m| m.controls), awaiting = self.awaiting, "movement");
         let client = self.client.filter(|_| self.awaiting.is_none())?;
-        let (err, correct) = self.drift.check(client, simulated);
+        let limit = if bot.is_gliding() { self.drift.limit() } else { DRIFT };
+        let (err, correct) = self.drift.check_within(client, simulated, limit);
         tracing::trace!(err, raw = client.distance_to(simulated), "movement error");
         if !correct {
             return None;

@@ -112,12 +112,27 @@ Java 26.3 client ──Java protocol 777 (127.0.0.1:<port>)──► bridge (Rus
   26.3) holds the rider's id; before, the bridge sent the rocket unattached and the client lagged the boost by about
   2 blocks per 250 ms until corrected (glide runs: 5-7 corrections, raw mean 3.4-7.8). `entities/metadata.rs`
   `attached_rider` now attaches the rocket to the player when BDS names the player in its owner/target metadata or the
-  player glides within 4 blocks of it; BDS removing the rocket ends the boost. UNPROVEN: that change compiled and ran
-  nowhere (the shared `/tmp/jb-heavy.lock` stayed held by other sessions for 3 h), and whether BDS sets owner/target
-  is unread. Re-run `tools/phys-measure.sh glide`: the report now prints `boosts acacia=N` (BDS boosts seen), and
-  corrections should fall below the 5-7 above.
+  player glides within 4 blocks of it; BDS removing the rocket ends the boost. Measured 2026-11-08
+  (`tools/glide-ab.sh <dir> 3`: paired `phys-measure.sh glide` runs, attach on vs `ACACIA_NO_ROCKET_ATTACH=1`): the
+  `rocket attach` debug line (`entities`) shows BDS sets neither owner nor target metadata (both `None` in every
+  spawn), so only the 4-block rule ever fires (dist 1.6-3.7). Per run, corrections / raw mean error (blocks), 3 runs
+  each: with the velocity and slack fixes below, attach on 1,1,2 / 5.4,5.9,6.1; off 1,1,1 / 15.7,15.6,14.8. Before
+  those fixes: on 3,5,3 / 4.2,4.0,3.4; off 6,4,3 / 11.5,4.7,2.6 (and 3,4,4 / 3.5,2.5,3.4 with only the velocity fix:
+  no difference in corrections). So the attach is kept for position fidelity (the unboosted client falls ~10 blocks
+  behind acacia between corrections); it does not cut the correction count, which the slack does. Residual: the one
+  correction at glide start (acacia opens the wings 0.2-0.3 s after the client, 15-20 blocks lower in free fall),
+  and err max 5-6 (that correction) stays.
+- Glide fixes (same measurement): `Drift::velocity` was the last two polls, which are the same position about half
+  the time (polls run faster than acacia ticks), so a correction left the client at rest and it crawled (a client
+  left at rest after a correction showed in the log; with attach off the corrections went 6,4,3 -> 3,4,4, a small
+  and noisy change); now the shortest of the last three distinct steps. `Drift::limit` widens the limit
+  to 1.5 ticks of travel while gliding (the client was 1.5 blocks "ahead" on every poll at 30 blocks/s):
+  corrections 3-5 -> 1-2 per run. A real desync (the glide-start gap, tens of blocks) still corrects.
 - Second player: `bedrock_walker` has `WALKER_GLIDE=1` and `tools/qa-elytra.sh` (`qa-shots.sh elytra`) gives it an
-  elytra, then teleports it up so it glides; read the shots for the chest-slot wings and the fall-flying pose. Not run.
+  elytra, then teleports it up so it glides. Run and read 2026-11-08: shots 1-2 show the grey wings on the back (chest
+  slot) from behind; shots 3-5 (cropped and enlarged) show the walker leaning forward, legs trailing, wings spread
+  (fall-flying pose); 3 is the first moment, still falling with the wings shut. The walker polls once a second, so
+  it opens the wings up to a second after the tp and the script drops it 50 blocks up and far off to the side.
 - Skull owners: acacia exposes no owner (Bedrock's Skull block entity carries `SkullType`, `Rotation` only), so heads
   keep the default skin.
 
@@ -141,6 +156,16 @@ Threat model and findings: docs/SECURITY_REVIEW.md. The mechanisms:
   environment and `FabricLoader.isDevelopmentEnvironment()`: an installed client ignores the variable, so it never
   answers a foreign loopback server; `BridgeLink.handStartedToken`). The answer stores the skin port; every disconnect and `BridgeSession.stop()` clears
   it. Forms (`FormPayload`) and the skin exemption (`BridgeSkins`) work only while it is set.
+  Proven on the real client (2026-11-08): `tools/token-check.sh dev|installed` runs the client against
+  `tools/token-probe.py`, a fake loopback server that sends the auth query, with `ACACIA_BRIDGE_TOKEN` set in the
+  client's environment: dev answered with the token, `-PnotDev` (the build rewrites Loom's launch.cfg to
+  `fabric.development=false`, the only way: the loader applies that file over any `-D`) did not answer. Against the
+  real bridge (token in env, started by hand) the not-dev client got "Failed to connect: Disconnected"
+  (`CLIENT_GRADLE_ARGS=-PnotDev=1 tools/client-shot.sh`). An installed client gets its token only from the bridge it
+  spawns: `GUI_JOIN=1 tools/client-shot.sh` (no token in the client's environment) clicked through server list ->
+  Bedrock -> Join, the mod spawned the bridge and the world rendered. Not run: that GUI path as a not-dev client
+  (the installer refuses a binary without a baked `bridge.sha256`, outside dev), so "installed" is the dev client
+  minus the env token plus the not-dev answer check; the session branch does not look at the dev flag.
 - Skins: URL must be `http://127.0.0.1:<that skin port>/acacia-skin/<16 hex>.png`; the profile needs exactly one
   `textures` property, unsigned. The skin server checks `Host`.
 - The mod makes no HTTP requests for form images. Bridge to Bedrock server traffic is the only network use.
@@ -514,7 +539,7 @@ the server. The bridge adds only the Java side:
 2. **M1 see**: chunks with light, player list, other players and mobs moving. Working; open: banner patterns,
    skull owners (Bedrock heads have none: they stay on the default skin), custom-geometry skins beyond the standard-UV
    case (default skin; Bedrock animated skins are a baked `skin_data` plus a separate animated face texture, so the
-   static texture is what shows; not worth a flattener), elytra boost drift (below), painting sizes 4x2, 4x3 and 3x3 (not yet drawn by BDS; the anchor maths is
+   static texture is what shows; not worth a flattener), elytra boost drift (see Elytra), painting sizes 4x2, 4x3 and 3x3 (not yet drawn by BDS; the anchor maths is
    unit-tested for them), wall-skull rotation of every kind but the real-client row.
    Entity metadata (`entities/metadata.rs`, `variants.rs`, `villagers.rs`): after each spawn and on change the
    bridge sends `SetEntityData` built from Bedrock metadata: flags (fire, sneak, sprint, invisible, glide), pose,

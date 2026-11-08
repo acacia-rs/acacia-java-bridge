@@ -120,12 +120,14 @@ fn mob(name: &str, e: &Entity, bot: &Bot, flags: Flag, variants: &Variants) -> V
 /// any rocket within `RIDER_REACH` of a gliding player is theirs.
 fn attached_rider(e: &Entity, bot: &Bot) -> Option<u32> {
     let me = &bot.state().player;
-    let named = [Key::OwnerEid, Key::TargetEid].iter().any(|k| e.metadata.entity(*k) == Some(me.runtime_entity_id as i64));
-    let near = bot.is_gliding() && {
-        let d = (e.position.x - me.position.x, e.position.y - me.position.y, e.position.z - me.position.z);
-        d.0 * d.0 + d.1 * d.1 + d.2 * d.2 < RIDER_REACH * RIDER_REACH
-    };
-    (named || near).then_some(PLAYER_ID.0 as u32)
+    let (owner, target) = (e.metadata.entity(Key::OwnerEid), e.metadata.entity(Key::TargetEid));
+    let named = [owner, target].contains(&Some(me.runtime_entity_id as i64));
+    let d = (e.position.x - me.position.x, e.position.y - me.position.y, e.position.z - me.position.z);
+    let dist2 = d.0 * d.0 + d.1 * d.1 + d.2 * d.2;
+    let near = bot.is_gliding() && dist2 < RIDER_REACH * RIDER_REACH;
+    let off = std::env::var_os("ACACIA_NO_ROCKET_ATTACH").is_some();
+    tracing::debug!(target: "entities", ?owner, ?target, named, near, gliding = bot.is_gliding(), dist = dist2.sqrt(), off, "rocket attach");
+    (!off && (named || near)).then_some(PLAYER_ID.0 as u32)
 }
 
 fn base_flags(f: Flag) -> u8 {
