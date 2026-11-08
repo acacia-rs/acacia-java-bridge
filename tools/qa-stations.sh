@@ -3,11 +3,10 @@
 # a 176x166 screen is at gui (125, 37), the 276x166 trade screen at (75, 37), the 230x219 beacon screen at (98, 10).
 # Hotbar slot n of the brewing and beacon screens is at x 495 + 36n (brewing) / 497 + 36n (beacon); the scene's dirt is slot 0.
 
-# open_block <command that places it>: place the block two south, stand in front of it, aim at it and use it. The aim
-# comes from BDS (`tp ... facing`, pitch from the feet: a target 1.1 below the floor looks 26 degrees down at the block's
-# middle), not from relative mouse moves, which start from whatever view the player had. Off-centre z so the tp moves.
+# open_block <command that places it>: look down at the block two south and use it. The BDS `tp ... facing` aim tried
+# for anvilcreative left the view level (brewing and beacon missed the block), so the relative look stays.
 open_block() {
-  echo "cmd=$1 cmd=tp+Bridge+0.5+-60+0.2+facing+0.5+-61.1+2.5 wait=1.5 mouse3=0.2 wait=2"
+  echo "cmd=$1 look=0,200 wait=1 mouse3=0.2 wait=2"
 }
 
 # Brewing: awkward potion, blaze powder and golden carrot are shift-clicked into the stand; the brew (20 s) turns the

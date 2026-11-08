@@ -485,7 +485,8 @@ the server. The bridge adds only the Java side:
   `Respawn`); proved by the probe (`rideboatdim`, `ridehorsedim`, `rideboatdeath`) and on the client (`ridedim`: boat, Nether
   on foot, walked, back, walked, no dismount hint). A same-dimension restart while still linked (the load-retry resend) would
   send `SetPassengers` again once both ends are re-added, since `RideSync::sent` starts empty. Scripted as `rideretry`
-  (`tools/qa-rides.sh`: Nether level with the wait event skipped, minecart boarded, the 35 s watch resends); not run.
+  (`tools/qa-rides.sh`: Nether level with the wait event skipped, minecart boarded, the 35 s watch resends); run once: `retry` and `recovered` fail (the log shows no "client still loading" with resend,
+  so the scenario never reaches the retry), `resent`, `left` and `log` pass. Unproven.
 - Second pass (`tools/qa-rides.sh`, probes in `scripts/rides2.rs`): on the real client a pig with a carrot on a stick, a camel
   (jump bar shown, dash not measured), a donkey, a strider with a warped fungus on a stick, a boat with a villager in the second
   seat, a chest boat, a minecart over a slope and a curve, and the dimension change; on BDS and the probe also a mule, a
