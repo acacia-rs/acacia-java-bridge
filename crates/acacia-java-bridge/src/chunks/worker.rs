@@ -22,7 +22,7 @@ use azalea_protocol::{
 };
 
 use super::{
-    Batch, Converted, Pos, Update, blockentity::JavaBlockEntity, diff, distance, encode::Encoder, light::{self, LightHash},
+    Batch, Converted, Pos, Update, blockentity::JavaBlockEntity, diff, distance, encode::Encoder, in_range, light::{self, LightHash},
 };
 use crate::java::recorded::Registries;
 
@@ -103,6 +103,8 @@ impl Worker {
                 }
             }
         }
+        self.columns.retain(|&p, _| in_range(p, batch.center));
+        changed.retain(|p, _| self.columns.contains_key(p));
         for (pos, old) in &changed {
             if let (Some(old), Some(held)) = (old, self.columns.get_mut(pos)) {
                 held.light = old.light.clone();

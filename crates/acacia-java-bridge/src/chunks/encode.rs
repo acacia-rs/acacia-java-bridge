@@ -106,6 +106,9 @@ fn write_container(buf: &mut Vec<u8>, values: &[u32], p: &Palette) {
         return;
     }
     let bits = ceil_log2(palette.len()).max(p.min);
+    if palette.len() > 16 {
+        tracing::debug!(target: "chunks", entries = palette.len(), bits, global = bits > p.max_linear, blocks = p.min == 4, "large palette");
+    }
     let (bits, entries): (u8, Vec<u32>) = if bits <= p.max_linear {
         buf.push(bits);
         var(buf, palette.len() as u32);

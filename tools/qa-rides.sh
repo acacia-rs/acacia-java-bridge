@@ -23,7 +23,7 @@ check_ridecamel() { ride_mob camel camel -60.42 "" air "down=w wait=1 space=1.5 
 # grown up first. The saddlebags and the heart row (15 for max health 30) are read off the outside shot.
 check_ridedonkey() {
   local d="cmd=event+entity+@e[type=donkey]"
-  ride_mob donkey donkey -60.87 "$d+minecraft:ageable_grow_up $d+minecraft:on_tame $d+minecraft:on_chest" air "w=2.5"
+  ride_mob donkey donkey -60.87 "$d+minecraft:ageable_grow_up $d+minecraft:on_tame $d+minecraft:on_chest" air "snap=0 down=w waitdiff=20,0.03 wait=0.5 up=w"
 }
 
 # Strider on land, steered with a warped fungus on a stick. BDS spawns a summoned strider as a baby or with a piglin

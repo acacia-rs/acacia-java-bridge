@@ -5,10 +5,9 @@
 # Trading: the enchanted-book offer is clicked, the result taken onto the cursor, put into a hotbar slot, and the
 # inventory opened with the pointer on the book: its tooltip must list the enchantment.
 check_tradebook() {
-  local as=execute+as+Bridge+at+@s+run+summon
-  local k="cmd=give+Bridge+emerald+64 cmd=give+Bridge+book+8 cmd=$as+villager+~+~+~2+0+0+minecraft:become_librarian wait=2 look=0,0 mouse3=0.2 wait=2"
+  local k="cmd=give+Bridge+emerald+64 cmd=give+Bridge+book+8 $(librarian) look=0,0 open=20 wait=0.5"
   k+=" click=453,290 wait=2 click=819,284 wait=1 shot=$OUT/tradebook-1-cursor.png click=702,494 wait=1 shot=$OUT/tradebook-2-placed.png"
-  k+=" Escape=0.1 wait=1 e=0.1 wait=1.5 shot=$OUT/tradebook-3-inventory.png move=603,494 wait=1 shot=$OUT/tradebook-4-hover.png Escape=0.1 wait=1"
+  k+=" Escape=0.1 wait=1 e=0.1 waitgrey=20 wait=1 shot=$OUT/tradebook-3-inventory.png snap=0 move=603,494 waitdiff=10,0.008 shot=$OUT/tradebook-4-hover.png Escape=0.1 wait=1"
   run tradebook AFTER_JOIN=1 BDS_GREP="Gave|Summon|ERROR" KEYS="$k"
   verdict tradebook.cursor "$(gt "$(img diff "$OUT/tradebook-1-cursor.png" "$OUT/tradebook-2-placed.png" 213,120,1067,600)" 0.0005; echo $?)" "$OUT/tradebook-1-cursor.png"
   verdict tradebook.hover "$(gt "$(img diff "$OUT/tradebook-3-inventory.png" "$OUT/tradebook-4-hover.png" 213,120,1067,600)" 0.005; echo $?)" "tooltip: read $OUT/tradebook-4-hover.png"
@@ -64,7 +63,7 @@ check_arrows() {
 check_beaconagain() {
   local k="cmd=fill+-1+-61+1+1+-61+3+iron_block cmd=give+Bridge+iron_ingot+3 wait=1"
   k+=" $(open_block setblock+0+-60+2+beacon) down=Shift_L click=533,548 up=Shift_L wait=2 click=537,206 wait=1 click=758,376 wait=2"
-  k+=" mouse3=0.2 wait=2 shot=$OUT/beaconagain-1-reopened.png Escape=0.1 wait=1"
+  k+=" open=20 wait=1 shot=$OUT/beaconagain-1-reopened.png Escape=0.1 wait=1"
   run beaconagain AFTER_JOIN=1 BDS_GREP="Gave|placed|ERROR" KEYS="$k"
   verdict beaconagain.shown "$(gt "$(img color "$OUT/beaconagain-1-reopened.png" 198,198,198 6)" 0.05; echo $?)" "speed chosen (highlighted): read $OUT/beaconagain-1-reopened.png"
   verdict beaconagain.log "$(client_clean beaconagain; echo $?)" "$OUT/beaconagain.client.log"

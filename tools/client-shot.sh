@@ -12,6 +12,7 @@ POOL=${POOL:-/srv/agents/work/acacia/acacia/tools/bds-pool.sh}
 exec flock -o "${HEAVY_LOCK:-/tmp/acacia-java-bridge-heavy.lock}" bash "$POOL" run bash -c '
   repo=$1 shot=$2 wait=$3 out=$(mktemp)
   . "$repo/tools/scene.sh"
+  scene_pre_bridge "$repo" "$out"
   if [ -n "$GUI_JOIN" ]; then
     # GUI_JOIN=1: no bridge of ours and no token in the client; its Bedrock join screen (address saved here) spawns the bridge
     unset ACACIA_BRIDGE_TOKEN

@@ -223,9 +223,17 @@ against the 26.3 jar with javap and read back by hand in `hud/wire_tests.rs`.
   `Fixed` number format that draws the real value in red (`SetScore`'s optional number format, read off the jar: a bool,
   the format type VarInt, the component). The objective's own format stays `NumberFormat::Blank`: azalea's
   `SetObjective` writes it without vanilla's presence byte, so Blank's kind 0 reads as "absent" (default red numbers).
-  Ties sort by owner on Java (`b<id>` for fake players) but by display name on Bedrock, so equal scores can swap. An
-  ascending objective also shown in the list or below-name slot stays descending (the negated numbers would show
+  An ascending objective also shown in the list or below-name slot stays descending (the negated numbers would show
   there). Bedrock has no number formats of its own, so nothing else uses them.
+- Ascending sidebar on the real client (`tools/qa-shots.sh board`, `tools/qa-board.sh`, 2026-11-08, shots read, the sidebar
+  zoomed): Alice 9, Dan 3, Cat 12, Bob 3, Eve 7 show Cat 12, Alice 9, Eve 7, Bob 3, Dan 3 as descending and, after
+  `setdisplay sidebar pts ascending`, the reverse with the real, positive, red numbers; a score change re-sorts. Ties
+  follow Java's owner order, i.e. the `b<scoreboard id>` string compared case-insensitively, so creation order, not
+  the alphabet (two runs, Bob created first: Bob above Dan; Dan created first: Dan above Bob, in both directions). A
+  digit-count change would compare `b10` before `b9` (not shot). What Bedrock shows for ties is not known: no Bedrock
+  client exists here, and the two Bedrock-side sorters in this tree disagree (acacia's `Objective::sorted` by display name,
+  cinnabar's `compare_scores` by scoreboard id). Ascending meaning lowest score first is acacia's reading of `SetDisplayObjective`'s
+  sort order 0, also unchecked on a Bedrock client.
 - Nothing to translate: Bedrock has no tab list header/footer packet and no teams.
 - Verified on the real client (`tools/qa-shots.sh hud`): sidebar with title and score, score change and reset, title +
   subtitle + action bar with colours, clear, wither boss bar (named, purple, partial) and its removal.
@@ -241,7 +249,7 @@ against the 26.3 jar with javap and read back by hand in `hud/wire_tests.rs`.
 - Tab list score column (list slot) and below-name (`hudslots`): both draw on the real client ("3 Kill Count" under the
   name, yellow scores beside the ping bars), changes included. BDS sends no scores when a slot is set to `belowname`,
   only the ones that change afterwards (probe `slots`), same on a Bedrock client; scores set before show once changed.
-- Open: custom number formats; Bedrock's ascending sort order.
+- Open: custom number formats; Bedrock's own tie order for equal scores.
 
 ## Mappings
 
@@ -437,14 +445,20 @@ effects and map data) resends everything.
 - Maps outside the inventory (`maps/mod.rs`): `MapSync::poll` also takes the maps in frames, in other entities' hands
   and in dropped items (`EntitySync::shown_maps`), so a framed or someone else's map has its picture on the client. A
   map whose picture acacia lacks gets a Bedrock `MapInfoRequest` (no client pixels, as the viewer sends), repeated after
-  5 s unanswered. On BDS the picture arrives unasked in every case tried (a walker's held map, a walker's map put into a
-  frame 70 blocks away), so the ask only fires for a map BDS never sent; `JAVA_BRIDGE_TEST_ASK_MAPS=1` asks for every map
-  once to exercise it (`RUST_LOG=maps=trace` prints each `map packet`).
+  5 s unanswered. On BDS the picture arrives unasked for maps made while the bridge is connected (a walker's held map, a
+  walker's map put into a frame 70 blocks away); `JAVA_BRIDGE_TEST_ASK_MAPS=1` asks for every map once to exercise the
+  ask (`RUST_LOG=maps=trace` prints each `map packet`, `tools/qa-mapask.py` pairs each ask with its answer).
+- The ask on the real client (2026-11-08): `tools/qa-shots.sh mapask` (the hook): ask at .168, a second picture packet 4 ms
+  later (26 ms after the previous one, off BDS's roughly 1 s cadence of pictures), the framed map drawn green on the client.
+  `mapunasked` (no hook): `scene.sh` `PRE_BRIDGE_MAP=1` has the walker fill a map and hang it in a frame, then leave, all
+  before the bridge's Bedrock player joins. BDS then sends nothing (0 map packets before the ask), the bridge asks when
+  the frame spawns, BDS answers 1.54 s later (a detail-only packet, then the picture 20 ms after) and the frame shows the
+  green picture. So the unasked case is a map that predates the join. A map dropped from a chest is no case:
+  `replaceitem block ... map` makes the empty `map` item with no map id.
 - Verified on the real client (`tools/qa-shots.sh frames framemap mapheld`, shots in `target/qa-shots`, read): a frame
   and a glow frame placed by right-click, filled by right-clicking the frame entity (diamond, sword drawn); a map the
-  walker hung in the frame shows as a green picture; the walker's held map is drawn in its hand. Ascending sidebar and
-  the ask path are probe-level only (`sidesort`: scores -3, -10, -1 then 3, 10, 1 on the switch back; `JAVA_BRIDGE_TEST_ASK_MAPS=1`:
-  a picture packet 9 ms after "asking for a map"); the ascending sidebar has no real-client shot.
+  walker hung in the frame shows as a green picture; the walker's held map is drawn in its hand. The ascending sidebar and
+  the ask path also have real-client shots now (see Scoreboard and the ask paragraph above).
 - Open: the particle list uses each effect's base colour, not Java's blended potion colour; max absorption (server side
   only on Java); frame item drop chance, invisible and fixed frames (Bedrock has neither).
 
@@ -650,7 +664,14 @@ the server. The bridge adds only the Java side:
    Chunk data (`chunks/`): a changed column is diffed against what the client
    holds (`diff.rs`) and sent as block update / section blocks update; neighbours get fixup edits as block updates
    and a `light_update` for the sections whose light hash changed; a full column goes out only when new, or when
-   biomes or over 1024 blocks changed. Heightmaps (all four kinds) come from the column (`heightmap.rs`). Block
+   biomes or over 1024 blocks changed. The client drops every column outside its storage range (view radius + 3) when
+   the chunk centre moves, so the worker drops them too and the feed re-marks the in-range ones dirty
+   (`chunks/mod.rs` `in_range`, `ChunkFeed::sent`); before 2026-11-08 a teleport 200 blocks away and back left the
+   client with sky and no ground (the columns came back as `full=0` diffs against data the client no longer held; seen 3
+   runs of `protocol`/`palette`, gone in the next, `protocol.ground` now checks it). Palettes on the real client
+   (`tools/qa-shots.sh palette`): one chunk of 258 block-state entries (global palette) and one of 44 (6-bit linear)
+   built with `setblock`, sent again after the far teleport, drawn (shots read) with the client log clean; the bridge
+   logs each palette over 16 entries (`RUST_LOG=chunks=debug`, `large palette`). Heightmaps (all four kinds) come from the column (`heightmap.rs`). Block
    entities: signs and hanging signs (text, colour, glow, wax; `sign_kind` picks `Sign` or `HangingSign` from the
    Java block name; hanging signs verified with `PROBE_ARGS=hanging`) and banner patterns are Java block entity
    data (chunk and `block_entity_data`; `watch.rs` re-converts a column when one changes); beds, banner base
@@ -693,6 +714,16 @@ the server. The bridge adds only the Java side:
    cannot fetch the key set (no network): by the code the toast then shows whatever Login says and nothing we send
    can suppress it (status values are not involved: the check is on Login only). It is not a chat packet problem, we
    send no player chat.
+   Signed chat from a client with profile keys (`tools/qa-shots.sh signedchat`, 2026-11-08): vanilla's `handleLogin` only
+   calls `prepareKeyPair` when Login's `online_mode` is true, and the bridge sends false, so a stock client (account or
+   not) never sends a `ChatSessionUpdate` or a signature to the bridge today. The check flips both ends: the bridge's
+   `JAVA_BRIDGE_TEST_ONLINE_MODE=1` and the mod's env hook `ACACIA_TEST_FAKE_PROFILE_KEY=1` (`FakeProfileKeyMixin`,
+   `TestProfileKeys`: a locally made RSA pair with a junk Mojang signature stands in for the real keys). Then the real
+   client sent a `ChatSessionUpdate` (dropped, logged), and a chat line with `signed=true` (reduced to its text, relayed by BDS and
+   echoed back to the client, `<Bridge> signedhello`). Not reachable: `ChatCommandSigned`. The bridge sends no command
+   tree, so the client sends `/say` as a plain `ChatCommand` (it ran on BDS, no `serverbound signed command` line);
+   that path stays unit-tested only, until a tree with `minecraft:message` arguments exists. Not proven: a real Mojang
+   key pair (the key signature is never checked here, and cannot be without Mojang's public keys).
    Items and workstations: see Items below.
 4. **M3 accounts and shipping**: account screen with device code, binary download with SHA-256, release CI.
    Built: accounts screen and join picker, `BridgeInstaller` (hashes baked into the jar by
@@ -762,6 +793,19 @@ the server. The bridge adds only the Java side:
 - Client facts: window 854x480 at (213,120) in the 1280x720 display, GUI scale 2; mouse sensitivity 100 px = 15 degrees.
   The harness starts the BDS commands from the keys, not a timer; BDS drops console lines written back to back
   (`cmd=` sleeps 0.4 s).
+- Flaky checks under load (2026-11-08): fixed waits became conditions in `tools/xkeys.py`: `open=<s>` (right-click, wait for
+  the grey container panel, click again up to twice), `waitgrey`, `waitbright`, `snap` + `waitdiff=<s>,<fraction>` (the
+  window changed since the snapshot), `cmdv=<regex>@@<command>[@@<check>]` (a console line sent again until BDS's log
+  answers; a slow BDS drops lines). Rates: `tools/qa-rate.sh <runs> <tag> <check...>` runs each check singly;
+  `STRESS_CPUS=0-2` pins the whole pipeline to 3 cores, which reproduced the failures that machine load (load average 55-70
+  on 16 cores) did not: unpinned, containers, ents and ridedonkey passed 5/5 each on the old scripts. Pinned, old scripts:
+  `containers.1-chest` and `2-crafting` 3/5 (a chest or crafting table the click beat; panel=0.0 shots show the world, no
+  screen), `beacon.panel` 5/5 after one miss in a first single run. Pinned, new scripts: containers 5/5 (every verdict),
+  beacon 5/5, tradebook 5/5 (1/2 before `cmdv`: the villager summon line was dropped, the click then moved the camera),
+  beaconagain 2/2, ents 2/2, ridedonkey 2/2 (those three never failed here, so no rate change shows). Not fixed:
+  `trade.offers` pinned failed 2 of 5 (a villager BDS reported with `testfor` but absent on the client, 3 open timeouts),
+  then passed 6/6 and 2/2 in other batches; cause unknown. `ridedonkey.moved`, `ents.render` and `beaconagain.shown`
+  were not seen failing at all in this session, so their new waits are untested against a failure.
 - Movement drift: `flock -o /tmp/jb-heavy.lock tools/phys-measure.sh [scenario ...]` (walk sprint jump sprintjump
   sneak sneakedge swim ladder stairs ice) runs one real-client session; `say` markers bracket each scenario and
   `tools/phys-report.py` prints corrections and position error from the `movement` trace. Count must not grow.
