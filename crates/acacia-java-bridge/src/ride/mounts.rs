@@ -6,7 +6,7 @@ use std::collections::HashMap;
 
 use acacia_bot::{
     Bot,
-    proto::{Packet, RawPacket, packets::{AddEntity, UpdateAttributes}},
+    proto::{Packet, RawPacket, packets::{AddEntity, UpdateAttributes}, types::MetadataFlags1 as Flag},
 };
 use azalea_core::entity_id::MinecraftEntityId;
 use azalea_protocol::packets::game::{
@@ -55,7 +55,8 @@ impl MountHealth {
             let Some(e) = bot.state().entities.get(runtime_id) else { continue };
             let Some(max) = self.max.get(&runtime_id).copied().filter(|m| *m > 0.0 && is_mount(&e.kind)) else { continue };
             if self.sent.insert(id.0, max) != Some(max) {
-                tracing::debug!(target: "ride", kind = %e.kind, max, "mount max health");
+                let baby = e.metadata.flags().contains(Flag::BABY);
+                tracing::debug!(target: "ride", kind = %e.kind, max, baby, "mount max health");
                 out.push(max_health(id, max));
             }
         }

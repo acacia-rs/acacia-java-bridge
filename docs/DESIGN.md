@@ -469,24 +469,41 @@ the server. The bridge adds only the Java side:
   Two fixes (`ride/pace.rs`, `STEERED_DRIFT`): a steered pig or strider is corrected only past 3.5 blocks (not 0.6), and the
   path each side covered over a 1.2 s window gives a ratio that scales the vehicle's `movement_speed` attribute on the client
   (Java's ridden speed is linear in it), so a strider BDS runs at about 5 b/s is not left at 1.8 b/s. On the real client the pig
-  took the ratio 1.11 once (`matching the vehicle speed`) after the three boarding corrections (before the wider limit). The
-  wider limit and the strider path are not proved on the client: the strider run never became client-driven (no `MoveVehicle`,
-  `the client's vehicle steering changed driven=true` never logged, BDS moved it with the held keys, no corrections), the probe
-  strider is driven and only shows the old corrections. Lava untried.
+  took the ratio 1.11 once (`matching the vehicle speed`) after the three boarding corrections (before the wider limit).
+  Proved on the real client (2026-11-08, `ridecarrot` x3 each way): boarding a pig showed 3 vehicle corrections in 3 of 3 runs
+  with the limit at 0.6 and 1 in 3 of 3 with 3.5 (the one left is a 4 block gap: the Java pig turns to the rider's yaw at
+  once, BDS's does not). The speed match took 1-4 windows (1.2 s each) to settle within 8 %.
+  The strider ran client-driven (2 of 2 `ridestrider` runs, 0 vehicle corrections) once the scenario spawned an adult: the
+  earlier "never driven" runs were a baby strider, which Java cannot saddle (`Strider.canUseSlot(SADDLE)` needs `!isBaby()`,
+  so `isSaddled` is false and `getControllingPassenger` null; a client-side probe printed `saddled=false ctrl=null baby=true`
+  against `saddled=true ctrl=LocalPlayer auth=true baby=false` after `ageable_grow_up`), and BDS randomly spawns a summoned
+  strider as a baby or with a zombified piglin jockey that takes the first seat. The bridge was right. The speed match
+  oscillates before settling: BDS's strider accelerates from 1.5 to 5-6 b/s over the first 3 s while the client's ridden
+  speed is constant, so ratios of 0.71, 2.7-2.9, 1.4, 0.91, 1.1 were sent and the client ended at about 4.9 b/s against
+  BDS's 5.0 (client z in the probe moved 2.5 blocks per half second). Lava untried.
 - Mount health: the heart row over the hunger bar is the vehicle's health, which Java only learns from entity data index 9; sent
   for the mount types in `entities/metadata.rs` (`MOUNTS`). A camel's row went from empty containers to full. The max (the
   number of containers) comes from Bedrock's health attribute max (`ride/mounts.rs` reads the raw `UpdateAttributes`/`AddEntity`,
   acacia keeps only the current value) and goes out as a Java `UpdateAttributes` max_health for the vehicle; log line `mount max
-  health` (seen for pig 10 and strider 20 on the client run; the heart-row shape itself was not looked at again). A donkey, mule
-  or llama gets the `CHESTED` flag as entity data 19 (saddlebags on the model); horse armour already travels as the body slot.
+  health` (seen for pig 10 and strider 20 on the client run). Read off the screenshots (2026-11-08): a pig shows 5 mount hearts
+  in the row replacing hunger, a donkey of max health 19 and 17 showed 10 and 9 (a second row of 5 for max 30), i.e. ceil(max/2).
+  A donkey, mule
+  or llama gets the `CHESTED` flag as entity data 19 (saddlebags on the model; `ridedonkey` sets it with
+  `event ... minecraft:on_chest` and the two chests are visible beside the rider, 2 of 2 runs); horse armour already travels as the body slot.
   The horse inventory screen (chest and armour slots as a GUI) is not bridged.
 - Level restart while seated: needs no code. acacia drops the links on `ChangeDimension` and BDS dismounts on `tp`/death, so
   the new `LevelSync` starts with no seat and no `SetPassengers` goes out for the old vehicle (its entity went with the
   `Respawn`); proved by the probe (`rideboatdim`, `ridehorsedim`, `rideboatdeath`) and on the client (`ridedim`: boat, Nether
   on foot, walked, back, walked, no dismount hint). A same-dimension restart while still linked (the load-retry resend) would
   send `SetPassengers` again once both ends are re-added, since `RideSync::sent` starts empty. Scripted as `rideretry`
-  (`tools/qa-rides.sh`: Nether level with the wait event skipped, minecart boarded, the 35 s watch resends); run once: `retry` and `recovered` fail (the log shows no "client still loading" with resend,
-  so the scenario never reaches the retry), `resent`, `left` and `log` pass. Unproven.
+  (`tools/qa-rides.sh`: Nether level with the wait event skipped, minecart boarded, the 35 s watch resends). Proved on the real
+  client, 3 of 3 runs with the fixed scenario (plus 1 of 2 valid runs of the first version, see below): the log shows `client
+  still loading waited_s=35 retry=1 resend=true`, `passengers vehicle=<new id> riders=[1]` in the same millisecond batch as
+  the resent level, `client loaded the level retries=1` 3-5 s later, the outside shot shows the player seated in the cart and
+  Shift dismounts. The first "never reaches the retry" result was the scenario's `RUST_LOG=ride=debug,...`: a filter
+  with no default level silences every other target, `loadwatch` included. It now starts with `info,`. The boarding step was
+  also flaky (1 of 4 runs never boarded, the cart summoned too soon after the Nether `tp`), so it waits 5 s and issues the
+  `ride` command twice. One more run was lost to the pooled BDS refusing the connection (infrastructure, not counted).
 - Second pass (`tools/qa-rides.sh`, probes in `scripts/rides2.rs`): on the real client a pig with a carrot on a stick, a camel
   (jump bar shown, dash not measured), a donkey, a strider with a warped fungus on a stick, a boat with a villager in the second
   seat, a chest boat, a minecart over a slope and a curve, and the dimension change; on BDS and the probe also a mule, a
@@ -497,15 +514,21 @@ the server. The bridge adds only the Java side:
 - Minecart yaw needs no turn: Java's `OldMinecartBehavior` sets yaw to atan2(dz, dx) of the travel (javap), so a cart heading +x is 0,
   heading +z 90; Bedrock reported 0 on the x rail and 270 heading south (the 180 flip does not show on the hull). Slope and curve:
   on BDS the cart climbed the ramp and took the bend (probe `ridecartslope`), on the client it ended on the course with no vehicle
-  corrections (carts are streamed); the cart's pitch on the ramp was not looked at.
+  corrections (carts are streamed). Pitch: `ridecartramp` boards a cart standing on an ascending unpowered golden rail and
+  shoots it from behind; in 2 of 2 runs the cart is drawn tilted about 45 degrees up toward the high end with the rider
+  seated in it, so Bedrock's pitch reaches the client. Not proved: a mid-run shot (in the one `ridecartslope` run read, the shots 0.4-0.5 s apart
+  caught the cart before and after the ramp, none on it), so the pitch interpolation in motion is unseen.
 - `qa-shots.sh` does not build the bridge: run `cargo build --bin acacia-java-bridge` first or the run uses a stale binary
   (two runs of this pass did).
 - Offhand use: acacia has no API for it (Bedrock uses only the held slot). Minimal proposal for acacia, not applied: a
   `Bot::use_item_in(SlotRef::Offhand)` that sends the use-item transaction with the offhand stack as the held item, so the
   bridge can answer Java's offhand `UseItem` and `Interact(hand=off)` without a swap-use-swap.
-- Open: a strider on land client-driven on the real client (see Pigs and striders), a camel's dash and its cooldown bar against the client's own prediction, two Java-side riders on one
-  vehicle (the bridge serves one Java player), the horse inventory screen, the minecart's pitch on a ramp (not shot
-  mid-run this pass), offhand use and offhand interact (see above), llama carpets and caravans.
+- QA scenario gotchas: BDS spawns a summoned donkey as a foal 1 time in 5, a strider as a baby or with a piglin jockey, so
+  `ridedonkey` and `ridestrider` send `minecraft:ageable_grow_up` first (strider also kills the piglin); a foal is not
+  saddled on Java. A `RUST_LOG` for a check needs a default level in front (`info,ride=debug`) or the other targets vanish.
+- Open: a camel's dash and its cooldown bar against the client's own prediction, two Java-side riders on one
+  vehicle (the bridge serves one Java player), the horse inventory screen, the minecart's pitch while moving on a ramp, a
+  strider in lava, offhand use and offhand interact (see above), llama carpets and caravans.
 
 ## Milestones
 

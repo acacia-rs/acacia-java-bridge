@@ -1,5 +1,5 @@
 # Sourced by qa-shots.sh after qa-extra.sh (uses ride_run, ride_tail, plain, verdict, gt, img, run, OUT): more vehicles.
-# Checks: ridecarrot ridecamel ridedonkey ridestrider ridetwo ridechest ridecartslope ridedim rideretry
+# Checks: ridecarrot ridecamel ridedonkey ridestrider ridetwo ridechest ridecartslope ridecartramp ridedim rideretry
 # Every mob stands at (0,-60,3), the player at (0,-60,1.2). `tp ... facing` takes the pitch from a level eye, so the
 # facing target is the mob's centre height minus the eye's (-60 + h - 1.62).
 
@@ -19,11 +19,17 @@ check_ridecarrot() { ride_mob carrot pig -61.17 "" carrot_on_a_stick "w=3"; }
 # Camel: walk, then hold jump for the dash.
 check_ridecamel() { ride_mob camel camel -60.42 "" air "down=w wait=1 space=1.5 up=w"; }
 
-# Donkey: the horse's family, tamed by event.
-check_ridedonkey() { ride_mob donkey donkey -60.87 "cmd=event+entity+@e[type=donkey]+minecraft:on_tame" air "w=2.5"; }
+# Donkey: the horse's family, tamed and chested by event. BDS spawns a summoned donkey as a foal 1 time in 5, so it is
+# grown up first. The saddlebags and the heart row (15 for max health 30) are read off the outside shot.
+check_ridedonkey() {
+  local d="cmd=event+entity+@e[type=donkey]"
+  ride_mob donkey donkey -60.87 "$d+minecraft:ageable_grow_up $d+minecraft:on_tame $d+minecraft:on_chest" air "w=2.5"
+}
 
-# Strider on land, steered with a warped fungus on a stick.
-check_ridestrider() { ride_mob strider strider -60.77 "cmd=event+entity+@e[type=strider]+minecraft:on_saddled" warped_fungus_on_a_stick "w=3"; }
+# Strider on land, steered with a warped fungus on a stick. BDS spawns a summoned strider as a baby or with a piglin
+# jockey at random: Java cannot saddle a baby (Strider.canUseSlot), and a piglin takes the first passenger seat.
+
+check_ridestrider() { ride_mob strider strider -60.77 "cmd=event+entity+@e[type=strider]+minecraft:ageable_grow_up cmd=event+entity+@e[type=strider]+minecraft:on_saddled cmd=kill+@e[type=zombified_piglin]" warped_fungus_on_a_stick "w=3"; }
 
 # Two seats: the player boards, then a villager is put on the second seat (clicking a boat with a villager in it
 # would hit the villager). The villager stays when the player leaves. Seat order with the villager first is the
@@ -53,6 +59,21 @@ check_ridecartslope() {
   ride_run cartslope "$k"
 }
 
+# Minecart pitch on a slope, without the timing of a run: the cart is boarded standing on an ascending rail (an unpowered
+# golden rail brakes it), then shot from behind (the slope rises to the right) and from the front. Read the shots: a cart
+# on a Java slope is tilted about 45 degrees, flat grass beside it shows the level.
+check_ridecartramp() {
+  local k="cmd=fill+8+-60+3+9+-60+3+stone cmd=fill+4+-60+3+6+-60+3+golden_rail+[\"rail_direction\"=1] cmd=setblock+7+-60+3+golden_rail+[\"rail_direction\"=2]"
+  k+=" cmd=fill+8+-59+3+9+-59+3+golden_rail+[\"rail_direction\"=1] cmd=summon+minecart+7.5+-60+3.5"
+  k+=" cmd=tp+Bridge+7.5+-60+1.4+facing+7.5+-60.3+3.5 wait=2.5 mouse3=0.15 wait=1.5 shot=$OUT/ridecartramp-2-seated.png F5=0.1 wait=1.5 shot=$OUT/ridecartramp-3-back.png"
+  k+=" F5=0.1 wait=1.5 shot=$OUT/ridecartramp-4-front.png F5=0.1 Shift_L=0.3 wait=2.5 shot=$OUT/ridecartramp-5-left.png"
+  run ridecartramp AFTER_JOIN=1 RUST_LOG=info,ride=debug BRIDGE_LOG_LINES=300 KEYS="$k"
+  local l=$OUT/ridecartramp.log
+  verdict ridecartramp.board "$(plain "$l" | grep -q 'passengers.*riders=\[1\]'; echo $?)" "$OUT/ridecartramp-2-seated.png"
+  verdict ridecartramp.left "$(plain "$l" | grep -qE 'passengers.*riders=\[\]'; echo $?)" "$OUT/ridecartramp-5-left.png"
+  verdict ridecartramp.log "$(client_clean ridecartramp; echo $?)" "$OUT/ridecartramp.client.log"
+}
+
 # Dimension change while seated: a boat, then a teleport to the Nether and back. The client must end up in each
 # level on foot with no dangling seat, and be able to walk.
 check_ridedim() {
@@ -72,10 +93,11 @@ check_ridedim() {
 # minecart is boarded there, and the 35 s watch sends the same level again with the Bedrock link intact. SetPassengers
 # must go out again for the new entities and the client must come back seated.
 check_rideretry() {
-  local k="wait=1 cmd=execute+in+nether+run+tp+Bridge+30+70+30 wait=3 cmd=execute+in+nether+positioned+30+70+30+run+summon+minecart+30+70+30"
-  k+=" wait=1 cmd=execute+in+nether+positioned+30+70+30+run+ride+Bridge+start_riding+@e[type=minecart,r=6]+teleport_rider wait=15 shot=$OUT/rideretry-1-stuck.png"
+  local k="wait=1 cmd=execute+in+nether+run+tp+Bridge+30+70+30 wait=5 cmd=execute+in+nether+positioned+30+70+30+run+summon+minecart+30+70+30"
+  local board="cmd=execute+in+nether+positioned+30+70+30+run+ride+Bridge+start_riding+@e[type=minecart,r=6]+teleport_rider"
+  k+=" wait=2 $board wait=2 $board wait=11 shot=$OUT/rideretry-1-stuck.png"
   k+=" wait=40 shot=$OUT/rideretry-2-recovered.png F5=0.1 wait=1 shot=$OUT/rideretry-3-outside.png F5=0.1 Shift_L=0.3 wait=2.5 shot=$OUT/rideretry-4-left.png"
-  run rideretry AFTER_JOIN=1 JAVA_BRIDGE_TEST_SKIP_WAIT=1 RUST_LOG=ride=debug,acacia_java_bridge::ride=debug BRIDGE_LOG_LINES=300 KEYS="$k"
+  run rideretry AFTER_JOIN=1 JAVA_BRIDGE_TEST_SKIP_WAIT=1 RUST_LOG=info,ride=debug,acacia_java_bridge::ride=debug BRIDGE_LOG_LINES=2000 KEYS="$k"
   local l=$OUT/rideretry.log
   verdict rideretry.retry "$(plain "$l" | grep -q 'client still loading.*resend=true'; echo $?)" "$l"
   verdict rideretry.resent "$([ "$(plain "$l" | grep -c 'passengers.*riders=\[1\]')" -ge 2 ]; echo $?)" "SetPassengers sent for the old and the resent level"
