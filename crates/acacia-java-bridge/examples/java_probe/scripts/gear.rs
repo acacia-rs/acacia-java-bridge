@@ -28,6 +28,15 @@ pub const TRIM: Script = &[
     (12, Step::Click(1, 30, ClickType::Pickup)),
 ];
 
+/// Offhand use: a golden apple in the offhand (Java slot 45) is not eaten by `UseItem(OffHand)` (BDS uses only the held
+/// slot, see DESIGN.md, Offhand use); the same apple in the selected hotbar slot (Java 36) is eaten by `UseItem(MainHand)`.
+pub const OFFHAND: Script = &[
+    (3, Step::Command("replaceitem entity @s slot.weapon.offhand 0 golden_apple 3")),
+    (5, Step::UseItem(true)),
+    (9, Step::Command("replaceitem entity @s slot.hotbar 0 golden_apple 3")),
+    (11, Step::UseItem(false)),
+];
+
 /// Arrows with potion aux values: how the window shows them.
 pub const ARROWS: Script = &[
     (3, Step::Command("give @s arrow 1 0")),
@@ -36,7 +45,7 @@ pub const ARROWS: Script = &[
     (3, Step::Command("give @s arrow 1 15")),
     (3, Step::Command("give @s arrow 1 21")),
     (3, Step::Command("give @s arrow 1 44")),
-    (3, Step::Command("give @s suspicious_stew")),
+    (3, Step::Command("give @s suspicious_stew 1 4")),
     (5, Step::Click(0, 36, ClickType::Pickup)),
 ];
 

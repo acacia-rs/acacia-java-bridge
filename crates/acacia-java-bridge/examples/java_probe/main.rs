@@ -23,7 +23,7 @@ use azalea_protocol::{
             s_player_action::{Action, ServerboundPlayerAction}, s_player_input::ServerboundPlayerInput,
             s_player_loaded::ServerboundPlayerLoaded, s_rename_item::ServerboundRenameItem,
             s_select_trade::ServerboundSelectTrade, s_set_beacon::ServerboundSetBeacon,
-            s_use_item_on::{BlockHit, ServerboundUseItemOn},
+            s_use_item::ServerboundUseItem, s_use_item_on::{BlockHit, ServerboundUseItemOn},
         },
     },
 };
@@ -127,6 +127,10 @@ async fn main() -> anyhow::Result<()> {
                             Step::Attack => conn.write(ServerboundAttack { entity_id: id }).await?,
                             _ => conn.write(ServerboundInteract { entity_id: id, hand: InteractionHand::MainHand, location: LpVec3::Zero, using_secondary_action: sneaking }).await?,
                         }
+                    }
+                    Step::UseItem(off) => {
+                        let hand = if *off { InteractionHand::OffHand } else { InteractionHand::MainHand };
+                        conn.write(ServerboundUseItem { hand, seq: 3, y_rot: 0.0, x_rot: 0.0 }).await?
                     }
                     Step::Close(container_id) => conn.write(ServerboundContainerClose { container_id: *container_id }).await?,
                     Step::Button(container_id, button_id) => conn.write(ServerboundContainerButtonClick { container_id: *container_id, button_id: *button_id }).await?,

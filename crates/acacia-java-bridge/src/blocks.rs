@@ -18,6 +18,8 @@ pub enum Action {
     /// Right-click on a face, at a point relative to the block's minimum corner: places the held block, or
     /// interacts (doors, containers).
     Use(BlockPos, Face, [f32; 3]),
+    /// A right-click with the offhand: acknowledged only.
+    OffhandIgnored,
 }
 
 /// The action a packet asks for, with the sequence number the client waits to have acknowledged.
@@ -26,6 +28,8 @@ pub fn action(packet: &ServerboundGamePacket) -> Option<(Action, u32)> {
         ServerboundGamePacket::PlayerAction(p) if p.action == PlayerAction::StartDestroyBlock => {
             Some((Action::Break(p.pos), p.seq))
         }
+        // BDS uses only the held slot (docs/DESIGN.md, Offhand use): the click is acknowledged, not repeated as a main-hand one
+        ServerboundGamePacket::UseItemOn(p) if p.hand == InteractionHand::OffHand => Some((Action::OffhandIgnored, p.seq)),
         ServerboundGamePacket::UseItemOn(p) => {
             let (pos, hit) = (p.block_hit.block_pos, p.block_hit.location);
             let click = [hit.x - pos.x as f64, hit.y - pos.y as f64, hit.z - pos.z as f64].map(|c| c as f32);
@@ -58,6 +62,7 @@ pub async fn run(
 ) -> ClientboundGamePacket {
     let started = std::time::Instant::now();
     let result = match action {
+        Action::OffhandIgnored => Ok(()),
         Action::Break(pos) => {
             let breaking = bot.break_block(array(pos));
             tokio::pin!(breaking);
@@ -123,5 +128,24 @@ fn face(direction: Direction) -> Face {
         Direction::South => Face::South,
         Direction::West => Face::West,
         Direction::East => Face::East,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use azalea_core::position::Vec3;
+    use azalea_protocol::packets::game::s_use_item_on::{BlockHit, ServerboundUseItemOn};
+
+    use super::*;
+
+    fn use_on(hand: InteractionHand) -> ServerboundGamePacket {
+        let block_hit = BlockHit { block_pos: BlockPos::new(1, 2, 3), direction: Direction::Up, location: Vec3 { x: 1.5, y: 3.0, z: 3.5 }, inside: false, world_border: false };
+        ServerboundGamePacket::UseItemOn(ServerboundUseItemOn { hand, block_hit, seq: 7 })
+    }
+
+    #[test]
+    fn an_offhand_click_is_acknowledged_not_repeated() {
+        assert!(matches!(action(&use_on(InteractionHand::OffHand)), Some((Action::OffhandIgnored, 7))));
+        assert!(matches!(action(&use_on(InteractionHand::MainHand)), Some((Action::Use(..), 7))));
     }
 }

@@ -14,7 +14,7 @@ use azalea_inventory::{
 };
 use azalea_registry::{DataRegistry, builtin::ItemKind, data::Enchantment};
 
-use super::{books, potions, trims};
+use super::{books, potions, stew, trims};
 use crate::{chunks::banner, java::recorded::Registries, maps};
 
 /// `ItemLore.STREAM_CODEC` is `list(256)`: more lines fail the client's decode.
@@ -73,6 +73,9 @@ pub fn apply(stack: ItemStack, bedrock: &BedrockStack) -> ItemStack {
     };
     if let Some(contents) = potion {
         stack = stack.with_component(contents);
+    }
+    if let Some(effects) = stew::effects(bedrock.metadata).filter(|_| kind == ItemKind::SuspiciousStew) {
+        stack = stack.with_component(effects);
     }
     let mut stack = books::apply(stack, bedrock);
     if let Some(trim) = trims::component(bedrock) {
