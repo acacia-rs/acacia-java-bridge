@@ -3,7 +3,7 @@ use acacia_bot::{
     client::{
         Client, PacketFilter,
         proto::{
-            Packet,
+            Packet, RawPacket,
             packets::{Animate, ClientboundCloseForm, CommandOutput, SetEntityMotion, UpdateTrade},
         },
     },
@@ -30,6 +30,7 @@ pub async fn connect(server: &str, login: &Login) -> anyhow::Result<Bot> {
         auto_respawn: false,
         subscribe: PacketFilter::none()
             .with(CommandOutput::ID)
+            .with(crate::commands::PACKET)
             .with(SetEntityMotion::ID)
             .with(Animate::ID)
             .with(UpdateTrade::ID)
@@ -51,10 +52,12 @@ const SPAWN_TICKS: u32 = 10;
 
 /// Applies Bedrock packets while nothing else polls the bot; only returns when the connection is gone.
 /// acacia stops reading the socket once undelivered events pile up, so an unpolled bot times out.
-pub async fn keep_alive(bot: &mut Bot) -> anyhow::Error {
+/// BDS sends its command list once, at join: the latest one is kept in `commands` for the Java client that logs in later.
+pub async fn keep_alive(bot: &mut Bot, commands: &mut Option<RawPacket>) -> anyhow::Error {
     loop {
         match bot.next().await {
             Some(BotEvent::Disconnected(reason)) => return anyhow!("Bedrock server closed the connection: {reason:?}"),
+            Some(BotEvent::Packet(p)) if p.id == crate::commands::PACKET => *commands = Some(p),
             Some(_) => {}
             None => return anyhow!("Bedrock connection closed"),
         }

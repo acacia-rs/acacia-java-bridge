@@ -824,10 +824,26 @@ the server. The bridge adds only the Java side:
    `JAVA_BRIDGE_TEST_ONLINE_MODE=1` and the mod's env hook `ACACIA_TEST_FAKE_PROFILE_KEY=1` (`FakeProfileKeyMixin`,
    `TestProfileKeys`: a locally made RSA pair with a junk Mojang signature stands in for the real keys). Then the real
    client sent a `ChatSessionUpdate` (dropped, logged), and a chat line with `signed=true` (reduced to its text, relayed by BDS and
-   echoed back to the client, `<Bridge> signedhello`). Not reachable: `ChatCommandSigned`. The bridge sends no command
-   tree, so the client sends `/say` as a plain `ChatCommand` (it ran on BDS, no `serverbound signed command` line);
-   that path stays unit-tested only, until a tree with `minecraft:message` arguments exists. Not proven: a real Mojang
-   key pair (the key signature is never checked here, and cannot be without Mojang's public keys).
+   echoed back to the client, `<Bridge> signedhello`). `ChatCommandSigned` became reachable with the command tree below:
+   the typed `/say signedcmd` arrives as `serverbound signed command arguments=1` (`tools/qa-shots.sh commands`) and BDS
+   echoes it. Not proven: a real Mojang key pair (the key signature is never checked here, and cannot be without
+   Mojang's public keys), and a client without a profile key (it should send the signed frame with zero signatures; not run).
+   Command tree (`commands/`, 2026-11-10): BDS's `AvailableCommands` becomes `ClientboundCommands` (layout from javap of
+   26.3; parser ids from `reports/registries.json`). Roots are the commands, aliases redirect; enums are literals plus a
+   fallback word (Bedrock matches case-insensitively), so completion works and nothing valid is rejected; one-value enums
+   are subcommands; int/float/string, target = entity, position = vec3, message = `minecraft:message` (the only parser the
+   client signs), JSON/command/chained subcommands greedy, other types a word (greedy when last). Overloads merge into one
+   trie and later parameters are shared across an enum's values, so the tree accepts a superset of Bedrock's syntax; it only
+   advises, since the client sends any typed command. Gotchas: BDS sends `AvailableCommands` once at join, before the Java
+   client exists, so `bedrock::keep_alive` keeps the packet and `play` sends it first; the `value_type` numbers of the live
+   BDS differ from acacia's codegen table (message 68 not 55, string 56, positions 64/65, JSON 74, command 90; read off the
+   live packet, they move with the BDS version, see the constants in `commands/mod.rs`; acacia's table should be refreshed,
+   which also affects acacia-viewer's own command tree). Java's selector parser flags Bedrock-only options (`@a[r=5]`) red.
+   Syntax errors: `commands.generic.syntax` (parameters: command so far with slash, bad word, rest) reads
+   "Incorrect argument for command: /gamemode >>notamode<<". Proven on the real client (3 runs of the check, the last 8/8
+   verdicts; shots read by hand): enum suggestions, Tab completion, typed command runs, signed `/say`, syntax message.
+   Probe: `PROBE_ARGS=cmds tools/smoke.sh` prints `command tree: ...`, sends a hand-built `ChatCommandSigned` and bad commands.
+   The first screenshot after `/` lags the keys by a frame, so the check judges the popup on the next shot.
    Items and workstations: see Items below.
 4. **M3 accounts and shipping**: account screen with device code, binary download with SHA-256, release CI.
    Built: accounts screen and join picker, `BridgeInstaller` (hashes baked into the jar by

@@ -7,6 +7,7 @@ mod bedrock;
 mod blocks;
 mod chat;
 mod combat;
+mod commands;
 mod chunks;
 mod drift;
 mod effects;

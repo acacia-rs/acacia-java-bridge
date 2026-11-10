@@ -32,6 +32,7 @@ use azalea_core::{delta::LpVec3, direction::Direction, position::{BlockPos, Vec3
 use azalea_entity::LookDirection;
 use azalea_protocol::common::movements::MoveFlags;
 
+mod commands;
 mod join;
 mod loading;
 mod report;
@@ -99,6 +100,7 @@ async fn main() -> anyhow::Result<()> {
                         conn.write(ServerboundMovePlayerPos { pos, flags: MoveFlags::default() }).await?;
                     }
                     Step::Command(command) => conn.write(ServerboundChatCommand { command: (*command).into() }).await?,
+                    Step::Signed(command, signatures) => conn.writer.raw.write(&commands::signed_frame(command, *signatures)).await?,
                     Step::Break([x, y, z]) => {
                         let pos = BlockPos::new(*x, *y, *z);
                         conn.write(ServerboundPlayerAction { action: Action::StartDestroyBlock, pos, direction: Direction::Up, seq: 1 }).await?
@@ -162,6 +164,11 @@ async fn main() -> anyhow::Result<()> {
             println!("{line}");
             (loaded.clear(), loading.level());
             *play.entry(format!("spawn frame #{id}")).or_default() += 1;
+            continue;
+        }
+        if let Some(line) = commands::tree_frame(id, &frame) {
+            println!("{line}");
+            *play.entry("commands".into()).or_default() += 1;
             continue;
         }
         if let Some(line) = report::map_frame(id, &frame) {

@@ -1,9 +1,10 @@
 //! Scripted probe scenarios: seconds after play starts → action.
 
 use azalea_inventory::operations::ClickType;
-use azalea_protocol::packets::game::s_container_click::{HashedStack, ServerboundContainerClick};
 
 mod chat;
+mod click;
+mod cmds;
 mod containers;
 mod dims;
 mod ents;
@@ -27,6 +28,8 @@ pub enum Step {
     Report,
     ReportSpawn,
     Command(&'static str),
+    /// A command as a client with a profile key sends it: `ChatCommandSigned` with a junk signature per `msg` argument.
+    Signed(&'static str, u32),
     Break([i32; 3]),
     /// Right-click the centre of the top face.
     Use([i32; 3]),
@@ -65,27 +68,6 @@ pub enum Step {
     Dash(bool),
 }
 
-impl Step {
-    /// The window click a `Click`, `RightClick` or `Shift` step sends (the bridge ignores the predicted slots and cursor).
-    pub fn container_click(&self) -> ServerboundContainerClick {
-        let (container_id, slot_num, click_type, button_num) = match self {
-            Step::Click(id, slot, click_type) => (*id, *slot, click_type.clone(), if matches!(click_type, ClickType::Swap) { 2 } else { 0 }),
-            Step::Shift(id, slot) => (*id, *slot, ClickType::QuickMove, 0),
-            Step::RightClick(id, slot) => (*id, *slot, ClickType::Pickup, 1),
-            _ => unreachable!("not a window click"),
-        };
-        ServerboundContainerClick {
-            container_id,
-            state_id: 0,
-            slot_num,
-            button_num,
-            click_type,
-            changed_slots: Default::default(),
-            carried_item: HashedStack(None),
-        }
-    }
-}
-
 /// Scenarios whose vehicle the Java client steers (the probe answers its `MoveVehicle` each tick).
 pub fn drives(name: Option<&str>) -> bool {
     matches!(
@@ -99,6 +81,7 @@ pub type Script = &'static [(u64, Step)];
 pub fn script(name: Option<&str>) -> Script {
     match name {
         Some("chat") => chat::CHAT,
+        Some("cmds") => cmds::CMDS,
         Some("walk") => WALK,
         Some("dig") => DIG,
         Some("edit") => EDIT,

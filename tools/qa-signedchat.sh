@@ -3,8 +3,7 @@
 # FakeProfileKeyMixin hand it a locally made RSA key pair (mod/.../TestProfileKeys.java): it then sends a ChatSessionUpdate
 # and signs its chat and commands like a signed-in client (the key's Mojang signature is junk; the bridge does not check it).
 # The bridge's Login says online_mode=false, and vanilla then never prepares keys at all, so JAVA_BRIDGE_TEST_ONLINE_MODE=1 flips it.
-# A signed command (ChatCommandSigned) is not reachable: the bridge sends no command tree, so the client sends /say as a plain
-# ChatCommand (no `serverbound signed command` line); that path is unit-tested only.
+# A signed command (ChatCommandSigned) needs the command tree (the client signs only minecraft:message arguments): see qa-commands.sh.
 # The bridge logs each signed frame it reduces (`RUST_LOG=chat=debug,acacia_java_bridge=debug`); the text must reach BDS and come back.
 
 # typed <text>: xkeys steps typing lowercase letters and spaces

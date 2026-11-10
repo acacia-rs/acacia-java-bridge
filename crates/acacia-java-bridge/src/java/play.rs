@@ -3,7 +3,7 @@ use std::{
     time::{Duration, Instant},
 };
 
-use acacia_bot::{Bot, BotEvent};
+use acacia_bot::{Bot, BotEvent, proto::RawPacket};
 use anyhow::{Context, anyhow};
 use azalea_auth::game_profile::GameProfile;
 use azalea_protocol::{
@@ -24,7 +24,7 @@ use super::{
     restart::{login, respawn_in_place, restart_level},
 };
 use crate::{
-    blocks, chat, chunks,
+    blocks, chat, chunks, commands,
     effects::Effects,
     forms,
     entities,
@@ -39,7 +39,7 @@ const KEEP_ALIVE: Duration = Duration::from_secs(10);
 /// One Bedrock tick: entity moves are forwarded no coarser than the server sends them.
 const SYNC_POLL: Duration = Duration::from_millis(50);
 
-pub async fn play(conn: GameConn, profile: GameProfile, mut bot: Bot, registries: &Registries, skins: SkinHost) -> anyhow::Result<()> {
+pub async fn play(conn: GameConn, profile: GameProfile, mut bot: Bot, registries: &Registries, skins: SkinHost, commands: Option<RawPacket>) -> anyhow::Result<()> {
     let (mut inbox, outbox, writing) = io::split(conn);
     let send = |packet: Outgoing| outbox.send(packet).map_err(|_| anyhow!("the Java connection closed"));
     let mut status = Tracker::new(&bot);
@@ -51,6 +51,9 @@ pub async fn play(conn: GameConn, profile: GameProfile, mut bot: Bot, registries
         send(packet.into())?;
     }
 
+    if let Some(frame) = commands.as_ref().and_then(commands::frame) {
+        send(Outgoing::Frame(frame))?;
+    }
     for form in bot.state().forms.open() {
         send(forms::open(form).into())?;
     }
@@ -127,6 +130,11 @@ pub async fn play(conn: GameConn, profile: GameProfile, mut bot: Bot, registries
                 }
                 Some(BotEvent::Chat(m)) => send(chat::outbound(&m).into())?,
                 Some(BotEvent::Form(form)) => send(forms::open(&form).into())?,
+                Some(BotEvent::Packet(p)) if p.id == commands::PACKET => {
+                    if let Some(frame) = commands::frame(&p) {
+                        send(Outgoing::Frame(frame))?;
+                    }
+                }
                 Some(BotEvent::Packet(p)) if dimension::pending(&bot, level_dimension) => {
                     status.observe(&p, &bot);
                     if entities::is_painting_packet(&p) {

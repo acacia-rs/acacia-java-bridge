@@ -2,7 +2,7 @@
 //! The bridge reads only the text; a client with a Mojang profile also sends signatures and a chat session, and
 //! a strict azalea decode of those would end the session on any layout drift (docs/PROTOCOL_AUDIT.md).
 
-use crate::wire::{Reader, Result};
+use crate::wire::{Reader, Result, var_int};
 
 /// `play/serverbound` ids in the 26.3 server's reports/packets.json.
 const CHAT_COMMAND: u8 = 7;
@@ -44,14 +44,6 @@ fn string_frame(id: u8, text: &str) -> Vec<u8> {
     var_int(&mut out, text.len() as u32);
     out.extend(text.as_bytes());
     out
-}
-
-fn var_int(out: &mut Vec<u8>, mut v: u32) {
-    while v >= 0x80 {
-        out.push(v as u8 & 0x7F | 0x80);
-        v >>= 7;
-    }
-    out.push(v as u8);
 }
 
 fn last_seen(r: &mut Reader) -> Result<()> {

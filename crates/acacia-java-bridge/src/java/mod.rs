@@ -33,13 +33,14 @@ pub fn dimension_identifier(bot: &Bot) -> azalea_registry::identifier::Identifie
 pub async fn serve(listener: TcpListener, token: Token, mut bot: Bot) -> anyhow::Result<()> {
     let registries = recorded::Registries::load()?;
     let skins = SkinHost::start().await.context("starting the skin server")?;
+    let mut commands = None;
     let (conn, profile) = tokio::select! {
         joined = async {
             let (conn, profile) = login::accept(&listener, &token, skins.port()).await?;
             anyhow::Ok((config::configure(conn).await?, profile))
         } => joined?,
-        lost = bedrock::keep_alive(&mut bot) => return Err(lost),
+        lost = bedrock::keep_alive(&mut bot, &mut commands) => return Err(lost),
     };
     drop(listener);
-    play::play(conn, profile, bot, &registries, skins).await
+    play::play(conn, profile, bot, &registries, skins, commands).await
 }

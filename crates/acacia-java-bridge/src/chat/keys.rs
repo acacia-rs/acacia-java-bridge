@@ -43,6 +43,8 @@ const SAME: &[&str] = &[
 const PHRASES: &[(&str, &str)] = &[
     ("commands.give.successRecipient", "You were given %2 %1"),
     ("commands.tp.successVictim", "You were teleported to %1"),
+    // BDS parameters: the command up to the bad part (with the slash), the bad word, the rest
+    ("commands.generic.syntax", "Incorrect argument for command: %1>>%2<<%3"),
 ];
 
 const SAME_PREFIXES: &[&str] = &["death.", "multiplayer.player.", "chat.type."];
@@ -208,6 +210,12 @@ mod tests {
         assert_eq!(plan("commands.give.successThing", &s(&["Diamond", "3"])), lit("Give success thing: Diamond, 3"));
         assert_eq!(plan("commands.foo.bar", &[]), lit("Foo bar"));
         assert_eq!(plan("single", &s(&["a"])), lit("a"));
+    }
+
+    #[test]
+    fn a_syntax_error_marks_where_the_command_went_wrong() {
+        assert_eq!(plan("commands.generic.syntax", &s(&["/gamemode ", "notamode", ""])), lit("Incorrect argument for command: /gamemode >>notamode<<"));
+        assert_eq!(plan("commands.generic.syntax", &s(&["/time set", "", ""])), lit("Incorrect argument for command: /time set>><<"));
     }
 
     #[test]
