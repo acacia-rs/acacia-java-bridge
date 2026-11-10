@@ -19,6 +19,11 @@ verdict() {
   if [ "$2" = 0 ]; then echo "PASS  $1  $3"; else echo "FAIL  $1  $3"; FAILED=1; fi
 }
 
+# xfail <name> <0 = holds> <detail>: a check that is known not to hold yet; XFAIL does not fail the run, a pass is reported as PASS.
+xfail() {
+  if [ "$2" = 0 ]; then echo "PASS  $1  $3 (known blocker fixed: make this a verdict)"; else echo "XFAIL $1  $3"; fi
+}
+
 # run <name> <ENV=value>...: one client run; log in $OUT/<name>.log, the client's own in $OUT/<name>.client.log
 run() {
   local name=$1; shift
