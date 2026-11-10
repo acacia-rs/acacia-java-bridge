@@ -67,7 +67,7 @@ impl CombatSync {
                     bot.swing();
                 }
             }
-            // Bedrock uses only the held slot: the client's offhand attempt, made when the main hand passes, is dropped
+            // BDS uses nothing from the offhand, whatever the transaction says: docs/DESIGN.md, Offhand use
             ServerboundGamePacket::UseItem(p) => {
                 if p.hand == InteractionHand::MainHand {
                     bot.use_item();

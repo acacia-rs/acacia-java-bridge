@@ -7,6 +7,7 @@ use azalea_registry::builtin::ItemKind;
 mod books;
 pub mod components;
 pub mod potions;
+mod stew;
 pub mod trims;
 #[cfg(test)]
 mod wire_tests;

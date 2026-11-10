@@ -49,7 +49,7 @@ check_trim() {
   run trim AFTER_JOIN=1 BDS_GREP="Gave|placed|ERROR" KEYS="$k"
   # Slot boxes, not the whole window: a window diff passed on world noise (chat fade, mobs) while the result slot stayed empty.
   verdict trim.inputs "$(gt "$(img diff "$OUT/trim-0-open.png" "$OUT/trim-1-result.png" 477,288,585,324)" 0.1; echo $?)" "$OUT/trim-1-result.png"
-  xfail trim.result "$(gt "$(img diff "$OUT/trim-0-open.png" "$OUT/trim-1-result.png" 656,288,692,324)" 0.1; echo $?)" "acacia smithing_plan has no trim recipe (DESIGN.md, Armor trims); read $OUT/trim-2-hover.png"
+  verdict trim.result "$(gt "$(img diff "$OUT/trim-0-open.png" "$OUT/trim-1-result.png" 656,288,692,324)" 0.1; echo $?)" "trimmed chestplate in the result slot: read $OUT/trim-2-hover.png"
   verdict trim.log "$(client_clean trim; echo $?)" "$OUT/trim.client.log"
 }
 

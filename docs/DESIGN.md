@@ -355,9 +355,19 @@ against the 26.3 jar with javap and read back by hand in `hud/wire_tests.rs`.
 - Tipped arrows (`items/potions.rs`): Bedrock `arrow` with aux = potion type + 1 (6 night vision; BDS gave names
   for 6, 7, 15, 21) maps to Java `tipped_arrow` + `potion_contents`. Real client: "Arrow of Night Vision (01:00)".
 - Armor trims (`items/trims.rs`): Bedrock `Trim {Material, Pattern}` as Java's `trim` (two holders, id + 1), and the
-  trim a smithing result would carry. The NBT key names are from memory of Bedrock, not seen: BDS gave no trimmed
-  armor. Blocked in acacia: `smithing_plan` finds no recipe for template + armor + material (the recipe's tag
-  ingredients are not in its `tags.rs`), so the result slot stays empty (real client shot `trim-2-hover.png`).
+  trim a smithing result would carry. Seen on BDS 1.26 (2026-11-10, acacia `examples/trim_probe.rs`): one
+  `smithing_trim` recipe `minecraft:smithing_armor_trim` with tag ingredients `trim_templates`, `trimmable_armors`,
+  `trim_materials`, and a smithed chestplate worn by a second player carries `Trim {Material: "copper", Pattern:
+  "sentry"}` (bare names, no namespace), so the key names here are right. acacia lacked those three tags, hence the
+  empty result slot; added in acacia b35abb5 (`state/recipes/tags.rs`). Real client: `trim.result` PASS, the result
+  slot and the preview doll show the copper trim.
+- Suspicious stew (`items/stew.rs`): Bedrock keeps the flower in the aux value; Java wants `suspicious_stew_effects`.
+  Eaten on BDS 1.26 for aux 0-20 (acacia `examples/stew_probe.rs`): 0 night vision 5 s, 1 jump boost 5 s, 2 weakness 7 s,
+  3 blindness 7 s, 4 poison 11 s, 7 fire resistance 3 s, 8 regeneration 7 s, 9 wither 7 s, 10 night vision 5 s,
+  11 blindness 7 s, 12 nausea 7 s; 5, 6 and 13-20 gave no effect (saturation did not rise beyond the stew's own 6 +
+  7.2 with 5 and 6, so they are not saturation either). Durations are BDS's, a second shorter than Java's. The
+  probe (`PROBE_ARGS=arrows`) shows the component on the stew in the window; the real client decoded it (log clean)
+  but shows effects only in a creative tooltip, which no check opened, so the tooltip text is not seen.
 - Shift-click out of a result (`PROBE_ARGS=shiftanvil|shiftrename|shiftgrind|shiftsmith|shiftstonecut|shiftloom|
   shiftcarto|shiftcraft|shiftfurnace`, 2026-11-05 against BDS): anvil (repair, rename of a 5-stack), grindstone,
   smithing, cartography take one craft into the inventory with the inputs used up; the crafting grid crafts as often
@@ -371,10 +381,9 @@ against the 26.3 jar with javap and read back by hand in `hud/wire_tests.rs`.
   latter) on a change (`PROBE_ARGS=gamemode`; the real client's hearts and hunger vanish in creative). The anvil's
   cost property is no longer clamped at 40. Not seen: the anvil's cost turning green on the real client (the
   `anvilcreative` check's camera aim is random, so the screen often does not open; the pass there is only the caret).
-- Probe: `PROBE_ARGS=book|trim|arrows|librariancursor|beaconagain` (`scripts/gear.rs`); real client:
+- Probe: `PROBE_ARGS=book|trim|arrows|offhand|librariancursor|beaconagain` (`scripts/gear.rs`); real client:
   `tools/qa-shots.sh tradebook anvilcreative book trim arrows beaconagain` (`tools/qa-gear.sh`).
-- Open: suspicious stew effects and other potion-like items (not done); armor trims at the smithing table (acacia);
-  the stonecutter's shift-click beyond one stack; a wandering trader walks off before the probe's `Interact` unless it
+- Open: other potion-like items (not done); the stew effect tooltip in creative (not seen); the stonecutter's shift-click beyond one stack; a wandering trader walks off before the probe's `Interact` unless it
   comes at once; the trade result onto a cursor holding the same item is code only (not run).
 
 ## Player status
@@ -502,7 +511,7 @@ the server. The bridge adds only the Java side:
   before decoding (`java/serverbound.rs`, docs/PROTOCOL_AUDIT.md). The chunk centre and feed order follow `ride::position` (the
   seat), since acacia's own position stays where the ride began.
 - UseItem (main hand) now reaches `Bot::use_item`, and releasing the use key `release_item` (eat, throw, bow). The offhand
-  attempt the client makes when the main hand passes is dropped: Bedrock uses only the held slot.
+  attempt the client makes when the main hand passes is dropped: BDS uses nothing from the offhand (see Offhand use).
 - Verified on BDS with the probe (`PROBE_ARGS=rideboat|ridecart|ridehorse|ridepig`, `tools/ride-probes.sh`; BDS: a horse needs
   `event entity @e[type=horse] minecraft:on_tame` and a saddle right-clicked on, `replaceitem ... slot.saddle` fails) and on the real
   client (`tools/qa-shots.sh ride ridecart ridehorse`: boat paddled across a pool, a minecart launched on a powered rail, a tamed,
@@ -573,9 +582,22 @@ the server. The bridge adds only the Java side:
   back on BDS, so a held-rail release does not work as a slow mover.
 - `qa-shots.sh` does not build the bridge: run `cargo build --bin acacia-java-bridge` first or the run uses a stale binary
   (two runs of this pass did).
-- Offhand use: acacia has no API for it (Bedrock uses only the held slot). Minimal proposal for acacia, not applied: a
-  `Bot::use_item_in(SlotRef::Offhand)` that sends the use-item transaction with the offhand stack as the held item, so the
-  bridge can answer Java's offhand `UseItem` and `Interact(hand=off)` without a swap-use-swap.
+- Offhand use (checked 2026-11-10 on strict BDS 1.26, acacia `examples/offhand_probe.rs`, bridge `PROBE_ARGS=offhand`):
+  the Bedrock `ItemUse` transaction does have a `hand` field, and acacia b35abb5 has `Bot::use_item_in(SlotRef::Offhand)`
+  (the offhand stack as the held item, `hand` = OffHand, hotbar slot unchanged). BDS ignores it: with an empty main hand,
+  3 golden apples or 3 snowballs in the offhand stay 3 after 45 ticks, while the same item in the main hand is used
+  (apple 3 -> 2). Variants tried with the apple and also ignored: `hand` = MainHand with the offhand stack, an added
+  `StartUsingItem` input flag, `MobEquipment` for window 119 (slot 0 and 1) before the click. No vanilla Bedrock capture
+  of an offhand use exists to copy, so this is not proof that the real client cannot do it, only that no transaction
+  shape we could build works. Shield and firework-while-gliding were not decided: the shield's `BLOCKING` flag (seen on
+  a second observer bot) never showed for the main hand either, since acacia has no held-use for shields (a shield
+  needs the real client's input sequence); bow/crossbow and totem were not tried. A swap-use-swap would change the
+  Bedrock inventory twice in view of the server and the Java window, so it is not done.
+  Bridge behaviour: `UseItem(OffHand)` stays dropped (`combat.rs`); `UseItemOn(OffHand)` used to run as a second
+  main-hand click and is now only acknowledged (`blocks::Action::OffhandIgnored`), `Interact(OffHand)` was already
+  dropped. Probe: the Java offhand `UseItem` leaves slot 45 at 3 and the main-hand one eats (slot 36 3 -> 2).
+  Discriminator to reopen: a capture of the vanilla Bedrock client using an offhand item (transaction `hand`,
+  `held_item`, `hotbar_slot`, any `MobEquipment`) or a BDS build where `offhand_probe` shows the offhand count drop.
 - QA scenario gotchas: BDS spawns a summoned donkey as a foal 1 time in 5, a strider as a baby or with a piglin jockey, so
   `ridedonkey` and `ridestrider` send `minecraft:ageable_grow_up` first (strider also kills the piglin); a foal is not
   saddled on Java. A `RUST_LOG` for a check needs a default level in front (`info,ride=debug`) or the other targets vanish.

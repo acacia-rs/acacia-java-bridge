@@ -57,6 +57,8 @@ pub enum Step {
     Attack,
     /// Face the newest mob and right-click it with the main hand.
     Interact,
+    /// `UseItem` in the air with the main hand (false) or the offhand (true).
+    UseItem(bool),
     /// Holds (or releases) sneak.
     Sneak(bool),
     /// Forward, sprint and jump held (or released): a camel's dash.
@@ -176,6 +178,7 @@ pub fn script(name: Option<&str>) -> Script {
         Some("book") => gear::BOOK,
         Some("gamemode") => gear::GAMEMODE,
         Some("trim") => gear::TRIM,
+        Some("offhand") => gear::OFFHAND,
         Some("arrows") => gear::ARROWS,
         Some("librariancursor") => gear::LIBRARIAN_CURSOR,
         Some("sidesort") => hud::SORT,
