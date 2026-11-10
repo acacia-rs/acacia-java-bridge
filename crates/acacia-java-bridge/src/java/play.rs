@@ -73,7 +73,10 @@ pub async fn play(conn: GameConn, profile: GameProfile, mut bot: Bot, registries
     loop {
         tokio::select! {
             packet = next_inbound(&mut backlog, &mut inbox) => {
-                let Some(packet) = packet.transpose().context("reading from the Java client")? else { break };
+                let Some(packet) = packet.transpose().context("reading from the Java client")? else {
+                    tracing::debug!("the Java client closed the connection");
+                    break;
+                };
                 if level.ride_inbound(&packet, &bot) {
                     if let Err(e) = bot.dismount().await {
                         tracing::debug!(error = %e, "dismount refused");
@@ -158,7 +161,10 @@ pub async fn play(conn: GameConn, profile: GameProfile, mut bot: Bot, registries
                     }
                 }
                 Some(_) => {}
-                None => break,
+                None => {
+                    tracing::debug!("the Bedrock bot ended");
+                    break;
+                }
             },
             _ = sync.tick() => {
                 status.track_life(&bot);

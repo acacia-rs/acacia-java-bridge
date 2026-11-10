@@ -15,9 +15,17 @@ const STAB: u8 = 8;
 /// `play/serverbound` id of `move_vehicle`: vanilla ends it with an on-ground bool that azalea's struct lacks.
 const MOVE_VEHICLE_ID: u32 = 34;
 
+/// `play/serverbound` id of `set_creative_mode_slot`: the creative screen sends one per hotbar slot when it opens, and
+/// azalea fails on an item with components (their values are length-prefixed there), which ended the session.
+const SET_CREATIVE_SLOT_ID: u32 = 57;
+
 /// The frame azalea should decode, or `None` for one to skip: azalea's numbering fixed, chat reduced to its text.
 pub fn prepare(mut frame: Box<[u8]>) -> Option<Box<[u8]>> {
     if !keep(&mut frame) {
+        return None;
+    }
+    if u32::azalea_read_var(&mut Cursor::new(&*frame)).ok() == Some(SET_CREATIVE_SLOT_ID) {
+        tracing::debug!("creative slot frame dropped: the bridge has no creative item source");
         return None;
     }
     let frame = drop_vehicle_ground_flag(frame);
@@ -123,5 +131,11 @@ mod tests {
         let mut frame = vec![42, 1, 2, 3];
         assert!(keep(&mut frame));
         assert_eq!(frame, [42, 1, 2, 3]);
+    }
+
+    #[test]
+    fn creative_slot_frames_are_skipped() {
+        let stew = [57, 0, 37, 1, 212, 11, 1, 0, 55, 3, 1, 15, 100];
+        assert!(prepare(stew.to_vec().into()).is_none());
     }
 }

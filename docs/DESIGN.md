@@ -143,8 +143,15 @@ Java 26.3 client ──Java protocol 777 (127.0.0.1:<port>)──► bridge (Rus
   slot) from behind; shots 3-5 (cropped and enlarged) show the walker leaning forward, legs trailing, wings spread
   (fall-flying pose); 3 is the first moment, still falling with the wings shut. The walker polls once a second, so
   it opens the wings up to a second after the tp and the script drops it 50 blocks up and far off to the side.
-- Skull owners: acacia exposes no owner (Bedrock's Skull block entity carries `SkullType`, `Rotation` only), so heads
-  keep the default skin.
+- Skull owners: BDS sends none. Checked 2026-11-10 (`PROBE_ARGS=skulls`, a temporary dump of every Skull block entity
+  the bridge saw, all seven kinds incl. player head): keys are `BlockEntityVersion`, `DoingAnimation`, `MouthTickCount`,
+  `Rotation`, `SkullType`, `id`, `x`, `y`, `z`; no `Owner` or profile. So player heads keep the default skin; reopen only
+  if a BDS build or a pack adds an owner key. (The dump also showed `SkullType` -1 in the entries the chunk path saw, so
+  the kind swap there relies on a later update; not investigated.)
+- Animated faces: acacia already exposes the persona's animated face texture (`PlayerSkin::face`, frames stacked,
+  `acacia-bot/src/state/skins.rs`). `skins/face.rs` now draws the first frame (box-filtered to 8x8) over the head's front
+  face at 8,8 of the Java skin where it is not transparent. Unit-tested only: no animated-face skin was available to
+  join with, so its placement on a real persona is unverified.
 
 ## Translation modules
 
@@ -366,8 +373,17 @@ against the 26.3 jar with javap and read back by hand in `hud/wire_tests.rs`.
   3 blindness 7 s, 4 poison 11 s, 7 fire resistance 3 s, 8 regeneration 7 s, 9 wither 7 s, 10 night vision 5 s,
   11 blindness 7 s, 12 nausea 7 s; 5, 6 and 13-20 gave no effect (saturation did not rise beyond the stew's own 6 +
   7.2 with 5 and 6, so they are not saturation either). Durations are BDS's, a second shorter than Java's. The
-  probe (`PROBE_ARGS=arrows`) shows the component on the stew in the window; the real client decoded it (log clean)
-  but shows effects only in a creative tooltip, which no check opened, so the tooltip text is not seen.
+  probe (`PROBE_ARGS=arrows`) shows the component on the stew in the window; the real client decoded it (log clean).
+  Real client (`tools/qa-shots.sh stew`, shots read 2026-11-10): the survival inventory tooltip is the name only (with
+  F3+H also `minecraft:suspicious_stew`, "17 component(s)"); the creative screen's hotbar tooltip adds "Food & Drinks"
+  but no effect line either. Java's `SuspiciousStewEffects` tooltip needs the creative flag, which the creative screen
+  sets only for the tab grid's own stacks, so no tooltip of a server-sent stew shows effects: not a bridge gap. The
+  creative client's own copy proves the component arrived: it re-sent the stew's `suspicious_stew_effects` (night
+  vision 100 ticks, blindness 140) in its hotbar `SetCreativeModeSlot`.
+- Creative screen: opening it sends a `SetCreativeModeSlot` per hotbar slot and azalea cannot decode one whose item has
+  components (values are length-prefixed), which ended the session with a silent disconnect (the error only goes to the
+  bridge's stdout `error` event). `java/serverbound.rs::prepare` now skips id 57; the bridge has no creative item
+  source, so nothing is lost. Real client: `stew` opens the creative screen and stays connected.
 - Shift-click out of a result (`PROBE_ARGS=shiftanvil|shiftrename|shiftgrind|shiftsmith|shiftstonecut|shiftloom|
   shiftcarto|shiftcraft|shiftfurnace`, 2026-11-05 against BDS): anvil (repair, rename of a 5-stack), grindstone,
   smithing, cartography take one craft into the inventory with the inputs used up; the crafting grid crafts as often
@@ -382,8 +398,8 @@ against the 26.3 jar with javap and read back by hand in `hud/wire_tests.rs`.
   cost property is no longer clamped at 40. Not seen: the anvil's cost turning green on the real client (the
   `anvilcreative` check's camera aim is random, so the screen often does not open; the pass there is only the caret).
 - Probe: `PROBE_ARGS=book|trim|arrows|offhand|librariancursor|beaconagain` (`scripts/gear.rs`); real client:
-  `tools/qa-shots.sh tradebook anvilcreative book trim arrows beaconagain` (`tools/qa-gear.sh`).
-- Open: other potion-like items (not done); the stew effect tooltip in creative (not seen); the stonecutter's shift-click beyond one stack; a wandering trader walks off before the probe's `Interact` unless it
+  `tools/qa-shots.sh tradebook anvilcreative book trim arrows stew beaconagain` (`tools/qa-gear.sh`).
+- Open: other potion-like items (not done); the stonecutter's shift-click beyond one stack; a wandering trader walks off before the probe's `Interact` unless it
   comes at once; the trade result onto a cursor holding the same item is code only (not run).
 
 ## Player status
@@ -589,9 +605,19 @@ the server. The bridge adds only the Java side:
   (apple 3 -> 2). Variants tried with the apple and also ignored: `hand` = MainHand with the offhand stack, an added
   `StartUsingItem` input flag, `MobEquipment` for window 119 (slot 0 and 1) before the click. No vanilla Bedrock capture
   of an offhand use exists to copy, so this is not proof that the real client cannot do it, only that no transaction
-  shape we could build works. Shield and firework-while-gliding were not decided: the shield's `BLOCKING` flag (seen on
-  a second observer bot) never showed for the main hand either, since acacia has no held-use for shields (a shield
-  needs the real client's input sequence); bow/crossbow and totem were not tried. A swap-use-swap would change the
+  shape we could build works. Second pass 2026-11-10 (acacia branch `misc` dc08bbc, `examples/hold_probe.rs`:
+  `start_use_in` = click plus the `StartUsingItem` input flag, `release_item_in`; an observer bot reads the flags):
+  bow and crossbow from the offhand are ignored (offhand and arrows unchanged, flags unchanged; the bow in the main
+  hand raised the observer's using flag, so the held-use path itself works); a totem in the offhand is spent by lethal
+  damage with no client action (offhand 1 -> 0, player alive), so that case needs no wiring. Shield: undecided, and
+  no bridge wiring was done. Even with the shield in the MAIN hand (use plus `StartUsingItem`, held 25 ticks, with and
+  without a sword in the main hand for the offhand cases) the observer saw no `BLOCKING` and no using flag, so the
+  probe has no positive control for a shield. acacia's `PlayerAuthInput` flags end at 65; an unknown flag 66 got the
+  probe disconnected. Discriminator to reopen: a capture of the vanilla Bedrock client raising a shield (the packets
+  around it: transaction `hand`, any input flag or `PlayerAction`), then the Java offhand `UseItem` can map to it and
+  Java's using-item entity flag (living flags bit 0, offhand bit 1) can show the pose. Firework while gliding with an
+  offhand firework was not run: every offhand use so far (apple, snowball, bow, crossbow) is ignored at the same gate.
+  A swap-use-swap would change the
   Bedrock inventory twice in view of the server and the Java window, so it is not done.
   Bridge behaviour: `UseItem(OffHand)` stays dropped (`combat.rs`); `UseItemOn(OffHand)` used to run as a second
   main-hand click and is now only acknowledged (`blocks::Action::OffhandIgnored`), `Interact(OffHand)` was already
@@ -670,9 +696,8 @@ the server. The bridge adds only the Java side:
 1. **M0 join**: mod spawns bridge (local path), offline Bedrock to the acacia test BDS, Java client reaches play
    in a void world.
 2. **M1 see**: chunks with light, player list, other players and mobs moving. Working; open: banner patterns,
-   skull owners (Bedrock heads have none: they stay on the default skin), custom-geometry skins beyond the standard-UV
-   case (default skin; Bedrock animated skins are a baked `skin_data` plus a separate animated face texture, so the
-   static texture is what shows; not worth a flattener), elytra boost drift (see Elytra), painting sizes 4x2, 4x3 and 3x3 (not yet drawn by BDS; the anchor maths is
+   skull owners (BDS sends none: they stay on the default skin), custom-geometry skins beyond the standard-UV
+   case (default skin; an animated persona face's first frame is drawn onto the head, see Skins, unverified live), elytra boost drift (see Elytra), painting sizes 4x2, 4x3 and 3x3 (not yet drawn by BDS; the anchor maths is
    unit-tested for them), wall-skull rotation of every kind but the real-client row.
    Entity metadata (`entities/metadata.rs`, `variants.rs`, `villagers.rs`): after each spawn and on change the
    bridge sends `SetEntityData` built from Bedrock metadata: flags (fire, sneak, sprint, invisible, glide), pose,

@@ -61,7 +61,7 @@ fn scaled(t: &SkinTexture, width: u32, height: u32) -> Image {
 }
 
 /// Averages `width / out_width` square blocks, weighting colour by alpha so transparent pixels don't darken the edges.
-fn downscale(rgba: &[u8], width: u32, out_width: u32, out_height: u32) -> Vec<u8> {
+pub(super) fn downscale(rgba: &[u8], width: u32, out_width: u32, out_height: u32) -> Vec<u8> {
     let factor = (width / out_width) as usize;
     let (width, out_width, out_height) = (width as usize, out_width as usize, out_height as usize);
     let mut out = Vec::with_capacity(out_width * out_height * 4);

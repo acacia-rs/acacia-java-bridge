@@ -2,6 +2,7 @@
 //! property is unsigned: the client accepts that (see docs/DESIGN.md, Skins) once the mod's mixin lets
 //! `http://127.0.0.1:<port>/acacia-skin/` through its texture-domain check.
 
+mod face;
 mod geometry;
 mod image;
 mod png;
@@ -72,7 +73,10 @@ impl SkinHost {
 
     fn build(&self, uuid: Uuid, name: &str, skin: &PlayerSkin) -> Option<(u64, ProfilePropertyValue)> {
         let model = geometry::model(skin);
-        let body = (model != Model::Custom).then(|| image::java_skin(&skin.texture)).flatten();
+        let mut body = (model != Model::Custom).then(|| image::java_skin(&skin.texture)).flatten();
+        if let (Some(body), Some(face)) = (body.as_mut(), skin.face.as_ref()) {
+            face::overlay_first_frame(body, face);
+        }
         let cape = skin.cape.as_ref().and_then(image::java_cape);
         if body.is_none() && cape.is_none() {
             return None;

@@ -61,6 +61,18 @@ check_arrows() {
   verdict arrows.log "$(client_clean arrows; echo $?)" "$OUT/arrows.client.log"
 }
 
+# Suspicious stew: aux 0 (night vision) and 3 (blindness) in hotbar 1 and 2 (slot 0 holds the scene's dirt); the survival
+# inventory with the pointer on one, then the creative screen (which sends SetCreativeModeSlot per hotbar slot) with the
+# pointer on each. Read the shots: Java adds the effect line only for the creative grid's own stacks, so none is expected.
+check_stew() {
+  local k="cmd=give+Bridge+suspicious_stew+1+0 cmd=give+Bridge+suspicious_stew+1+3 wait=1 e=0.1 waitgrey=20 wait=1 shot=$OUT/stew-1-inventory.png"
+  k+=" move=531,494 wait=1 shot=$OUT/stew-2-hover0.png Escape=0.1 wait=1 cmd=gamemode+creative+Bridge wait=2 e=0.1 wait=2 shot=$OUT/stew-3-creative.png"
+  k+=" move=515,465 wait=1 shot=$OUT/stew-4-creative-hover0.png move=551,465 wait=1 shot=$OUT/stew-5-creative-hover3.png Escape=0.1 wait=1"
+  run stew AFTER_JOIN=1 BDS_GREP="Gave|ERROR|isconnect|kick" KEYS="$k"
+  verdict stew.hover "$(gt "$(img diff "$OUT/stew-1-inventory.png" "$OUT/stew-2-hover0.png" 213,120,1067,600)" 0.003; echo $?)" "tooltip: read $OUT/stew-2-hover0.png $OUT/stew-3-hover3.png $OUT/stew-4-advanced.png"
+  verdict stew.log "$(client_clean stew; echo $?)" "$OUT/stew.client.log"
+}
+
 # Beacon set to speed, closed, opened again: the screen shows the power chosen.
 check_beaconagain() {
   local k="cmd=fill+-1+-61+1+1+-61+3+iron_block cmd=give+Bridge+iron_ingot+3 wait=1"
