@@ -50,12 +50,39 @@ struct Batch {
     center: Pos,
 }
 
-/// Whether the client keeps a column around `center`: its cache drops what lies outside its storage range (the view radius
-/// plus 3, `ClientChunkCache.calculateStorageRange`) whenever the centre moves (a far teleport), so such a column must be
-/// sent in full again on the way back.
+/// The client cache's storage range for a view radius (`ClientChunkCache.calculateStorageRange`; verified with javap).
+fn storage_range(radius: i32) -> i32 {
+    radius.max(2) + 3
+}
+
+/// Whether the client still serves a column around `center`: its cache answers only within the storage range of the
+/// centre (`Storage.inRange`) and a far teleport's columns overwrite the slots, so a column outside it must be sent in
+/// full again on the way back (a superset of what is really lost, which is safe).
 fn in_range((x, z): Pos, (cx, cz): Pos) -> bool {
-    let keep = crate::bedrock::CHUNK_RADIUS + 3;
+    let keep = storage_range(crate::bedrock::CHUNK_RADIUS);
     (x - cx).abs() <= keep && (z - cz).abs() <= keep
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn storage_range_matches_client_cache() {
+        assert_eq!(storage_range(0), 5);
+        assert_eq!(storage_range(2), 5);
+        assert_eq!(storage_range(6), 9);
+        assert_eq!(storage_range(32), 35);
+    }
+
+    #[test]
+    fn in_range_is_a_square_of_storage_range() {
+        let keep = storage_range(crate::bedrock::CHUNK_RADIUS);
+        assert!(in_range((keep, -keep), (0, 0)));
+        assert!(!in_range((keep + 1, 0), (0, 0)));
+        assert!(!in_range((0, -keep - 1), (0, 0)));
+        assert!(in_range((-5 + keep, 7 - keep), (-5, 7)));
+    }
 }
 
 /// Squared distance in columns: the order columns are converted and sent in.

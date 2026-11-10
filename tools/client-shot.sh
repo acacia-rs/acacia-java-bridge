@@ -32,10 +32,12 @@ exec flock -o "${HEAVY_LOCK:-/tmp/acacia-java-bridge-heavy.lock}" bash "$POOL" r
   if [ -n "$port" ]; then
     scene_start "$repo" "$out"
     rm -f "$repo/mod/run/logs/latest.log"
-    Xvfb :97 -screen 0 1280x720x24 +extension GLX +render -nolisten tcp -noreset 2> "$out.xvfb" &
+    # -displayfd: the server takes a free display number, so a session running its own Xvfb is never shared or killed
+    Xvfb -displayfd 7 -screen 0 1280x720x24 +extension GLX +render -nolisten tcp -noreset 7> "$out.display" 2> "$out.xvfb" &
     xvfb=$!
-    for _ in $(seq 50); do [ -S /tmp/.X11-unix/X97 ] && break; sleep 0.1; done
-    DISPLAY=:97 LIBGL_ALWAYS_SOFTWARE=1 setsid "$repo/mod/gradlew" -p "$repo/mod" runClient --console=plain -q $CLIENT_GRADLE_ARGS \
+    for _ in $(seq 100); do [ -s "$out.display" ] && break; sleep 0.1; done
+    disp=":$(head -n1 "$out.display")"
+    DISPLAY=$disp LIBGL_ALWAYS_SOFTWARE=1 setsid "$repo/mod/gradlew" -p "$repo/mod" runClient --console=plain -q $CLIENT_GRADLE_ARGS \
       --args="${qp-"--quickPlayMultiplayer 127.0.0.1:$port"}" > "$out.client" 2>&1 &
     client=$!
     if [ -n "$KEYS" ]; then
@@ -48,12 +50,12 @@ exec flock -o "${HEAVY_LOCK:-/tmp/acacia-java-bridge-heavy.lock}" bash "$POOL" r
         # key steps (tools/xkeys.py) end just before the shot
         sleep "$((wait - ${KEYS_SECONDS:-10}))"
       fi
-      uv run -q --with python-xlib "$repo/tools/xkeys.py" :97 $KEYS
+      uv run -q --with python-xlib "$repo/tools/xkeys.py" "$disp" $KEYS
       sleep 1
     else
       sleep "$wait"
     fi
-    timeout 30 ffmpeg -loglevel error -y -f x11grab -video_size 1280x720 -i :97 -frames:v 1 "$shot"
+    timeout 30 ffmpeg -loglevel error -y -f x11grab -video_size 1280x720 -i "$disp" -frames:v 1 "$shot"
     kill -- -$client 2>/dev/null
     for _ in $(seq 20); do kill -0 $client 2>/dev/null || break; sleep 0.1; done
     kill -9 -- -$client 2>/dev/null; kill $xvfb

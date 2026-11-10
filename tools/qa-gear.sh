@@ -45,9 +45,11 @@ check_book() {
 # Armor trim: a smithing table with a sentry template, copper and an iron chestplate; the result slot shows the trim.
 check_trim() {
   local k="cmd=give+Bridge+sentry_armor_trim_smithing_template+1 cmd=give+Bridge+iron_chestplate+1 cmd=give+Bridge+copper_ingot+1 wait=1 $(open_block setblock+0+-60+2+smithing_table)"
-  k+=" down=Shift_L click=531,494 click=567,494 click=603,494 up=Shift_L wait=2 shot=$OUT/trim-1-result.png move=905,284 wait=1 shot=$OUT/trim-2-hover.png Escape=0.1 wait=1"
+  k+=" wait=1 shot=$OUT/trim-0-open.png down=Shift_L click=531,494 click=567,494 click=603,494 up=Shift_L wait=2 shot=$OUT/trim-1-result.png move=905,284 wait=1 shot=$OUT/trim-2-hover.png Escape=0.1 wait=1"
   run trim AFTER_JOIN=1 BDS_GREP="Gave|placed|ERROR" KEYS="$k"
-  verdict trim.result "$(gt "$(img diff "$OUT/trim-1-result.png" "$OUT/trim-2-hover.png" 213,120,1067,600)" 0.005; echo $?)" "tooltip: read $OUT/trim-2-hover.png"
+  # Slot boxes, not the whole window: a window diff passed on world noise (chat fade, mobs) while the result slot stayed empty.
+  verdict trim.inputs "$(gt "$(img diff "$OUT/trim-0-open.png" "$OUT/trim-1-result.png" 477,288,585,324)" 0.1; echo $?)" "$OUT/trim-1-result.png"
+  xfail trim.result "$(gt "$(img diff "$OUT/trim-0-open.png" "$OUT/trim-1-result.png" 656,288,692,324)" 0.1; echo $?)" "acacia smithing_plan has no trim recipe (DESIGN.md, Armor trims); read $OUT/trim-2-hover.png"
   verdict trim.log "$(client_clean trim; echo $?)" "$OUT/trim.client.log"
 }
 

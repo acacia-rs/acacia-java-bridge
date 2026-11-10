@@ -688,11 +688,19 @@ the server. The bridge adds only the Java side:
    Chunk data (`chunks/`): a changed column is diffed against what the client
    holds (`diff.rs`) and sent as block update / section blocks update; neighbours get fixup edits as block updates
    and a `light_update` for the sections whose light hash changed; a full column goes out only when new, or when
-   biomes or over 1024 blocks changed. The client drops every column outside its storage range (view radius + 3) when
-   the chunk centre moves, so the worker drops them too and the feed re-marks the in-range ones dirty
-   (`chunks/mod.rs` `in_range`, `ChunkFeed::sent`); before 2026-11-08 a teleport 200 blocks away and back left the
+   biomes or over 1024 blocks changed. The client serves only columns inside its storage range, `max(2, radius) + 3`
+   around the chunk centre (javap of 26.3: `ClientChunkCache.calculateStorageRange`, `Storage.inRange` on `chunkRadius`;
+   the login packet's `chunk_radius` is the radius, no `SetChunkCacheRadius` is sent; `updateViewCenter` only moves the
+   centre and a far teleport's columns overwrite the ring slots), so the worker drops them too and the feed re-marks the in-range ones dirty
+   (`chunks/mod.rs` `storage_range`, unit-tested, `in_range`, `ChunkFeed::sent`); before 2026-11-08 a teleport 200 blocks away and back left the
    client with sky and no ground (the columns came back as `full=0` diffs against data the client no longer held; seen 3
-   runs of `protocol`/`palette`, gone in the next, `protocol.ground` now checks it). Palettes on the real client
+   runs of `protocol`/`palette`, gone in the next, `protocol.ground` now checks it). QA flakes (2026-11-10): `client-shot.sh`
+   used the fixed display `:97`, so two sessions' client runs shared and killed each other's Xvfb (no shots, `Cannot open
+   display`); it now takes a free one (`Xvfb -displayfd`). `trade.offers` failed because the librarian wandered off the
+   crosshair (`librarian()` now pins it with slowness 255). `trim.result` passed on world noise: the smithing result slot
+   is empty (blocked in acacia, see Armor trims), so the check diffs slot boxes (`trim.inputs` PASS, `trim.result` XFAIL).
+   On a machine at load 60-80 a client run can also end in `Connection Lost: Timed out` (30 s without a packet): not a
+   bridge fault, re-run when quiet. Palettes on the real client
    (`tools/qa-shots.sh palette`): one chunk of 258 block-state entries (global palette) and one of 44 (6-bit linear)
    built with `setblock`, sent again after the far teleport, drawn (shots read) with the client log clean; the bridge
    logs each palette over 16 entries (`RUST_LOG=chunks=debug`, `large palette`). Heightmaps (all four kinds) come from the column (`heightmap.rs`). Block

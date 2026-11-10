@@ -9,9 +9,10 @@ open_block() {
   echo "cmdv=placed@@$1 look=0,200 wait=1 open=20 wait=0.5"
 }
 
-# librarian: a villager two blocks south of the player, summoned again until BDS reports one (a slow BDS drops console lines)
+# librarian: a villager two blocks south of the player, summoned again until BDS reports one (a slow BDS drops console lines).
+# Slowness 255 pins it: a villager that wandered off the crosshair (seen in a trade.offers failure) made every open click miss.
 librarian() {
-  echo "cmdv=Found@@execute+as+Bridge+at+@s+run+summon+villager+~+~+~2+0+0+minecraft:become_librarian@@testfor+@e[type=villager] wait=1"
+  echo "cmdv=Found@@execute+as+Bridge+at+@s+run+summon+villager+~+~+~2+0+0+minecraft:become_librarian@@testfor+@e[type=villager] cmd=effect+@e[type=villager]+slowness+300+255+true wait=1"
 }
 
 # Brewing: awkward potion, blaze powder and golden carrot are shift-clicked into the stand; the brew (20 s) turns the
