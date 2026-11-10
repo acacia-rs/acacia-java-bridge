@@ -17,7 +17,22 @@ ride_mob() {
 check_ridecarrot() { ride_mob carrot pig -61.17 "" carrot_on_a_stick "w=3"; }
 
 # Camel: walk, then hold jump for the dash.
-check_ridecamel() { ride_mob camel camel -60.42 "" air "down=w wait=1 space=1.5 up=w"; }
+check_ridecamel() {
+  RIDE_LOG=${RIDE_LOG:-info,ride=debug,acacia_java_bridge::ride=trace} RIDE_LOG_LINES=${RIDE_LOG_LINES:-30000} \
+    ride_mob camel camel -60.42 "" air "down=w wait=1 space=1.5 up=w wait=1.5"
+  camel_report "$OUT/ridecamel.log"
+}
+
+# camel_report <log>: dashes the client made, the travel of the client's and BDS's camel (blocks, from the first to the
+# last `vehicle error` trace line) and the worst client-vs-BDS gap.
+camel_report() {
+  echo "      dashes: $(plain "$1" | grep -c 'the client dashes'), vehicle corrections: $(plain "$1" | grep -c 'correcting the vehicle')"
+  plain "$1" | grep 'correcting the vehicle' | sed -E 's/.*client=Vec3 \{ x: ([-0-9.e]+), y: [-0-9.e]+, z: ([-0-9.e]+) \}.*simulated=Vec3 \{ x: ([-0-9.e]+), y: [-0-9.e]+, z: ([-0-9.e]+) \}.*/\1 \2 \3 \4/' |
+    awk '{ printf "      correction: %.1f blocks\n", sqrt(($1-$3)^2+($2-$4)^2) }'
+  plain "$1" | grep 'vehicle error' | sed -E 's/.*err=([0-9.e-]+).*client=Vec3 \{ x: ([-0-9.e]+), y: [-0-9.e]+, z: ([-0-9.e]+) \}.*simulated=Vec3 \{ x: ([-0-9.e]+), y: [-0-9.e]+, z: ([-0-9.e]+) \}.*/\1 \2 \3 \4 \5/' |
+    awk 'NF==5 { if (!n++) { cx=$2; cz=$3; sx=$4; sz=$5 } if ($1>m) m=$1; ex=$2; ez=$3; fx=$4; fz=$5 }
+         END { if (n) printf "      client travel %.1f, BDS travel %.1f, max gap %.1f (%d samples)\n", sqrt((ex-cx)^2+(ez-cz)^2), sqrt((fx-sx)^2+(fz-sz)^2), m, n; else print "      no vehicle error samples" }'
+}
 
 # Donkey: the horse's family, tamed and chested by event. BDS spawns a summoned donkey as a foal 1 time in 5, so it is
 # grown up first. The saddlebags and the heart row (15 for max health 30) are read off the outside shot.

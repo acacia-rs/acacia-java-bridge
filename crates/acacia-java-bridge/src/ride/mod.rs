@@ -5,6 +5,7 @@
 //! position and the client corrected with `MoveVehicle` when they part. A vehicle the client does not drive
 //! (minecarts, pigs) is streamed as any entity. See docs/DESIGN.md, Riding.
 
+mod dash;
 mod mounts;
 mod pace;
 mod passengers;
@@ -16,6 +17,7 @@ use azalea_core::position::Vec3;
 use azalea_entity::LookDirection;
 use azalea_protocol::packets::game::{
     ClientboundGamePacket, ServerboundGamePacket, c_move_vehicle::ClientboundMoveVehicle,
+    s_player_command::Action,
 };
 
 use crate::{
@@ -39,6 +41,7 @@ pub struct RideSync {
     driving: Option<u64>,
     drift: Drift,
     pace: pace::Pace,
+    dash: dash::Dash,
     health: mounts::MountHealth,
     shift: bool,
     was_driven: bool,
@@ -53,6 +56,9 @@ impl RideSync {
             ServerboundGamePacket::MoveVehicle(p) => {
                 self.client = Some((Instant::now(), p.pos));
                 self.pace.client(p.pos);
+            }
+            ServerboundGamePacket::PlayerCommand(p) if p.action == Action::StartRidingJump && bot.vehicle().is_some() => {
+                self.dash.started(p.data);
             }
             ServerboundGamePacket::PlayerInput(p) => {
                 let pressed = p.shift && !self.shift;
@@ -125,7 +131,7 @@ impl RideSync {
         self.drift.simulated(simulated);
         self.pace.simulated(simulated);
         let (_, client) = self.client.filter(|(at, _)| at.elapsed() < DRIVING)?;
-        let limit = if pace::is_steered(&e.kind) { STEERED_DRIFT } else { DRIFT };
+        let limit = self.dash.limit(if pace::is_steered(&e.kind) { STEERED_DRIFT } else { DRIFT });
         let (err, correct) = self.drift.check_within(client, simulated, limit);
         tracing::trace!(err, ?client, ?simulated, yaw = e.yaw, "vehicle error");
         if !correct {

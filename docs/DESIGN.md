@@ -582,16 +582,35 @@ the server. The bridge adds only the Java side:
 - Camel dash (2026-11-10, `RIDE_LOG=info,ride=debug,acacia_java_bridge::ride=trace RIDE_LOG_LINES=30000 qa-shots.sh ridecamel`,
   1 run): walking the client and the BDS camel agree (3.8 b/s, error under 0.2). When space is held the client dashes
   (x 8.9 -> 17.5 in 0.8 s) while the BDS camel stops dead at x 9.7 and does not dash in the next 1.5 s; the bridge corrects the
-  client 8 blocks back (1 vehicle correction). So the Java dash is client-predicted and BDS never mirrors it: unfixed. The
-  discriminator for a fix is a Bedrock probe of what input BDS needs for the dash (hold jump, release; bar timing) and
-  whether `PlayerCommand::StartRidingJump` should become that input; the bridge ignores it now.
+  client 8 blocks back (1 vehicle correction). So the Java dash is client-predicted and BDS never mirrors it.
+- Camel dash, fix (2026-11-10, branch `camel`). Java (javap `LocalPlayer.aiStep`/`sendRidingJump`): the key is sent as
+  `PlayerInput.jump` while held, and on release a single `START_RIDING_JUMP` with the bar's power (0-100, `data`); there is
+  no stop command, and the client dashes locally (`Camel.dashCooldown` is client-only, so the server cannot suppress it).
+  Bedrock (probe `examples/camel_dash.rs`, `tools/camel-probe.sh [hold ticks]`, no bridge): BDS dashes from the ordinary
+  seated jump flags (`Jumping`, `JumpDown`, `JumpCurrentRaw`, `WantUp` while held, `JumpReleasedRaw` on release) and for any
+  hold, 4, 20 and 40 ticks alike (no bar timing): the camel hops and covers about 4-6 blocks more than walking in the next
+  second (peak 23-31 b/s over a tick pair against 4 b/s walking). Without the jump flags it never dashes (1 probe run).
+  The bridge already copies `PlayerInput.jump` to `Controls::jump`; the gap is in acacia, whose seated tick reports jump
+  only for horses (`riding/horse.rs`), not for other vehicles (`riding/tick.rs` fallback: `report_keys` only). Proposal for
+  acacia, not applied: in that fallback call `report_jump(input, controls.jump, was_held)` (`riding/keys.rs`) with a
+  `jump_held: bool` on `Ride`, 4 lines. Proved with that change in a scratch copy of the pinned rev
+  (`cargo --config <patch.toml>`, never committed; `Bot::queued_flags` is crate-private so the bridge cannot send the
+  flags itself). Bridge side (`ride/dash.rs`): `START_RIDING_JUMP` while seated opens a 2.5 s window with the drift limit
+  at 8 blocks, since the two dashes cover the same ground (client 17.1-18.0 blocks, BDS 17.1-17.5 over a whole run) but
+  not in step. `ridecamel` in `tools/qa-rides.sh` holds space 1.5 s after walking and prints dashes, corrections and both
+  travels (`camel_report`; the bridge log width is now `BRIDGE_LOG_WIDTH`, it was cut at 300 columns).
+  Real client, `tools/qa-shots.sh ridecamel`, 3 runs each: bridge change with unpatched acacia (BDS does not dash): 3 of 3
+  runs correct the client by 8.0-8.2 blocks; with the acacia change: 0, 0 and 1 corrections (the one 0.8 blocks, after both
+  camels stopped), max gap 0.6-0.8 blocks. The outside shot shows the saddled camel with the player seated. Unproven:
+  other dash cases (from rest, into a wall, up a step). Until acacia carries the change the shipped bridge only hides
+  the snap for the window and then corrects the full 8 blocks.
 - Strider on lava (`ridestriderlava`, 1 valid run of 4; the others lacked lava on the route because a steered strider runs
   on by itself at 5+ b/s, spawned a baby or a jockey, or the board click missed): the warm red strider stands on the lava,
   the player boards and rides, and goes purple (cold) on leaving the strip. 1 vehicle correction (6 blocks, BDS veered
   3 blocks sideways) and a speed ratio between 0.7 and 3.2 against about 1 on land, but that run's strider was a baby, so
   the lava is not isolated as the cause. Unproven: lava vs land with the same adult strider.
 - Open: two Java-side riders on one vehicle (the bridge serves one Java player), the horse inventory screen, offhand use and
-  offhand interact (see above), llama carpets and caravans, the camel dash, an adult strider on lava.
+  offhand interact (see above), llama carpets and caravans, the camel dash (needs the acacia change above), an adult strider on lava.
 
 ## Milestones
 

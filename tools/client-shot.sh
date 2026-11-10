@@ -66,5 +66,5 @@ exec flock -o "${HEAVY_LOCK:-/tmp/acacia-java-bridge-heavy.lock}" bash "$POOL" r
   [ -z "$BDS_GREP" ] || { echo "--- bds log"; grep -E "$BDS_GREP" "$BDS_DIR/bds.log" | cut -c1-200 | tail -n 20; }
   scene_stop "$out"
   kill $bridge 2>/dev/null; wait $bridge 2>/dev/null
-  echo "--- bridge stderr (tail)"; tail -n "${BRIDGE_LOG_LINES:-15}" "$out.err" | cut -c1-300
+  echo "--- bridge stderr (tail)"; tail -n "${BRIDGE_LOG_LINES:-15}" "$out.err" | cut -c1-"${BRIDGE_LOG_WIDTH:-300}"
 ' _ "$R" "$1" "${2:-90}"
