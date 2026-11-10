@@ -1,5 +1,5 @@
 # Sourced by qa-shots.sh after qa-extra.sh (uses ride_run, ride_tail, plain, verdict, gt, img, run, OUT): more vehicles.
-# Checks: ridecarrot ridecamel ridedonkey ridestrider ridetwo ridechest ridecartslope ridecartramp ridedim rideretry
+# Checks: ridecarrot ridecamel ridedonkey ridestrider ridestriderlava ridetwo ridechest ridecartslope ridecartramp ridecartroll ridedim rideretry
 # Every mob stands at (0,-60,3), the player at (0,-60,1.2). `tp ... facing` takes the pitch from a level eye, so the
 # facing target is the mob's centre height minus the eye's (-60 + h - 1.62).
 
@@ -30,6 +30,17 @@ check_ridedonkey() {
 # jockey at random: Java cannot saddle a baby (Strider.canUseSlot), and a piglin takes the first passenger seat.
 
 check_ridestrider() { ride_mob strider strider -60.77 "cmd=event+entity+@e[type=strider]+minecraft:ageable_grow_up cmd=event+entity+@e[type=strider]+minecraft:on_saddled cmd=kill+@e[type=zombified_piglin]" warped_fungus_on_a_stick "w=3"; }
+
+# The same strider standing on a lava strip (x -3..4, z 2-70), driven along it: a steered strider moves forward by itself
+# at about 5 b/s, so the strip is long enough to stay on the lava through the shots. Read -1-pool (warm red strider on
+# lava), -3-moved and -4-outside (still red, lava around) and the vehicle corrections line.
+check_ridestriderlava() {
+  local k="cmd=fill+-3+-61+2+4+-61+70+lava wait=2 cmd=summon+strider+0+-60+3 wait=1 cmd=event+entity+@e[type=strider]+minecraft:ageable_grow_up"
+  k+=" cmd=event+entity+@e[type=strider]+minecraft:on_saddled cmd=kill+@e[type=zombified_piglin] cmd=effect+@e[type=strider]+slowness+60+255+true"
+  k+=" cmd=replaceitem+entity+Bridge+slot.hotbar+0+saddle cmd=tp+Bridge+0+-60+1.2+facing+0+-60.77+3 wait=2.5 shot=$OUT/ridestriderlava-1-pool.png mouse3=0.15 wait=1.5"
+  k+=" cmd=replaceitem+entity+Bridge+slot.hotbar+0+warped_fungus_on_a_stick wait=0.5 mouse3=0.15 wait=1 mouse3=0.15 wait=0.5 cmd=effect+@e[type=strider]+clear"
+  ride_run striderlava "$k $(ride_tail striderlava w=3)"
+}
 
 # Two seats: the player boards, then a villager is put on the second seat (clicking a boat with a villager in it
 # would hit the villager). The villager stays when the player leaves. Seat order with the villager first is the
@@ -72,6 +83,25 @@ check_ridecartramp() {
   verdict ridecartramp.board "$(plain "$l" | grep -q 'passengers.*riders=\[1\]'; echo $?)" "$OUT/ridecartramp-2-seated.png"
   verdict ridecartramp.left "$(plain "$l" | grep -qE 'passengers.*riders=\[\]'; echo $?)" "$OUT/ridecartramp-5-left.png"
   verdict ridecartramp.log "$(client_clean ridecartramp; echo $?)" "$OUT/ridecartramp.client.log"
+}
+
+# Minecart pitch while moving: powered rails east from x 1, then a long slope of plain ascending rails (x 7-16, rising 1 a
+# block) the cart climbs while slowing. Boarded first, launched by a redstone block, then shot in the outside view every
+# ~0.2 s (-3a..-3n): a cart on the slope is tilted about 45 degrees, on the flat rails level. Read them.
+check_ridecartroll() {
+  local k="cmd=fill+1+-60+3+6+-60+3+golden_rail+[\"rail_direction\"=1] cmd=setblock+0+-60+3+stone"
+  for x in 7 8 9 10 11 12 13 14 15 16; do
+    k+=" cmd=fill+$x+-60+3+$x+$((x - 68))+3+stone cmd=setblock+$x+$((x - 67))+3+rail+[\"rail_direction\"=2]"
+  done
+  k+=" cmd=summon+minecart+1.5+-60+3.5 cmd=tp+Bridge+1.5+-60+1.4+facing+1.5+-61.27+3.5 wait=2.5 mouse3=0.15 wait=1.5"
+  k+=" shot=$OUT/ridecartroll-2-seated.png F5=0.1 wait=1 shot=$OUT/ridecartroll-3-before.png cmd=setblock+2+-61+3+redstone_block wait=0.3"
+  for s in a b c d e f g h i j k l m n; do k+=" shot=$OUT/ridecartroll-3$s.png wait=0.1"; done
+  k+=" wait=3 shot=$OUT/ridecartroll-4-rest.png F5=0.1 Shift_L=0.3 wait=2.5 shot=$OUT/ridecartroll-5-left.png"
+  run ridecartroll AFTER_JOIN=1 RUST_LOG=info,ride=debug BRIDGE_LOG_LINES=300 KEYS="$k"
+  local l=$OUT/ridecartroll.log
+  verdict ridecartroll.board "$(plain "$l" | grep -q 'passengers.*riders=\[1\]'; echo $?)" "$OUT/ridecartroll-2-seated.png"
+  verdict ridecartroll.left "$(plain "$l" | grep -qE 'passengers.*riders=\[\]'; echo $?)" "$OUT/ridecartroll-5-left.png"
+  verdict ridecartroll.log "$(client_clean ridecartroll; echo $?)" "$OUT/ridecartroll.client.log"
 }
 
 # Dimension change while seated: a boat, then a teleport to the Nether and back. The client must end up in each

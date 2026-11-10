@@ -81,7 +81,7 @@ check_paintings() {
 # leave with shift (-5-left, still in the outside view). The bridge log names each SetPassengers.
 ride_run() {
   local name=ride$1 l=$OUT/ride$1.log
-  run "$name" AFTER_JOIN=1 RUST_LOG=ride=debug,acacia_java_bridge::ride=debug,acacia_java_bridge::combat=debug,acacia_java_bridge::movement=debug BRIDGE_LOG_LINES=200 KEYS="$2"
+  run "$name" AFTER_JOIN=1 RUST_LOG="${RIDE_LOG:-ride=debug,acacia_java_bridge::ride=debug,acacia_java_bridge::combat=debug,acacia_java_bridge::movement=debug}" BRIDGE_LOG_LINES="${RIDE_LOG_LINES:-200}" KEYS="$2"
   verdict "$name.board" "$(plain "$l" | grep -qE "passengers.*${RIDERS:-riders=\[1\]}"; echo $?)" "SetPassengers names the player: $OUT/$name-2-seated.png"
   verdict "$name.moved" "$(gt "$(img diff "$OUT/$name-2-seated.png" "$OUT/$name-3-moved.png")" 0.02; echo $?)" "the view moved with the vehicle: $OUT/$name-3-moved.png"
   verdict "$name.left" "$(plain "$l" | grep -qE "passengers.*${LEFT:-riders=\[\]}"; echo $?)" "$OUT/$name-5-left.png"

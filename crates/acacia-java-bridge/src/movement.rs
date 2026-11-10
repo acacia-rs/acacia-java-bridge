@@ -45,8 +45,8 @@ impl MovementSync {
         self.awaiting = Some(id);
         ClientboundGamePacket::PlayerPosition(ClientboundPlayerPosition {
             id,
-            // a glide's speed is the flight: a client teleported at rest crawls and drifts again
-            change: PositionMoveRotation { pos: simulated(bot), delta: if bot.is_gliding() { self.drift.velocity() } else { Vec3::ZERO }, look_direction: LookDirection::new(me.yaw, me.pitch) },
+            // a client teleported at rest in the air starts its fall or glide over and lags acacia from then on
+            change: PositionMoveRotation { pos: simulated(bot), delta: if airborne(bot) { self.drift.velocity() } else { Vec3::ZERO }, look_direction: LookDirection::new(me.yaw, me.pitch) },
             relative: RelativeMovements::all_absolute(),
         })
     }
@@ -77,7 +77,10 @@ impl MovementSync {
                 Action::StartSprinting => controls.sprint = true,
                 Action::StopSprinting => controls.sprint = false,
                 // acacia opens the elytra only airborne with one worn, and clears the flag itself when it does not
-                Action::StartFallFlying => controls.glide = true,
+                Action::StartFallFlying => {
+                    controls.glide = true;
+                    tracing::debug!(client = ?self.client.map(|c| c.y), "client starts gliding");
+                }
                 _ => {}
             },
             ServerboundGamePacket::PlayerAbilities(p) => controls.fly = p.is_flying,
@@ -133,6 +136,10 @@ fn simulated(bot: &Bot) -> Vec3 {
     let p = bot.movement().and_then(|m| m.position());
     let [x, y, z] = p.map_or_else(|| { let p = &bot.state().player.position; [p.x, p.y, p.z] }, |p| [p[0], p[1], p[2]]);
     Vec3 { x: x.into(), y: y.into(), z: z.into() }
+}
+
+fn airborne(bot: &Bot) -> bool {
+    bot.is_gliding() || bot.movement().is_some_and(|m| !m.on_ground())
 }
 
 fn axis(positive: bool, negative: bool) -> f32 {

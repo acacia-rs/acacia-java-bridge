@@ -119,9 +119,19 @@ Java 26.3 client ──Java protocol 777 (127.0.0.1:<port>)──► bridge (Rus
   each: with the velocity and slack fixes below, attach on 1,1,2 / 5.4,5.9,6.1; off 1,1,1 / 15.7,15.6,14.8. Before
   those fixes: on 3,5,3 / 4.2,4.0,3.4; off 6,4,3 / 11.5,4.7,2.6 (and 3,4,4 / 3.5,2.5,3.4 with only the velocity fix:
   no difference in corrections). So the attach is kept for position fidelity (the unboosted client falls ~10 blocks
-  behind acacia between corrections); it does not cut the correction count, which the slack does. Residual: the one
-  correction at glide start (acacia opens the wings 0.2-0.3 s after the client, 15-20 blocks lower in free fall),
-  and err max 5-6 (that correction) stays.
+  behind acacia between corrections); it does not cut the correction count, which the slack does.
+- Glide-start correction (2026-11-10, `phys-measure.sh glide`, 3 runs each, no rocket-attach A/B): the wings open at the same
+  moment on both sides (`client starts gliding` debug line vs the movement trace's glide flag), so the earlier "acacia opens
+  0.2-0.3 s late" was wrong. The gap is in the fall before: the Bedrock `/tp` to y 150 corrects the client with `delta` zero
+  (not gliding), so the client restarts its fall from rest while acacia is already falling; it trails by 0.4-0.5 s (10-20
+  blocks) and glides from a different altitude and speed, which the glide-start correction then fixes. `teleport` now sends
+  acacia's per-tick velocity whenever it is airborne, not only gliding, and `Drift::velocity` drops steps over 6 blocks (the
+  teleport itself). Corrections / raw mean / raw max / err max: before 1,1,1 / 7.2,5.3,7.7 / 24.0,19.9,25.8 / 5.3,5.4,6.5;
+  after 0,0,0 / 7.5,5.4,5.3 / 10.2,11.2,9.1 / 3.1,2.2,2.0. The raw mean is unchanged: the client still trails by its
+  input latency; what went is the 20-block lag peak and the correction. (An intermediate version without the step cap gave
+  a client 20 blocks AHEAD after the tp correction in one of two runs: velocity must never include the teleport step.)
+  Boxes of the check: a loaded box (load 70+) makes runs slow, not different; Xvfb :97 is shared by sessions, so a run can
+  die with "Couldn't find matching GLX visual" (rerun), and `UV_OFFLINE=1` keeps xkeys from hanging on a flaky network.
 - Glide fixes (same measurement): `Drift::velocity` was the last two polls, which are the same position about half
   the time (polls run faster than acacia ticks), so a correction left the client at rest and it crawled (a client
   left at rest after a correction showed in the log; with attach off the corrections went 6,4,3 -> 3,4,4, a small
@@ -555,8 +565,12 @@ the server. The bridge adds only the Java side:
   on BDS the cart climbed the ramp and took the bend (probe `ridecartslope`), on the client it ended on the course with no vehicle
   corrections (carts are streamed). Pitch: `ridecartramp` boards a cart standing on an ascending unpowered golden rail and
   shoots it from behind; in 2 of 2 runs the cart is drawn tilted about 45 degrees up toward the high end with the rider
-  seated in it, so Bedrock's pitch reaches the client. Not proved: a mid-run shot (in the one `ridecartslope` run read, the shots 0.4-0.5 s apart
-  caught the cart before and after the ramp, none on it), so the pitch interpolation in motion is unseen.
+  seated in it, so Bedrock's pitch reaches the client. Mid-run (2026-11-10, `ridecartroll`: powered rails, then a 10-block plain
+  ascending slope, 14 shots after the launch; each shot costs about 0.3-0.5 s, so a 0.1 s wait is not the interval): in 1
+  run the shot taken as the cart climbs shows it tilted along the rail with the rider seated in it (pitch right in motion);
+  the next shot shows it level at the top and the rest level on the flat rails, a quick climb the shots cannot resolve
+  (not proved that the cart is level where it should be tilted). A cart at rest with a rider on a plain slope does not roll
+  back on BDS, so a held-rail release does not work as a slow mover.
 - `qa-shots.sh` does not build the bridge: run `cargo build --bin acacia-java-bridge` first or the run uses a stale binary
   (two runs of this pass did).
 - Offhand use: acacia has no API for it (Bedrock uses only the held slot). Minimal proposal for acacia, not applied: a
@@ -565,9 +579,19 @@ the server. The bridge adds only the Java side:
 - QA scenario gotchas: BDS spawns a summoned donkey as a foal 1 time in 5, a strider as a baby or with a piglin jockey, so
   `ridedonkey` and `ridestrider` send `minecraft:ageable_grow_up` first (strider also kills the piglin); a foal is not
   saddled on Java. A `RUST_LOG` for a check needs a default level in front (`info,ride=debug`) or the other targets vanish.
-- Open: a camel's dash and its cooldown bar against the client's own prediction, two Java-side riders on one
-  vehicle (the bridge serves one Java player), the horse inventory screen, the minecart's pitch while moving on a ramp, a
-  strider in lava, offhand use and offhand interact (see above), llama carpets and caravans.
+- Camel dash (2026-11-10, `RIDE_LOG=info,ride=debug,acacia_java_bridge::ride=trace RIDE_LOG_LINES=30000 qa-shots.sh ridecamel`,
+  1 run): walking the client and the BDS camel agree (3.8 b/s, error under 0.2). When space is held the client dashes
+  (x 8.9 -> 17.5 in 0.8 s) while the BDS camel stops dead at x 9.7 and does not dash in the next 1.5 s; the bridge corrects the
+  client 8 blocks back (1 vehicle correction). So the Java dash is client-predicted and BDS never mirrors it: unfixed. The
+  discriminator for a fix is a Bedrock probe of what input BDS needs for the dash (hold jump, release; bar timing) and
+  whether `PlayerCommand::StartRidingJump` should become that input; the bridge ignores it now.
+- Strider on lava (`ridestriderlava`, 1 valid run of 4; the others lacked lava on the route because a steered strider runs
+  on by itself at 5+ b/s, spawned a baby or a jockey, or the board click missed): the warm red strider stands on the lava,
+  the player boards and rides, and goes purple (cold) on leaving the strip. 1 vehicle correction (6 blocks, BDS veered
+  3 blocks sideways) and a speed ratio between 0.7 and 3.2 against about 1 on land, but that run's strider was a baby, so
+  the lava is not isolated as the cause. Unproven: lava vs land with the same adult strider.
+- Open: two Java-side riders on one vehicle (the bridge serves one Java player), the horse inventory screen, offhand use and
+  offhand interact (see above), llama carpets and caravans, the camel dash, an adult strider on lava.
 
 ## Milestones
 

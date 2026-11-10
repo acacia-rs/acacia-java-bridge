@@ -12,6 +12,8 @@ pub const DRIFT: f64 = 0.6;
 const VERTICAL_WEIGHT: f64 = 0.3;
 /// Ticks of travel a gap may be before it counts (see `Drift::limit`).
 const SPEED_SLACK: f64 = 1.5;
+/// Blocks a tick is the fastest acacia moves on its own (terminal fall is under 4); a bigger step is a teleport.
+const MAX_STEP: f64 = 6.0;
 /// Polls of positions kept on each side (1 s): acacia applies an input after the client predicts it (300 ms
 /// seen on a loaded box), so either can be ahead along the same path. A real desync is far from all of them.
 const HISTORY: usize = 20;
@@ -46,7 +48,12 @@ impl Drift {
         }
         let step = |w: &[Vec3]| Vec3 { x: w[0].x - w[1].x, y: w[0].y - w[1].y, z: w[0].z - w[1].z };
         let len = |v: &Vec3| v.x * v.x + v.y * v.y + v.z * v.z;
-        distinct.windows(2).map(step).min_by(|a, b| len(a).total_cmp(&len(b))).unwrap_or(Vec3::ZERO)
+        distinct
+            .windows(2)
+            .map(step)
+            .filter(|v| len(v) <= MAX_STEP * MAX_STEP)
+            .min_by(|a, b| len(a).total_cmp(&len(b)))
+            .unwrap_or(Vec3::ZERO)
     }
 
     /// `DRIFT`, or more at speed: a gap of a tick and a half of travel is poll timing, not a desync (a glider
@@ -122,6 +129,20 @@ mod tests {
         assert_eq!(d.velocity().x, 1.0);
         d.simulated(at(4.0));
         assert_eq!(d.velocity().x, 1.0);
+    }
+
+    #[test]
+    fn velocity_ignores_a_teleport_step() {
+        let mut d = Drift::default();
+        for x in [0.0, 200.0, 201.0] {
+            d.simulated(at(x));
+        }
+        assert_eq!(d.velocity().x, 1.0);
+        let mut d = Drift::default();
+        for x in [0.0, 200.0] {
+            d.simulated(at(x));
+        }
+        assert_eq!(d.velocity().x, 0.0);
     }
 
     #[test]
