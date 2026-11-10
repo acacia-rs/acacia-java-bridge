@@ -109,7 +109,7 @@ check_ridecart() {
 
 # A tamed horse, saddled by a right-click with a saddle (the scene's hotbar slot 0), boarded and ridden forward for 2.5 s.
 check_ridehorse() {
-  local k="cmd=summon+horse+0+-60+3 cmd=event+entity+@e[type=horse]+minecraft:on_tame cmd=replaceitem+entity+Bridge+slot.hotbar+0+saddle"
+  local k="cmd=summon+horse+0+-60+3 cmd=effect+@e[type=horse]+slowness+300+255+true cmd=event+entity+@e[type=horse]+minecraft:ageable_grow_up cmd=event+entity+@e[type=horse]+minecraft:on_tame cmd=replaceitem+entity+Bridge+slot.hotbar+0+saddle"
   k+=" cmd=tp+Bridge+0+-60+1.2+facing+0+-60+3 wait=2.5 look=0,140 wait=0.5 mouse3=0.15 wait=1.5 cmd=replaceitem+entity+Bridge+slot.hotbar+0+air wait=0.5 mouse3=0.15"
   ride_run horse "$k $(ride_tail horse w=2.5)"
 }
