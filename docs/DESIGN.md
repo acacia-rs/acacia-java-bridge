@@ -259,7 +259,7 @@ against the 26.3 jar with javap and read back by hand in `hud/wire_tests.rs`.
 - Tab list score column (list slot) and below-name (`hudslots`): both draw on the real client ("3 Kill Count" under the
   name, yellow scores beside the ping bars), changes included. BDS sends no scores when a slot is set to `belowname`,
   only the ones that change afterwards (probe `slots`), same on a Bedrock client; scores set before show once changed.
-- Open: custom number formats; Bedrock's own tie order for equal scores.
+- Open: custom number formats; Bedrock's own tie order for equal scores (see the riding edge pass: no source decides it).
 
 ## Mappings
 
@@ -569,7 +569,7 @@ the server. The bridge adds only the Java side:
   ascending slope, 14 shots after the launch; each shot costs about 0.3-0.5 s, so a 0.1 s wait is not the interval): in 1
   run the shot taken as the cart climbs shows it tilted along the rail with the rider seated in it (pitch right in motion);
   the next shot shows it level at the top and the rest level on the flat rails, a quick climb the shots cannot resolve
-  (not proved that the cart is level where it should be tilted). A cart at rest with a rider on a plain slope does not roll
+  (settled in the edge pass below: the tilt is the client's own). A cart at rest with a rider on a plain slope does not roll
   back on BDS, so a held-rail release does not work as a slow mover.
 - `qa-shots.sh` does not build the bridge: run `cargo build --bin acacia-java-bridge` first or the run uses a stale binary
   (two runs of this pass did).
@@ -603,14 +603,45 @@ the server. The bridge adds only the Java side:
   runs correct the client by 8.0-8.2 blocks; with the acacia change: 0, 0 and 1 corrections (the one 0.8 blocks, after both
   camels stopped), max gap 0.6-0.8 blocks. The outside shot shows the saddled camel with the player seated. Unproven:
   other dash cases (from rest, into a wall, up a step). Until acacia carries the change the shipped bridge only hides
-  the snap for the window and then corrects the full 8 blocks.
+  the snap for the window and then corrects the full 8 blocks (master now pins that acacia; edge cases: edge pass below).
 - Strider on lava (`ridestriderlava`, 1 valid run of 4; the others lacked lava on the route because a steered strider runs
   on by itself at 5+ b/s, spawned a baby or a jockey, or the board click missed): the warm red strider stands on the lava,
   the player boards and rides, and goes purple (cold) on leaving the strip. 1 vehicle correction (6 blocks, BDS veered
   3 blocks sideways) and a speed ratio between 0.7 and 3.2 against about 1 on land, but that run's strider was a baby, so
-  the lava is not isolated as the cause. Unproven: lava vs land with the same adult strider.
+  the lava is not isolated as the cause (resolved with an adult in the edge pass below).
 - Open: two Java-side riders on one vehicle (the bridge serves one Java player), the horse inventory screen, offhand use and
-  offhand interact (see above), llama carpets and caravans, the camel dash (needs the acacia change above), an adult strider on lava.
+  offhand interact (see above), llama carpets and caravans.
+- Edge pass (2026-11-10, branch `edge`, pinned acacia camel-jump, shots read):
+  - Camel dash cases (`ridecamelrest|wall|step`, `camel_variant` in `tools/qa-rides.sh`; the camel's heading after boarding
+    is random, so wall and step are rings 6-8 blocks out, and a camel must be grown up first: 1 of 5 summoned camels is a
+    baby that cannot be saddled, which also failed 3 wall runs before `ageable_grow_up` and 1 of 4 later ones for another
+    boarding miss). From rest, 6 of 6 runs: client and BDS travel 7.1, one vehicle correction of 0.7-0.8 blocks (max gap
+    0.8-1.0, final gap 0.0). Into a 3-high wall, 4 valid runs: both stop at the wall (travel 5.6-8.1, differing by under
+    0.1), 0 corrections, max gap 0.1-0.2. Up a one-block step, 3 runs: both cover 17.1-18.2 blocks (the unobstructed
+    dash), 0-1 corrections of 0.6-0.8, final gap 0.0-0.4. No case ends displaced, so `dash.rs` needed no change.
+  - Adult strider, land to lava to land in one run (`ridestriderlava`, lava z 14-44, `tools/qa-speed.py` prints per-second
+    speeds; 4 of 4 runs valid, the client drove each time, 0 vehicle corrections). On land BDS runs 5.0 b/s and the client
+    settles to 4.8-5.2 (ratio 0.96-1.06) after about 3 s. On lava BDS runs 11.0-11.5 b/s and the client 11-14 (ratio
+    0.98-1.27); at the lava-to-land edge the client trails for about 2 s (ratio 0.6-0.7, 3.0 against 5.0 b/s) while the
+    matcher re-converges (first boarding ratios 0.72-0.77, 2.7-3.0, 1.3-1.4 as before). The strider shows purple (cold)
+    on land. Fine as is: no correction fires, since the 3.5-block limit is not reached.
+  - Elytra rocket attach (`tools/glide-ab.sh`, 3 pairs): attach on, corrections 0,0,0, err mean 0.7/0.7/1.9, raw mean
+    5.5/4.8/7.5, raw max 9.1/7.6/9.1; off 1,0,0, 1.2/0.7/0.8, 13.7/12.8/12.2, 31.5/29.0/28.7. Kept: the client ends 2.5
+    times closer to acacia's raw track and the worst gap drops from about 30 to under 10 blocks; no difference in
+    corrections.
+  - Minecart pitch (`ridecartroll`, 2 runs, 14 shots each, trace `cartpose`): BDS reports pitch 0.0 for the cart in all
+    72 samples while it climbs. Java does not use the packet's pitch: `AbstractMinecartRenderer.oldRender` tilts the
+    model by `atan(dy) * 73` from the rail's own slope (javap) and the client-side `tick` only wraps xRot, so the tilt
+    comes from the rails the client has. The shots agree: tilted along the ramp while on it (also at the top rail),
+    level once past the end of the rails or on flat ones. The bridge's 0 is what Java expects; the earlier "Bedrock's
+    pitch reaches the client" was wrong (the renderer drew the tilt).
+  - Scoreboard tie order and ascending: unobservable on this box (no Bedrock client; BDS only sends scores). Both
+    Bedrock-side sorters read `SetDisplayObjective` sort order 0 as ascending, lowest first (acacia and cinnabar's
+    `ScoreSortOrder::Ascending`; cinnabar breaks ties by entry id, acacia by display name then id, and cinnabar's own
+    notes call its choices provisional). No evidence picks a winner, so nothing changed; Java ties stay in owner order.
+  - `framemap` (5 of 5 runs pass after the fix): the walker was never blocked (`walker frame [8, -59, 7]: Ok(())`, the map
+    is in the frame in the shot). The 3-of-4 flake was the bridge log line `frame changed ... FilledMap` being cut at the
+    default log width before the item kind; the check now sets `BRIDGE_LOG_WIDTH=2000`.
 
 ## Milestones
 

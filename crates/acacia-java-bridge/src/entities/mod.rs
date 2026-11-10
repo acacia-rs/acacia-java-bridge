@@ -244,6 +244,9 @@ impl EntitySync {
 fn moved(sent: &mut Sent, e: &Entity, held: bool, out: &mut Vec<ClientboundGamePacket>) {
     let pos = java_feet(e);
     if !held && (pos != sent.pos || e.yaw != sent.yaw || e.pitch != sent.pitch) {
+        if e.kind.ends_with("minecart") {
+            tracing::trace!(target: "cartpose", pitch = e.pitch, yaw = e.yaw, x = pos.x, y = pos.y, "minecart pose");
+        }
         out.push(ClientboundGamePacket::EntityPositionSync(ClientboundEntityPositionSync {
             id: sent.id,
             position: PositionPath::Linear(java_vec(&pos)),

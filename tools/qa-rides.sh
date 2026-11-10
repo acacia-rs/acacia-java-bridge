@@ -7,7 +7,7 @@
 # the hotbar to the steering item, board with another, drive. A tamed horse family needs `setup` to tame.
 ride_mob() {
   local name=$1 type=$2 aim=$3 setup=$4 steer=$5
-  local k="cmd=summon+$type+0+-60+3 $setup cmd=effect+@e[type=$type]+slowness+60+255+true cmd=replaceitem+entity+Bridge+slot.hotbar+0+saddle"
+  local k="cmd=summon+$type+0+-60+3+0+0 $setup cmd=effect+@e[type=$type]+slowness+60+255+true cmd=replaceitem+entity+Bridge+slot.hotbar+0+saddle"
   k+=" cmd=tp+Bridge+0+-60+1.2+facing+0+$aim+3 wait=2.5 mouse3=0.15 wait=1.5 cmd=replaceitem+entity+Bridge+slot.hotbar+0+$steer wait=0.5 mouse3=0.15 wait=0.5"
   k+=" cmd=effect+@e[type=$type]+clear"
   ride_run "$name" "$k $(ride_tail "$name" "$6")"
@@ -17,21 +17,37 @@ ride_mob() {
 check_ridecarrot() { ride_mob carrot pig -61.17 "" carrot_on_a_stick "w=3"; }
 
 # Camel: walk, then hold jump for the dash.
-check_ridecamel() {
+check_ridecamel() { camel_variant camel "" "down=w wait=1 space=1.5 up=w wait=1.5"; }
+
+# Dash edge cases (a dash covers about 17 blocks in 1.5 s of hold; the camel's heading after boarding is not
+# controlled, so wall and step are 2-thick rings 6-8 blocks out, whichever way it faces): from rest (no walking first),
+# into a 3-high wall, up a one-block step.
+check_ridecamelrest() { camel_variant camelrest "" "space=1.5 wait=1.5"; }
+check_ridecamelwall() { camel_variant camelwall "$(camel_ring -58)" "down=w wait=1 space=1.5 up=w wait=1.5"; }
+check_ridecamelstep() { camel_variant camelstep "$(camel_ring -60)" "down=w wait=1 space=1.5 up=w wait=1.5"; }
+
+# camel_ring <top y>: four 2-thick slabs around the camel's spot, none overlapping it (stone filled over a mob pushes it aside)
+camel_ring() {
+  local top=$1
+  echo "cmd=fill+-8+-60+-5+8+$top+-4+stone cmd=fill+-8+-60+10+8+$top+11+stone cmd=fill+-8+-60+-3+-7+$top+9+stone cmd=fill+7+-60+-3+8+$top+9+stone"
+}
+
+# camel_variant <name> <setup commands> <drive keys>: ride_mob with the camel logging, then camel_report
+camel_variant() {
   RIDE_LOG=${RIDE_LOG:-info,ride=debug,acacia_java_bridge::ride=trace} RIDE_LOG_LINES=${RIDE_LOG_LINES:-30000} \
-    ride_mob camel camel -60.42 "" air "down=w wait=1 space=1.5 up=w wait=1.5"
-  camel_report "$OUT/ridecamel.log"
+    ride_mob "$1" camel -60.42 "cmd=event+entity+@e[type=camel]+minecraft:ageable_grow_up $2" air "$3"
+  camel_report "$OUT/ride$1.log"
 }
 
 # camel_report <log>: dashes the client made, the travel of the client's and BDS's camel (blocks, from the first to the
 # last `vehicle error` trace line) and the worst client-vs-BDS gap.
 camel_report() {
-  echo "      dashes: $(plain "$1" | grep -c 'the client dashes'), vehicle corrections: $(plain "$1" | grep -c 'correcting the vehicle')"
+  echo "      dashes: $(plain "$1" | grep -c 'the client dashes'), vehicle corrections: $(plain "$1" | grep -c 'correcting the vehicle'), client y max: $(plain "$1" | grep 'vehicle error' | sed -E 's/.*client=Vec3 \{ x: [-0-9.e]+, y: ([-0-9.e]+),.*/\1/' | sort -g | tail -n 1)"
   plain "$1" | grep 'correcting the vehicle' | sed -E 's/.*client=Vec3 \{ x: ([-0-9.e]+), y: [-0-9.e]+, z: ([-0-9.e]+) \}.*simulated=Vec3 \{ x: ([-0-9.e]+), y: [-0-9.e]+, z: ([-0-9.e]+) \}.*/\1 \2 \3 \4/' |
     awk '{ printf "      correction: %.1f blocks\n", sqrt(($1-$3)^2+($2-$4)^2) }'
   plain "$1" | grep 'vehicle error' | sed -E 's/.*err=([0-9.e-]+).*client=Vec3 \{ x: ([-0-9.e]+), y: [-0-9.e]+, z: ([-0-9.e]+) \}.*simulated=Vec3 \{ x: ([-0-9.e]+), y: [-0-9.e]+, z: ([-0-9.e]+) \}.*/\1 \2 \3 \4 \5/' |
-    awk 'NF==5 { if (!n++) { cx=$2; cz=$3; sx=$4; sz=$5 } if ($1>m) m=$1; ex=$2; ez=$3; fx=$4; fz=$5 }
-         END { if (n) printf "      client travel %.1f, BDS travel %.1f, max gap %.1f (%d samples)\n", sqrt((ex-cx)^2+(ez-cz)^2), sqrt((fx-sx)^2+(fz-sz)^2), m, n; else print "      no vehicle error samples" }'
+    awk 'NF==5 { if (!n++) { cx=$2; cz=$3; sx=$4; sz=$5 } if ($1>m) m=$1; ex=$2; ez=$3; fx=$4; fz=$5; last=$1 }
+         END { if (n) printf "      client travel %.1f, BDS travel %.1f, max gap %.1f, final gap %.1f, final client z %.1f BDS z %.1f (%d samples)\n", sqrt((ex-cx)^2+(ez-cz)^2), sqrt((fx-sx)^2+(fz-sz)^2), m, last, ez, fz, n; else print "      no vehicle error samples" }'
 }
 
 # Donkey: the horse's family, tamed and chested by event. BDS spawns a summoned donkey as a foal 1 time in 5, so it is
@@ -50,11 +66,16 @@ check_ridestrider() { ride_mob strider strider -60.77 "cmd=event+entity+@e[type=
 # at about 5 b/s, so the strip is long enough to stay on the lava through the shots. Read -1-pool (warm red strider on
 # lava), -3-moved and -4-outside (still red, lava around) and the vehicle corrections line.
 check_ridestriderlava() {
-  local k="cmd=fill+-3+-61+2+4+-61+70+lava wait=2 cmd=summon+strider+0+-60+3 wait=1 cmd=event+entity+@e[type=strider]+minecraft:ageable_grow_up"
+  local k="cmd=fill+-3+-61+14+4+-61+44+lava wait=2 cmd=summon+strider+0+-60+3+0+0 wait=1 cmd=event+entity+@e[type=strider]+minecraft:ageable_grow_up"
   k+=" cmd=event+entity+@e[type=strider]+minecraft:on_saddled cmd=kill+@e[type=zombified_piglin] cmd=effect+@e[type=strider]+slowness+60+255+true"
   k+=" cmd=replaceitem+entity+Bridge+slot.hotbar+0+saddle cmd=tp+Bridge+0+-60+1.2+facing+0+-60.77+3 wait=2.5 shot=$OUT/ridestriderlava-1-pool.png mouse3=0.15 wait=1.5"
   k+=" cmd=replaceitem+entity+Bridge+slot.hotbar+0+warped_fungus_on_a_stick wait=0.5 mouse3=0.15 wait=1 mouse3=0.15 wait=0.5 cmd=effect+@e[type=strider]+clear"
-  ride_run striderlava "$k $(ride_tail striderlava w=3)"
+  RIDE_LOG=${RIDE_LOG:-info,ride=debug,acacia_java_bridge::ride=trace} RIDE_LOG_LINES=${RIDE_LOG_LINES:-30000} \
+    ride_run striderlava "$k $(ride_tail striderlava w=11)"
+  local l=$OUT/ridestriderlava.log
+  echo "      client drove: $(plain "$l" | grep -c 'steering changed.*driven=true') times (0 = baby or jockey run, discard)"
+  plain "$l" | grep -c 'correcting the vehicle' | sed 's/^/      corrections: /'
+  uv run -q python3 -I "$R/tools/qa-speed.py" "$l" 14 44 | sed 's/^/      /'
 }
 
 # Two seats: the player boards, then a villager is put on the second seat (clicking a boat with a villager in it
@@ -112,8 +133,9 @@ check_ridecartroll() {
   k+=" shot=$OUT/ridecartroll-2-seated.png F5=0.1 wait=1 shot=$OUT/ridecartroll-3-before.png cmd=setblock+2+-61+3+redstone_block wait=0.3"
   for s in a b c d e f g h i j k l m n; do k+=" shot=$OUT/ridecartroll-3$s.png wait=0.1"; done
   k+=" wait=3 shot=$OUT/ridecartroll-4-rest.png F5=0.1 Shift_L=0.3 wait=2.5 shot=$OUT/ridecartroll-5-left.png"
-  run ridecartroll AFTER_JOIN=1 RUST_LOG=info,ride=debug BRIDGE_LOG_LINES=300 KEYS="$k"
+  run ridecartroll AFTER_JOIN=1 RUST_LOG=info,ride=debug,cartpose=trace BRIDGE_LOG_LINES=2000 KEYS="$k"
   local l=$OUT/ridecartroll.log
+  echo "      BDS cart pitch (first, then each change): $(plain "$l" | grep 'minecart pose' | sed -E 's/.*pitch=([-0-9.e]+) yaw=([-0-9.e]+) x=([-0-9.e]+) y=([-0-9.e]+).*/p\1@x\3,y\4/' | uniq | head -n 40 | tr '\n' ' ')"
   verdict ridecartroll.board "$(plain "$l" | grep -q 'passengers.*riders=\[1\]'; echo $?)" "$OUT/ridecartroll-2-seated.png"
   verdict ridecartroll.left "$(plain "$l" | grep -qE 'passengers.*riders=\[\]'; echo $?)" "$OUT/ridecartroll-5-left.png"
   verdict ridecartroll.log "$(client_clean ridecartroll; echo $?)" "$OUT/ridecartroll.client.log"

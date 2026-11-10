@@ -29,7 +29,7 @@ check_framemap() {
   k+=" wait=1 $(frames_at 8) 2=0.1 wait=0.3 mouse3=0.2 wait=1 cmd=tp+Walker+8.5+-60+5.5 wait=1"
   k+=" cmd=tp+Bridge+8.5+-60+3.5+facing+8.5+-60+8 wait=1.5 shot=$OUT/framemap-0-empty.png"
   k+=" cmd=replaceitem+entity+Walker+slot.hotbar+0+map+1 wait=6 cmd=tp+Walker+12.5+-60+3.5 wait=1.5 shot=$OUT/framemap-1-map.png"
-  run framemap SCENE=1 WALKER_MAP=8,-59,7 WALKER_STAY=1 AFTER_JOIN=1 RUST_LOG=frames=debug,maps=debug BRIDGE_LOG_LINES=3000 BDS_GREP="Replaced|ERROR" KEYS="$k"
+  run framemap SCENE=1 WALKER_MAP=8,-59,7 WALKER_STAY=1 AFTER_JOIN=1 RUST_LOG=frames=debug,maps=debug BRIDGE_LOG_LINES=3000 BRIDGE_LOG_WIDTH=2000 BDS_GREP="Replaced|ERROR" KEYS="$k"
   verdict framemap.sent "$(plain "$OUT/framemap.log" | grep -q 'frame changed.*FilledMap'; echo $?)" "$OUT/framemap.log"
   verdict framemap.render "$(gt "$(img diff "$OUT/framemap-0-empty.png" "$OUT/framemap-1-map.png" 213,120,1067,600)" 0.01; echo $?)" "read $OUT/framemap-1-map.png"
   verdict framemap.log "$(client_clean framemap; echo $?)" "$OUT/framemap.client.log"
