@@ -1,6 +1,7 @@
-//! Bedrock keeps a skull's kind in its block entity (`SkullType`); Java has a block per kind. acacia-anvil maps the
-//! Bedrock block to one fixed skull, so the kind swaps the block, keeping its rotation or facing. Bedrock player
-//! heads carry no owner, so they stay on Java's default skin.
+//! Current BDS has a block per skull kind (`skeleton_skull`, `creeper_head`, ...), which acacia-anvil maps to the Java
+//! block of the same kind, and its block entity's `SkullType` is the legacy sentinel -1 (see docs/DESIGN.md, Skull
+//! owners). This swap is only a fallback for a server that still keeps the kind in `SkullType` >= 0: it changes the
+//! block, keeping rotation or facing. Bedrock player heads carry no owner, so they stay on Java's default skin.
 
 use acacia_anvil::{
     column::JavaColumn,
@@ -49,8 +50,7 @@ pub fn retype<'a>(col: &mut JavaColumn, block_entities: impl IntoIterator<Item =
             continue;
         }
         let state = col.block(lx as usize, pos[1], lz as usize);
-        let current = j.block(state).name;
-        if !is_skull(current) {
+        let current = j.block(state).name;        if !is_skull(current) {
             continue;
         }
         let Some(name) = skull_type(be).and_then(|t| block_name(t, current.contains("_wall_"))) else { continue };
@@ -76,6 +76,14 @@ mod tests {
         assert_eq!(block_name(5, true).as_deref(), Some("minecraft:dragon_wall_head"));
         assert_eq!(block_name(7, false), None);
         assert_eq!(block_name(-1, false), None);
+    }
+
+    #[test]
+    fn sentinel_type_leaves_the_block_alone() {
+        let be = Value::Compound(vec![("SkullType".into(), Value::Byte(-1))]);
+        assert_eq!(skull_type(&be), Some(-1));
+        assert_eq!(skull_type(&be).and_then(|t| block_name(t, false)), None);
+        assert_eq!(skull_type(&Value::Compound(vec![])), None);
     }
 
     #[test]

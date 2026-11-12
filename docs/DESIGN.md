@@ -146,8 +146,11 @@ Java 26.3 client ──Java protocol 777 (127.0.0.1:<port>)──► bridge (Rus
 - Skull owners: BDS sends none. Checked 2026-11-10 (`PROBE_ARGS=skulls`, a temporary dump of every Skull block entity
   the bridge saw, all seven kinds incl. player head): keys are `BlockEntityVersion`, `DoingAnimation`, `MouthTickCount`,
   `Rotation`, `SkullType`, `id`, `x`, `y`, `z`; no `Owner` or profile. So player heads keep the default skin; reopen only
-  if a BDS build or a pack adds an owner key. (The dump also showed `SkullType` -1 in the entries the chunk path saw, so
-  the kind swap there relies on a later update; not investigated.)
+  if a BDS build or a pack adds an owner key. `SkullType` is -1 in every entry (chunk path and `BlockActorData` alike,
+  rechecked 2026-11-12): current BDS has a block per kind, so the kind is already in the block and acacia-anvil maps
+  each to the matching Java block (dump before `skull::retype`: skeleton, wither skeleton, zombie, player, creeper
+  blocks at their own positions, `Rotation` set per placement). `skull::retype` is only a fallback for a server that
+  fills `SkullType` >= 0.
 - Animated faces: acacia already exposes the persona's animated face texture (`PlayerSkin::face`, frames stacked,
   `acacia-bot/src/state/skins.rs`). `skins/face.rs` now draws the first frame (box-filtered to 8x8) over the head's front
   face at 8,8 of the Java skin where it is not transparent. Unit-tested only: no animated-face skin was available to
