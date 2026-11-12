@@ -43,7 +43,8 @@ exec flock -o "${HEAVY_LOCK:-/tmp/acacia-java-bridge-heavy.lock}" bash "$POOL" r
     if [ -n "$KEYS" ]; then
       if [ -n "$AFTER_JOIN" ]; then
         # keys and CONSOLE_STEPS start once the world renders; shots are the shot= steps
-        wait_for "$repo/mod/run/logs/latest.log" "${JOIN_LOG:-Resizing Chunk Sections}" 150
+        # 300 s: client start to world render was 29-59 s solo, 94-109 s with the pipeline on one busy core; 150 left no margin
+        wait_for "$repo/mod/run/logs/latest.log" "${JOIN_LOG:-Resizing Chunk Sections}" 300 || echo "client never rendered the world (JOIN_LOG wait timed out)"
         sleep "${JOIN_SETTLE:-4}"
         console_steps &
       else
