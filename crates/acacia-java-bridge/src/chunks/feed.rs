@@ -60,7 +60,7 @@ impl ChunkFeed {
     }
 
     pub fn poll(&mut self, bot: &Bot) {
-        let Some(world) = bot.world().and_then(|w| w.view()).map(|v| v.world().clone()) else { return };
+        let Some(world) = bot.bedrock().and_then(|b| b.world()).and_then(|w| w.view()).map(|v| v.world().clone()) else { return };
         let mut updates = Vec::new();
         if self.world.as_ref().is_none_or(|(w, ..)| !Arc::ptr_eq(w, &world)) {
             updates.push(Update::Reset);

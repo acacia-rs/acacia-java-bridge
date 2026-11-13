@@ -79,6 +79,8 @@ fn encode(form: &Form) -> Value {
             out["type"] = "custom".into();
             out["items"] = elements.iter().map(element).collect::<Vec<_>>().into();
         }
+        // Dialogs come from Java servers; the bridge only fronts Bedrock ones.
+        FormKind::Dialog { .. } => out = json!({ "op": "close" }),
     }
     out
 }
@@ -135,6 +137,7 @@ fn reply(form: &Form, v: &Value) -> Option<FormReply> {
     match &form.kind {
         FormKind::Simple { .. } => Some(FormReply::Button(usize::try_from(v["button"].as_u64()?).ok()?)),
         FormKind::Modal { .. } => Some(FormReply::Modal(v["modal"].as_bool()?)),
+        FormKind::Dialog { .. } => None,
         FormKind::Custom { .. } => {
             let values = v["values"].as_array()?;
             let shapes = form.defaults();

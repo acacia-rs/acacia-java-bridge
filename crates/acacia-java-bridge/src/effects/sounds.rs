@@ -138,7 +138,7 @@ fn packet(sound: SoundEvent, source: SoundSource, [x, y, z]: [i32; 3], volume: f
 
 /// The block a sound's data names: the server's id for it (a hash on BDS, so the i32 may be negative).
 pub fn block_name(bot: &Bot, wire: i32) -> Option<String> {
-    let world = bot.world()?.view()?.world().clone();
+    let world = bot.bedrock()?.world()?.view()?.world().clone();
     let id = world.runtime_id(wire as u32);
     Some(world.registry().get(id).filter(|s| !s.is_air())?.name.to_owned())
 }

@@ -20,9 +20,9 @@ use azalea_protocol::packets::game::{ClientboundGamePacket, ServerboundGamePacke
 /// Sends the client's chat line or command on; false for any other packet.
 pub fn inbound(packet: &ServerboundGamePacket, bot: &Bot) -> bool {
     match packet {
-        ServerboundGamePacket::Chat(p) => bot.client().chat(&p.message),
-        ServerboundGamePacket::ChatCommand(p) => bot.client().command(&p.command),
-        ServerboundGamePacket::ChatCommandSigned(p) => bot.client().command(&p.command),
+        ServerboundGamePacket::Chat(p) => bot.bedrock().map(|b| b.client().chat(&p.message)),
+        ServerboundGamePacket::ChatCommand(p) => bot.bedrock().map(|b| b.client().command(&p.command)),
+        ServerboundGamePacket::ChatCommandSigned(p) => bot.bedrock().map(|b| b.client().command(&p.command)),
         _ => return false,
     };
     true

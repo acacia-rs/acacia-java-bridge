@@ -81,7 +81,9 @@ impl MapSync {
         }
         self.asked.insert(id, Instant::now());
         tracing::debug!(target: "maps", id, "asking for a map");
-        bot.client().send(&MapInfoRequest { map_id: id, client_pixels: Vec::new() });
+        if let Some(b) = bot.bedrock() {
+            b.client().send(&MapInfoRequest { map_id: id, client_pixels: Vec::new() });
+        }
     }
 }
 

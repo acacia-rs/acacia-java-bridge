@@ -39,7 +39,7 @@ pub struct AttributeSync {
 impl AttributeSync {
     pub fn poll(&mut self, bot: &Bot, absorption: f32) -> Vec<ClientboundGamePacket> {
         let p = &bot.state().player;
-        let sprinting = bot.movement().is_some_and(|m| m.controls.sprint);
+        let sprinting = bot.bedrock().and_then(|b| b.movement()).is_some_and(|m| m.controls.sprint);
         let now = Snapshot { max_health: p.max_health, speed: p.movement_speed, sprinting };
         let mut out = Vec::new();
         if self.sent != Some(now) {

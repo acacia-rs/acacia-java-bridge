@@ -5,7 +5,7 @@ version = 4
 [[package]]
 name = "acacia-anvil"
 version = "0.1.0"
-source = "git+https://github.com/acacia-rs/acacia?rev=b35abb56be8bada65144df2f2a7249452a9ba3d0#b35abb56be8bada65144df2f2a7249452a9ba3d0"
+source = "git+https://github.com/acacia-rs/acacia?rev=97ec4c7ce23e5abb7cde1e66026363d3c2e6fbf0#97ec4c7ce23e5abb7cde1e66026363d3c2e6fbf0"
 dependencies = [
  "acacia-nbt",
  "acacia-world",
@@ -18,13 +18,13 @@ dependencies = [
 [[package]]
 name = "acacia-auth"
 version = "0.1.0"
-source = "git+https://github.com/acacia-rs/acacia?rev=b35abb56be8bada65144df2f2a7249452a9ba3d0#b35abb56be8bada65144df2f2a7249452a9ba3d0"
+source = "git+https://github.com/acacia-rs/acacia?rev=97ec4c7ce23e5abb7cde1e66026363d3c2e6fbf0#97ec4c7ce23e5abb7cde1e66026363d3c2e6fbf0"
 dependencies = [
  "async-trait",
  "base64 0.22.1",
  "hex",
  "httpdate",
- "md-5 0.10.6",
+ "md-5 0.11.0",
  "p256",
  "p384",
  "rand_core 0.6.4",
@@ -44,16 +44,18 @@ dependencies = [
 [[package]]
 name = "acacia-bot"
 version = "0.1.0"
-source = "git+https://github.com/acacia-rs/acacia?rev=b35abb56be8bada65144df2f2a7249452a9ba3d0#b35abb56be8bada65144df2f2a7249452a9ba3d0"
+source = "git+https://github.com/acacia-rs/acacia?rev=97ec4c7ce23e5abb7cde1e66026363d3c2e6fbf0#97ec4c7ce23e5abb7cde1e66026363d3c2e6fbf0"
 dependencies = [
  "acacia-client",
  "acacia-molang",
  "acacia-physics",
+ "acacia-registry",
  "acacia-world",
  "async-trait",
  "bytes",
  "flate2",
  "memchr",
+ "parking_lot",
  "regex",
  "rustc-hash",
  "serde",
@@ -66,7 +68,7 @@ dependencies = [
 [[package]]
 name = "acacia-client"
 version = "0.1.0"
-source = "git+https://github.com/acacia-rs/acacia?rev=b35abb56be8bada65144df2f2a7249452a9ba3d0#b35abb56be8bada65144df2f2a7249452a9ba3d0"
+source = "git+https://github.com/acacia-rs/acacia?rev=97ec4c7ce23e5abb7cde1e66026363d3c2e6fbf0#97ec4c7ce23e5abb7cde1e66026363d3c2e6fbf0"
 dependencies = [
  "acacia-auth",
  "acacia-nethernet",
@@ -117,12 +119,12 @@ dependencies = [
 [[package]]
 name = "acacia-molang"
 version = "0.1.0"
-source = "git+https://github.com/acacia-rs/acacia?rev=b35abb56be8bada65144df2f2a7249452a9ba3d0#b35abb56be8bada65144df2f2a7249452a9ba3d0"
+source = "git+https://github.com/acacia-rs/acacia?rev=97ec4c7ce23e5abb7cde1e66026363d3c2e6fbf0#97ec4c7ce23e5abb7cde1e66026363d3c2e6fbf0"
 
 [[package]]
 name = "acacia-nbt"
 version = "0.1.0"
-source = "git+https://github.com/acacia-rs/acacia?rev=b35abb56be8bada65144df2f2a7249452a9ba3d0#b35abb56be8bada65144df2f2a7249452a9ba3d0"
+source = "git+https://github.com/acacia-rs/acacia?rev=97ec4c7ce23e5abb7cde1e66026363d3c2e6fbf0#97ec4c7ce23e5abb7cde1e66026363d3c2e6fbf0"
 dependencies = [
  "bytes",
  "compact_str 0.10.0",
@@ -133,14 +135,14 @@ dependencies = [
 [[package]]
 name = "acacia-nethernet"
 version = "0.1.0"
-source = "git+https://github.com/acacia-rs/acacia?rev=b35abb56be8bada65144df2f2a7249452a9ba3d0#b35abb56be8bada65144df2f2a7249452a9ba3d0"
+source = "git+https://github.com/acacia-rs/acacia?rev=97ec4c7ce23e5abb7cde1e66026363d3c2e6fbf0#97ec4c7ce23e5abb7cde1e66026363d3c2e6fbf0"
 dependencies = [
  "aes 0.8.4",
  "base64 0.22.1",
  "bytes",
  "crc",
  "hmac",
- "md-5 0.10.6",
+ "md-5 0.11.0",
  "p384",
  "rand_core 0.6.4",
  "rcgen",
@@ -156,7 +158,7 @@ dependencies = [
 [[package]]
 name = "acacia-physics"
 version = "0.1.0"
-source = "git+https://github.com/acacia-rs/acacia?rev=b35abb56be8bada65144df2f2a7249452a9ba3d0#b35abb56be8bada65144df2f2a7249452a9ba3d0"
+source = "git+https://github.com/acacia-rs/acacia?rev=97ec4c7ce23e5abb7cde1e66026363d3c2e6fbf0#97ec4c7ce23e5abb7cde1e66026363d3c2e6fbf0"
 dependencies = [
  "acacia-world",
 ]
@@ -164,7 +166,7 @@ dependencies = [
 [[package]]
 name = "acacia-proto"
 version = "0.1.0"
-source = "git+https://github.com/acacia-rs/acacia?rev=b35abb56be8bada65144df2f2a7249452a9ba3d0#b35abb56be8bada65144df2f2a7249452a9ba3d0"
+source = "git+https://github.com/acacia-rs/acacia?rev=97ec4c7ce23e5abb7cde1e66026363d3c2e6fbf0#97ec4c7ce23e5abb7cde1e66026363d3c2e6fbf0"
 dependencies = [
  "acacia-nbt",
  "bytes",
@@ -174,15 +176,23 @@ dependencies = [
 [[package]]
 name = "acacia-raknet"
 version = "0.1.0"
-source = "git+https://github.com/acacia-rs/acacia?rev=b35abb56be8bada65144df2f2a7249452a9ba3d0#b35abb56be8bada65144df2f2a7249452a9ba3d0"
+source = "git+https://github.com/acacia-rs/acacia?rev=97ec4c7ce23e5abb7cde1e66026363d3c2e6fbf0#97ec4c7ce23e5abb7cde1e66026363d3c2e6fbf0"
 dependencies = [
  "bytes",
 ]
 
 [[package]]
+name = "acacia-registry"
+version = "0.1.0"
+source = "git+https://github.com/acacia-rs/acacia?rev=97ec4c7ce23e5abb7cde1e66026363d3c2e6fbf0#97ec4c7ce23e5abb7cde1e66026363d3c2e6fbf0"
+dependencies = [
+ "serde",
+]
+
+[[package]]
 name = "acacia-session"
 version = "0.1.0"
-source = "git+https://github.com/acacia-rs/acacia?rev=b35abb56be8bada65144df2f2a7249452a9ba3d0#b35abb56be8bada65144df2f2a7249452a9ba3d0"
+source = "git+https://github.com/acacia-rs/acacia?rev=97ec4c7ce23e5abb7cde1e66026363d3c2e6fbf0#97ec4c7ce23e5abb7cde1e66026363d3c2e6fbf0"
 dependencies = [
  "acacia-auth",
  "acacia-proto",
@@ -201,9 +211,10 @@ dependencies = [
 [[package]]
 name = "acacia-world"
 version = "0.1.0"
-source = "git+https://github.com/acacia-rs/acacia?rev=b35abb56be8bada65144df2f2a7249452a9ba3d0#b35abb56be8bada65144df2f2a7249452a9ba3d0"
+source = "git+https://github.com/acacia-rs/acacia?rev=97ec4c7ce23e5abb7cde1e66026363d3c2e6fbf0#97ec4c7ce23e5abb7cde1e66026363d3c2e6fbf0"
 dependencies = [
  "acacia-proto",
+ "acacia-registry",
  "bytes",
  "parking_lot",
  "rustc-hash",

@@ -15,7 +15,7 @@ pub struct FallingBlocks {
 impl FallingBlocks {
     /// The Java state of the falling block `e`, air when the world or the id is unknown.
     pub fn state(&mut self, bot: &Bot, e: &Entity) -> i32 {
-        let Some(world) = bot.world().and_then(|w| w.view()).map(|v| v.world().clone()) else { return 0 };
+        let Some(world) = bot.bedrock().and_then(|b| b.world()).and_then(|w| w.view()).map(|v| v.world().clone()) else { return 0 };
         // BDS sends the block's network hash (a signed 32-bit wrap); a server without hashed ids sends the runtime id
         let variant = e.metadata.int(Key::Variant) as u32;
         let runtime_id = world.registry().runtime_id_from_hash(variant).unwrap_or(variant);

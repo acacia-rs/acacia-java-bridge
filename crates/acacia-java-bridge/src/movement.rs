@@ -104,7 +104,7 @@ impl MovementSync {
             self.drift.forget_client();
             return None;
         }
-        tracing::trace!(client = ?self.client.map(|c| (c.y, c.z)), simulated = ?(simulated.y, simulated.z), controls = ?bot.movement().map(|m| m.controls), awaiting = self.awaiting, "movement");
+        tracing::trace!(client = ?self.client.map(|c| (c.y, c.z)), simulated = ?(simulated.y, simulated.z), controls = ?bot.bedrock().and_then(|b| b.movement()).map(|m| m.controls), awaiting = self.awaiting, "movement");
         let client = self.client.filter(|_| self.awaiting.is_none())?;
         let limit = if bot.is_gliding() { self.drift.limit() } else { DRIFT };
         let (err, correct) = self.drift.check_within(client, simulated, limit);
@@ -133,13 +133,13 @@ pub fn knockback(packet: &RawPacket, bot: &Bot) -> Option<ClientboundGamePacket>
 }
 
 fn simulated(bot: &Bot) -> Vec3 {
-    let p = bot.movement().and_then(|m| m.position());
+    let p = bot.bedrock().and_then(|b| b.movement()).and_then(|m| m.position());
     let [x, y, z] = p.map_or_else(|| { let p = &bot.state().player.position; [p.x, p.y, p.z] }, |p| [p[0], p[1], p[2]]);
     Vec3 { x: x.into(), y: y.into(), z: z.into() }
 }
 
 fn airborne(bot: &Bot) -> bool {
-    bot.is_gliding() || bot.movement().is_some_and(|m| !m.on_ground())
+    bot.is_gliding() || bot.bedrock().and_then(|b| b.movement()).is_some_and(|m| !m.on_ground())
 }
 
 fn axis(positive: bool, negative: bool) -> f32 {
