@@ -3,6 +3,7 @@
 pub mod auth;
 mod config;
 mod dimension;
+mod framed;
 mod hand_frames;
 pub mod io;
 mod level;

@@ -15,6 +15,7 @@ license = "MIT"
 [workspace.dependencies]
 acacia-anvil = { git = "https://github.com/acacia-rs/acacia", rev = "97ec4c7ce23e5abb7cde1e66026363d3c2e6fbf0" }
 acacia-bot = { git = "https://github.com/acacia-rs/acacia", rev = "97ec4c7ce23e5abb7cde1e66026363d3c2e6fbf0" }
+acacia-java-proto = { git = "https://github.com/acacia-rs/acacia", rev = "a66590dc57abd6202a2e644ff750398b5d616aea", features = ["zlib"] }
 acacia-nbt = { git = "https://github.com/acacia-rs/acacia", rev = "97ec4c7ce23e5abb7cde1e66026363d3c2e6fbf0" }
 acacia-world = { git = "https://github.com/acacia-rs/acacia", rev = "97ec4c7ce23e5abb7cde1e66026363d3c2e6fbf0" }
 azalea-auth = { git = "https://github.com/azalea-rs/azalea", rev = "8041a14706fbdb2b8c481d2e8960d7411e850796", default-features = false }

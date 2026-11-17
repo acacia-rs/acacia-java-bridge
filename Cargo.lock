@@ -95,6 +95,7 @@ version = "0.1.0"
 dependencies = [
  "acacia-anvil",
  "acacia-bot",
+ "acacia-java-proto",
  "acacia-nbt",
  "acacia-world",
  "anyhow",
@@ -114,6 +115,16 @@ dependencies = [
  "tracing",
  "tracing-subscriber",
  "uuid",
+]
+
+[[package]]
+name = "acacia-java-proto"
+version = "0.1.0"
+source = "git+https://github.com/acacia-rs/acacia?rev=a66590dc57abd6202a2e644ff750398b5d616aea#a66590dc57abd6202a2e644ff750398b5d616aea"
+dependencies = [
+ "crc",
+ "flate2",
+ "thiserror 2.0.21",
 ]
 
 [[package]]

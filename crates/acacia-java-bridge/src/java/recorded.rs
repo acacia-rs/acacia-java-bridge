@@ -2,10 +2,13 @@
 //! client that knows `minecraft:core`, all tags, enabled features), recorded by
 //! `examples/record_config.rs`. Each frame is `u32 LE length ++ packet bytes`, id included.
 
-use std::{collections::HashMap, io::Cursor};
+use std::collections::HashMap;
 
+use acacia_java_proto::server::{
+    config::{RegistryData, clientbound},
+    frame::split_packet,
+};
 use anyhow::{Context, bail};
-use azalea_protocol::packets::{ProtocolPacket, config::ClientboundConfigPacket};
 
 pub static CONFIG: &[u8] = include_bytes!("../../data/config.bin");
 
@@ -28,10 +31,12 @@ pub fn encode(frames: &[Box<[u8]>]) -> Vec<u8> {
     out
 }
 
-pub fn decode(frame: &[u8]) -> anyhow::Result<ClientboundConfigPacket> {
-    let mut cursor = Cursor::new(frame);
-    let id = azalea_buf::AzBufVar::azalea_read_var(&mut cursor).context("packet id")?;
-    Ok(ClientboundConfigPacket::read(id, &mut cursor)?)
+fn registry_data(frame: &[u8]) -> anyhow::Result<Option<RegistryData>> {
+    let (id, body) = split_packet(frame).context("packet id")?;
+    if id != clientbound::REGISTRY_DATA {
+        return Ok(None);
+    }
+    Ok(Some(super::framed::decode(body)?))
 }
 
 /// Network ids of the recorded registries' entries, in the order vanilla sent them.
@@ -43,9 +48,9 @@ impl Registries {
     pub fn load() -> anyhow::Result<Self> {
         let mut ids = HashMap::new();
         for frame in frames(CONFIG) {
-            if let ClientboundConfigPacket::RegistryData(data) = decode(frame)? {
-                let entries = data.entries.iter().enumerate().map(|(i, (name, _))| (name.to_string(), i as u32));
-                ids.insert(data.registry_id.to_string(), entries.collect());
+            if let Some(data) = registry_data(frame)? {
+                let entries = data.entries.iter().enumerate().map(|(i, entry)| (entry.id.clone(), i as u32));
+                ids.insert(data.registry, entries.collect());
             }
         }
         if ids.is_empty() {

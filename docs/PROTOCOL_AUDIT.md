@@ -109,6 +109,8 @@ Login and configuration (all exercised by every real-client join):
 | SelectKnownPacks, FinishConfiguration | OK | list of known packs / empty |
 | config.bin replay | n/a | raw frames recorded from a vanilla 26.3 server |
 
+Handshake, status, login and configuration run on acacia-java-proto's `server` module (`java/framed.rs`; play stays on azalea). Its layouts were diffed against azalea by driving the bridge with azalea clients (`java/login.rs` and `java/config.rs` tests): no mismatch. Gap: acacia exports `PROTOCOL_VERSION` but not `VERSION_NAME`, so `framed.rs` carries it.
+
 ## Serverbound packets the bridge reads
 
 | Packet | Verdict | Evidence |
