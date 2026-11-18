@@ -77,6 +77,7 @@ impl Encoder {
                     Some(state) => Values::Single(u32::from(state)),
                     None => {
                         blocks.copy_to(&mut states);
+                        log_large_palette(&states[..]);
                         Values::Each(states.iter().map(|&s| u32::from(s)).collect())
                     }
                 };
@@ -90,5 +91,17 @@ impl Encoder {
         let mut buffer = Vec::new();
         write_sections(&sections, self.widths, &mut buffer);
         buffer
+    }
+}
+
+/// The debug line tools/qa-palette.sh reads: blocks palettes over 16 entries (linear up to 8 bits, then global).
+fn log_large_palette(states: &[JavaState]) {
+    if !tracing::enabled!(target: "chunks", tracing::Level::DEBUG) {
+        return;
+    }
+    let entries = states.iter().collect::<std::collections::HashSet<_>>().len();
+    if entries > 16 {
+        let bits = (usize::BITS - (entries - 1).leading_zeros()).max(4);
+        tracing::debug!(target: "chunks", entries, bits, global = bits > 8, blocks = true, "large palette");
     }
 }
