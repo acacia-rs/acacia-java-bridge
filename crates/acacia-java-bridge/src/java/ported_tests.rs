@@ -39,15 +39,15 @@ use azalea_registry::{DataRegistry, Holder, Registry, builtin::SoundEvent, data:
 use super::io::Outgoing;
 
 fn azalea(packet: ClientboundGamePacket) -> Vec<u8> {
-    let mut out = Vec::new();
+    // azalea's `write` is the body alone; every id here is one byte
+    let mut out = vec![packet.id() as u8];
     packet.write(&mut out).unwrap();
     out
 }
 
 fn frame(out: impl Into<Outgoing>) -> Vec<u8> {
     match out.into() {
-        // azalea's `write` is the body alone; every id here is one byte
-        Outgoing::Frame(frame) => frame[1..].to_vec(),
+        Outgoing::Frame(frame) => frame,
         Outgoing::Packet(_) => panic!("not a frame"),
     }
 }

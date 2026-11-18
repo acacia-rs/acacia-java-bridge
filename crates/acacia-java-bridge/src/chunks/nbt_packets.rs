@@ -9,7 +9,7 @@ use acacia_java_proto::{
     server::play::chunks::{chunk_packet::BlockEntity, heightmap::Heightmap, light::LightData},
 };
 use azalea_buf::AzBuf;
-use azalea_protocol::{common::optional_compound_tag::OptionalNbtCompound, simdnbt::owned::NbtCompound};
+use azalea_protocol::simdnbt::owned::{BaseNbt, Nbt, NbtCompound};
 use azalea_registry::Registry;
 
 use super::blockentity::JavaBlockEntity;
@@ -28,10 +28,10 @@ impl Wire for Body<'_> {
     }
 }
 
-/// A nameless compound root, as `OptionalNbtCompound` writes it.
+/// A nameless compound root. Not `OptionalNbtCompound`: it writes the type byte twice (docs/PROTOCOL_AUDIT.md).
 fn network_nbt(tag: &NbtCompound) -> Vec<u8> {
     let mut out = Vec::new();
-    OptionalNbtCompound(Some(tag.clone())).azalea_write(&mut out).expect("a Vec takes any write");
+    Nbt::Some(BaseNbt::new("", tag.clone())).azalea_write(&mut out).expect("a Vec takes any write");
     out
 }
 
@@ -70,4 +70,49 @@ pub fn block_entity_data(be: &JavaBlockEntity) -> Outgoing {
     VarInt(be.kind.to_u32() as i32).write(&mut out);
     out.extend(network_nbt(&be.tag));
     Outgoing::acacia(id::BLOCK_ENTITY_DATA, &Body(&out))
+}
+
+#[cfg(test)]
+mod tests {
+    use azalea_core::position::BlockPos as AzaleaPos;
+    use azalea_protocol::{
+        packets::{
+            ProtocolPacket,
+            game::{ClientboundGamePacket, c_block_entity_data::ClientboundBlockEntityData},
+        },
+        simdnbt::owned::NbtList,
+    };
+    use azalea_registry::builtin::BlockEntityKind;
+
+    use super::*;
+
+    /// What master sent: azalea's `ClientboundBlockEntityData` (id and body).
+    /// A chunk list entry ends in the same single-root NBT: type byte 10 once, then the entries.
+    #[test]
+    fn chunk_entry_has_one_root_byte() {
+        let mut tag = NbtCompound::new();
+        tag.insert("a", 1i8);
+        let be = JavaBlockEntity { pos: [1, 2, 3], kind: BlockEntityKind::Sign, tag };
+        let entry = chunk_entry(&be);
+        assert_eq!(entry[entry.len() - 7..], [10, 1, 0, 1, 97, 1, 0]);
+    }
+
+    #[test]
+    fn block_entity_data_is_what_azalea_wrote() {
+        for (kind, pos) in [(BlockEntityKind::Sign, [-45, 70, 115]), (BlockEntityKind::Banner, [3, -60, -9])] {
+            let mut tag = NbtCompound::new();
+            tag.insert("messages", NbtList::from(vec!["é😀".to_owned()]));
+            tag.insert("is_waxed", 1i8);
+            let be = JavaBlockEntity { pos, kind, tag: tag.clone() };
+            let packet = ClientboundGamePacket::BlockEntityData(ClientboundBlockEntityData {
+                pos: AzaleaPos::new(pos[0], pos[1], pos[2]),
+                block_entity_type: kind,
+                tag: Nbt::Some(BaseNbt::new("", tag)),
+            });
+            let mut want = vec![packet.id() as u8];
+            packet.write(&mut want).unwrap();
+            let Outgoing::Frame(got) = block_entity_data(&be) else { panic!("not a frame") };
+            assert_eq!(got, want, "{kind:?}");
+        }
+    }
 }
