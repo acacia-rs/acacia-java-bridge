@@ -13,24 +13,19 @@ use azalea_protocol::{
 };
 use tokio::{sync::mpsc, task::JoinHandle};
 
-use super::{config::GameConn, hand_frames, packets, particles, serverbound};
+use super::{config::GameConn, hand_frames, serverbound};
 
 pub enum Outgoing {
     Packet(ClientboundGamePacket),
-    /// Already encoded (see `java/packets.rs`).
+    /// Already encoded: id and body (see `java/ported.rs`).
     Frame(Vec<u8>),
 }
 
 impl From<ClientboundGamePacket> for Outgoing {
     fn from(packet: ClientboundGamePacket) -> Self {
         match &packet {
-            // azalea's layout of these is stale; see docs/PROTOCOL_AUDIT.md
-            ClientboundGamePacket::LevelParticles(p) => particles::level_particles_frame(p).map_or(Self::Packet(packet), Self::Frame),
-            ClientboundGamePacket::ForgetLevelChunk(p) => {
-                packets::forget_level_chunk_frame(p.pos.x, p.pos.z).map_or(Self::Packet(packet), Self::Frame)
-            }
+            // azalea's layout of this is stale; see docs/PROTOCOL_AUDIT.md
             ClientboundGamePacket::PlayerInfoUpdate(p) => hand_frames::player_info_update_frame(packet.id(), p).map_or(Self::Packet(packet), Self::Frame),
-            ClientboundGamePacket::PlayerPosition(p) => hand_frames::player_position_frame(packet.id(), p).map_or(Self::Packet(packet), Self::Frame),
             _ => Self::Packet(packet),
         }
     }

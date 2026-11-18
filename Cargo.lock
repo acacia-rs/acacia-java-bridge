@@ -120,7 +120,7 @@ dependencies = [
 [[package]]
 name = "acacia-java-proto"
 version = "0.1.0"
-source = "git+https://github.com/acacia-rs/acacia?rev=a66590dc57abd6202a2e644ff750398b5d616aea#a66590dc57abd6202a2e644ff750398b5d616aea"
+source = "git+https://github.com/acacia-rs/acacia?rev=e6b7e4a464f383fcb8ac641efba6f1562fde9767#e6b7e4a464f383fcb8ac641efba6f1562fde9767"
 dependencies = [
  "crc",
  "flate2",

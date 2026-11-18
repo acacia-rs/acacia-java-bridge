@@ -7,22 +7,22 @@ use acacia_bot::proto::{
     types::Vec3f,
 };
 use azalea_entity::particle::Particle;
-use azalea_protocol::packets::game::ClientboundGamePacket;
 
 use super::{
     particles::{Burst, particle},
     sounds::Miss,
     table::TABLES,
 };
+use crate::java::io::Outgoing;
 
 const GENERIC_BURST: Burst = Burst { count: 6, spread: 0.3 };
 
-pub fn translate(p: &LevelEventGeneric) -> Result<ClientboundGamePacket, Miss> {
+pub fn translate(p: &LevelEventGeneric) -> Result<Outgoing, Miss> {
     let id = decode_id(p.event_id);
     let name = format!("{:?}", LevelEventEvent::from_raw(id));
     let kind = *TABLES.lgeneric.get(name.as_str()).ok_or_else(|| format!("generic {name} ({id})"))?;
     let at = position(&p.nbt).ok_or_else(|| format!("generic {name} without a position"))?;
-    Ok(particle(Particle::from(kind), &at, GENERIC_BURST))
+    particle(Particle::from(kind), &at, GENERIC_BURST)
 }
 
 /// acacia reads the id as a plain varint, but the wire carries it zigzag-encoded (9801 shows as 19602).

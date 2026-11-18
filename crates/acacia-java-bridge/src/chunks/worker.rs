@@ -11,20 +11,20 @@ use acacia_anvil::{
     props::PropsTable,
     section::VOLUME,
 };
-use azalea_core::position::{BlockPos, ChunkPos};
-use azalea_protocol::{
-    packets::game::{
-        ClientboundGamePacket, c_chunk_batch_finished::ClientboundChunkBatchFinished,
-        c_chunk_batch_start::ClientboundChunkBatchStart, c_forget_level_chunk::ClientboundForgetLevelChunk,
-        c_light_update::ClientboundLightUpdate,
+use acacia_java_proto::{
+    VarInt,
+    server::play::chunks::{
+        batch::ChunkBatchFinished,
+        chunk_packet::{ForgetLevelChunk, LightUpdate},
     },
-    simdnbt::owned::{BaseNbt, Nbt},
+    types::ChunkPos,
 };
 
 use super::{
     Batch, Converted, Pos, Update, blockentity::JavaBlockEntity, diff, distance, encode::Encoder, in_range, light::{self, LightHash},
+    nbt_packets::block_entity_data,
 };
-use crate::java::recorded::Registries;
+use crate::java::{io::Outgoing, recorded::Registries};
 
 const BIOMES: &str = "minecraft:worldgen/biome";
 
@@ -80,7 +80,7 @@ impl Worker {
     }
 
     /// Hands packets to `send` as soon as they exist: block changes go out before the slower lighting.
-    pub fn apply(&mut self, batch: Batch, send: &mut impl FnMut(ClientboundGamePacket)) {
+    pub fn apply(&mut self, batch: Batch, send: &mut impl FnMut(Outgoing)) {
         let started = Instant::now();
         let mut changed = Changed::new();
         for update in batch.updates {
@@ -133,7 +133,7 @@ impl Worker {
         &mut self,
         affected: &HashSet<Pos>,
         changed: &Changed,
-        send: &mut impl FnMut(ClientboundGamePacket),
+        send: &mut impl FnMut(Outgoing),
     ) -> Vec<Pos> {
         let mut full = Vec::new();
         for &pos in affected {
@@ -161,7 +161,7 @@ impl Worker {
             }
             if let Some(Some(old)) = changed.get(&pos) {
                 for be in held.entities.iter().filter(|be| !old.entities.contains(be)) {
-                    send(block_entity(be));
+                    send(block_entity_data(be));
                 }
             }
         }
@@ -174,7 +174,7 @@ impl Worker {
         affected: &HashSet<Pos>,
         full: &[Pos],
         has_sky: bool,
-        send: &mut impl FnMut(ClientboundGamePacket),
+        send: &mut impl FnMut(Outgoing),
     ) -> usize {
         let mut sent = 0;
         for &pos in affected.iter().filter(|p| !full.contains(p)) {
@@ -185,37 +185,28 @@ impl Worker {
             held.light = hashes;
             if differs.contains(&true) {
                 let light_data = light::light_data(&lit, has_sky, Some(&differs));
-                send(ClientboundGamePacket::LightUpdate(ClientboundLightUpdate { x: pos.0, z: pos.1, light_data }));
+                send(LightUpdate { x: VarInt(pos.0), z: VarInt(pos.1), light: light_data }.into());
                 sent += 1;
             }
         }
         sent
     }
 
-    fn send_columns(&mut self, full: &[Pos], has_sky: bool, send: &mut impl FnMut(ClientboundGamePacket)) {
+    fn send_columns(&mut self, full: &[Pos], has_sky: bool, send: &mut impl FnMut(Outgoing)) {
         if full.is_empty() {
             return;
         }
-        send(ClientboundGamePacket::ChunkBatchStart(ClientboundChunkBatchStart));
+        send(Outgoing::chunk_batch_start());
         for &pos in full {
             let lit = self.lighter.light(&neighbourhood(&self.columns, pos), &self.props, has_sky);
             let biome_id = |i: u16| self.biome_ids.get(i as usize).copied().unwrap_or(self.plains);
             let held = self.columns.get_mut(&pos).unwrap();
             held.light = light::hashes(&lit);
             let packet = self.encoder.packet(&held.col, &held.entities, &lit, &self.props, has_sky, biome_id);
-            send(ClientboundGamePacket::LevelChunkWithLight(packet));
+            send(packet);
         }
-        send(ClientboundGamePacket::ChunkBatchFinished(ClientboundChunkBatchFinished { batch_size: full.len() as u32 }));
+        send(ChunkBatchFinished { batch_size: VarInt(full.len() as i32) }.into());
     }
-}
-
-fn block_entity(be: &JavaBlockEntity) -> ClientboundGamePacket {
-    let [x, y, z] = be.pos;
-    ClientboundGamePacket::BlockEntityData(azalea_protocol::packets::game::c_block_entity_data::ClientboundBlockEntityData {
-        pos: BlockPos::new(x, y, z),
-        block_entity_type: be.kind,
-        tag: Nbt::Some(BaseNbt::new("", be.tag.clone())),
-    })
 }
 
 fn neighbourhood(columns: &HashMap<Pos, Held>, pos: Pos) -> Neighbourhood<'_> {
@@ -231,6 +222,6 @@ fn around((x, z): Pos) -> impl Iterator<Item = Pos> {
     (-1..=1).flat_map(move |dz| (-1..=1).map(move |dx| (x + dx, z + dz)))
 }
 
-fn forget((x, z): Pos) -> ClientboundGamePacket {
-    ClientboundGamePacket::ForgetLevelChunk(ClientboundForgetLevelChunk { pos: ChunkPos::new(x, z) })
+fn forget((x, z): Pos) -> Outgoing {
+    ForgetLevelChunk { pos: ChunkPos { x, z } }.into()
 }

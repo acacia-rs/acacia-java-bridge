@@ -5,13 +5,14 @@ use acacia_anvil::{
     mapping::JavaState,
     section::{VOLUME, index},
 };
-use azalea_block::BlockState;
-use azalea_core::position::{BlockPos, ChunkSectionBlockPos, ChunkSectionPos};
-use azalea_protocol::packets::game::{
-    ClientboundGamePacket,
-    c_block_update::ClientboundBlockUpdate,
-    c_section_blocks_update::{BlockStateWithPosition, ClientboundSectionBlocksUpdate},
+use acacia_java_proto::{
+    VarInt,
+    actions::BlockPos,
+    server::play::chunks::blocks::{BlockChange, BlockUpdate, SectionBlocksUpdate},
+    types::{SectionBlockPos, SectionPos},
 };
+
+use crate::java::io::Outgoing;
 
 /// Past this many changed blocks a column resend is the smaller packet.
 const MAX_CHANGES: usize = 1024;
@@ -66,26 +67,24 @@ pub fn edits_as_changes(col: &JavaColumn, edits: &[([usize; 3], JavaState)]) -> 
 }
 
 /// One block update for a single change, one section update per section otherwise.
-pub fn packets(col: &JavaColumn, changes: &[Change]) -> Vec<ClientboundGamePacket> {
-    let state = |c: &Change| BlockState::try_from(c.state as u32).ok();
+pub fn packets(col: &JavaColumn, changes: &[Change]) -> Vec<Outgoing> {
     if let [only] = changes {
-        let Some(block_state) = state(only) else { return Vec::new() };
         let [x, y, z] = only.at.map(i32::from);
-        let pos = BlockPos::new(col.x * 16 + x, (col.min_section + only.section as i32) * 16 + y, col.z * 16 + z);
-        return vec![ClientboundGamePacket::BlockUpdate(ClientboundBlockUpdate { pos, block_state })];
+        let pos = BlockPos([col.x * 16 + x, (col.min_section + only.section as i32) * 16 + y, col.z * 16 + z]);
+        return vec![BlockUpdate { pos, state: VarInt(i32::from(only.state)) }.into()];
     }
     changes
         .chunk_by(|a, b| a.section == b.section)
         .map(|group| {
-            let section_pos = ChunkSectionPos::new(col.x, col.min_section + group[0].section as i32, col.z);
-            let states = group
+            let section = SectionPos { x: col.x, y: col.min_section + group[0].section as i32, z: col.z };
+            let changes = group
                 .iter()
-                .filter_map(|c| {
+                .map(|c| {
                     let [x, y, z] = c.at;
-                    Some(BlockStateWithPosition { pos: ChunkSectionBlockPos { x, y, z }, state: state(c)? })
+                    BlockChange { pos: SectionBlockPos { x, y, z }, state: u32::from(c.state) }
                 })
                 .collect();
-            ClientboundGamePacket::SectionBlocksUpdate(ClientboundSectionBlocksUpdate { section_pos, states })
+            SectionBlocksUpdate { section, changes }.into()
         })
         .collect()
 }

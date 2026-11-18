@@ -4,6 +4,7 @@
 
 mod blocks;
 mod generic;
+mod java_particle;
 mod particles;
 mod sounds;
 mod table;
@@ -18,9 +19,8 @@ use acacia_bot::{
         packets::{EntityEvent, LevelEvent, LevelEventGeneric, LevelSoundEvent, PlaySound, SpawnParticleEffect},
     },
 };
-use azalea_protocol::packets::game::ClientboundGamePacket;
 
-use crate::entities::EntitySync;
+use crate::{entities::EntitySync, java::io::Outgoing};
 use sounds::Miss;
 
 /// The Bedrock packets this module translates, for the bot's subscription.
@@ -37,7 +37,7 @@ pub struct Effects {
 }
 
 impl Effects {
-    pub fn translate(&mut self, packet: &RawPacket, bot: &Bot, entities: &EntitySync) -> Option<ClientboundGamePacket> {
+    pub fn translate(&mut self, packet: &RawPacket, bot: &Bot, entities: &EntitySync) -> Option<Outgoing> {
         let result = match packet.id {
             LevelSoundEvent::ID => {
                 let p: LevelSoundEvent = packet.decode().ok()?;

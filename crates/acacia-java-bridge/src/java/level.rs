@@ -2,11 +2,14 @@
 //! rebuilds this and resends it all; the tab list and movement outlive it.
 
 use acacia_bot::{Bot, proto::RawPacket};
-use azalea_protocol::packets::game::{
-    ClientboundGamePacket, ServerboundGamePacket,
-    c_game_event::{ClientboundGameEvent, EventType},
-    c_set_chunk_cache_center::ClientboundSetChunkCacheCenter,
+use acacia_java_proto::{
+    VarInt,
+    server::play::chunks::{
+        batch::SetChunkCacheCenter,
+        world::{GameEvent, game_event},
+    },
 };
+use azalea_protocol::packets::game::{ClientboundGamePacket, ServerboundGamePacket};
 
 use super::{dimension, io::Outgoing, recorded::Registries};
 use crate::{
@@ -43,9 +46,9 @@ impl LevelSync {
 
     /// With the packets that open the level: the wait for its chunks (unless `wait` is false, a test hook: see
     /// `LoadWatch::skip_wait`) and the chunk centre.
-    pub fn new(bot: &Bot, registries: &Registries, wait: bool) -> anyhow::Result<(Self, Vec<ClientboundGamePacket>)> {
+    pub fn new(bot: &Bot, registries: &Registries, wait: bool) -> anyhow::Result<(Self, Vec<Outgoing>)> {
         let center = chunk_of(bot);
-        let wait = wait.then(|| ClientboundGamePacket::GameEvent(ClientboundGameEvent { event: EventType::WaitForLevelChunks, param: 0.0 }));
+        let wait = wait.then(|| Outgoing::from(GameEvent { event: game_event::LEVEL_CHUNKS_LOAD_START, param: 0.0 }));
         let level = Self {
             center,
             time: TimeSync::new(&dimension::current(bot), registries)?,
@@ -105,22 +108,27 @@ impl LevelSync {
     }
 
     pub fn poll(&mut self, bot: &Bot, players: &PlayerListSync, status: &Tracker) -> Vec<Outgoing> {
-        let mut out: Vec<ClientboundGamePacket> = Vec::new();
+        let mut out: Vec<Outgoing> = Vec::new();
         if chunk_of(bot) != self.center {
             self.center = chunk_of(bot);
             out.push(center_packet(self.center));
         }
-        out.extend(self.time.poll(bot));
-        out.extend(self.entities.poll(bot, players));
-        out.extend(self.ride.poll(bot, &mut self.entities));
-        out.extend(self.inventory.poll(bot));
+        add(&mut out, self.time.poll(bot));
+        add(&mut out, self.entities.poll(bot, players));
+        add(&mut out, self.ride.poll(bot, &mut self.entities));
+        add(&mut out, self.inventory.poll(bot));
         out.extend(self.vitals.poll(bot));
         out.extend(self.status.poll(bot, status));
-        out.extend(self.entity_effects.poll(bot, &self.entities, status.marks()));
-        out.extend(self.combat.poll(bot, &self.entities));
-        out.extend(self.hud.poll(bot));
-        out.into_iter().map(Outgoing::from).chain(self.maps.poll(bot, status.map_details(), self.entities.shown_maps(bot))).collect()
+        add(&mut out, self.entity_effects.poll(bot, &self.entities, status.marks()));
+        add(&mut out, self.combat.poll(bot, &self.entities));
+        add(&mut out, self.hud.poll(bot));
+        out.extend(self.maps.poll(bot, status.map_details(), self.entities.shown_maps(bot)));
+        out
     }
+}
+
+fn add<P: Into<Outgoing>>(out: &mut Vec<Outgoing>, packets: impl IntoIterator<Item = P>) {
+    out.extend(packets.into_iter().map(Into::into));
 }
 
 fn chunk_of(bot: &Bot) -> (i32, i32) {
@@ -128,6 +136,6 @@ fn chunk_of(bot: &Bot) -> (i32, i32) {
     ((p.x.floor() as i32) >> 4, (p.z.floor() as i32) >> 4)
 }
 
-fn center_packet((x, z): (i32, i32)) -> ClientboundGamePacket {
-    ClientboundGamePacket::SetChunkCacheCenter(ClientboundSetChunkCacheCenter { x, z })
+fn center_packet((x, z): (i32, i32)) -> Outgoing {
+    SetChunkCacheCenter { x: VarInt(x), z: VarInt(z) }.into()
 }

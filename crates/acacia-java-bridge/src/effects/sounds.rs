@@ -8,15 +8,17 @@ use acacia_bot::{
     proto::packets::{EntityEvent, EntityEventEventId, LevelEvent, LevelSoundEvent, PlaySound},
     state::PLAYER_KIND,
 };
-use azalea_core::entity_id::MinecraftEntityId;
-use azalea_protocol::packets::game::{
-    ClientboundGamePacket,
-    c_sound::{ClientboundSound, SoundSource},
-    c_sound_entity::ClientboundSoundEntity,
+use acacia_java_proto::{
+    VarInt,
+    server::play::chunks::effects::{Sound, SoundEntity, SoundRef, SoundSource, sound_coord},
 };
-use azalea_registry::{Holder, builtin::SoundEvent};
+use azalea_core::entity_id::MinecraftEntityId;
+use azalea_registry::{Registry, builtin::SoundEvent};
 
-use crate::entities::{EntitySync, PLAYER_ID};
+use crate::{
+    entities::{EntitySync, PLAYER_ID},
+    java::io::Outgoing,
+};
 
 use super::{
     blocks,
@@ -36,17 +38,17 @@ const NOTE_INSTRUMENTS: [&str; 16] = [
 const BLOCK_EVENTS: [(&str, &str); 6] =
     [("breakblock", "break"), ("break", "break"), ("place", "place"), ("hit", "hit"), ("step", "step"), ("fall", "fall")];
 
-pub fn named(p: &PlaySound) -> Result<ClientboundGamePacket, Miss> {
+pub fn named(p: &PlaySound) -> Result<Outgoing, Miss> {
     let sound = *TABLES.named.get(p.name.as_str()).ok_or_else(|| format!("playsound {}", p.name))?;
     // coordinates come in eighths of a block, the unit Java's packet uses too
     let c = &p.coordinates;
     Ok(packet(sound, SoundSource::Master, [c.x, c.y, c.z], p.volume, p.pitch))
 }
 
-pub fn level_sound(bot: &Bot, entities: &EntitySync, p: &LevelSoundEvent) -> Result<ClientboundGamePacket, Miss> {
+pub fn level_sound(bot: &Bot, entities: &EntitySync, p: &LevelSoundEvent) -> Result<Outgoing, Miss> {
     let event = alias(norm(&p.sound_id));
     let kind = p.entity_type.trim_start_matches(':');
-    let at = [p.position.x, p.position.y, p.position.z].map(|v| (v * 8.0) as i32);
+    let at = [p.position.x, p.position.y, p.position.z].map(|v| sound_coord(f64::from(v)));
     let block = block_name(bot, p.extra_data).filter(|_| kind.is_empty() || kind == "minecraft:player");
     let volume = if event == "step" { STEP_VOLUME } else { 1.0 };
     if let (Some(block), Some((_, verb))) = (block, BLOCK_EVENTS.iter().find(|(e, _)| *e == event)) {
@@ -65,7 +67,7 @@ pub fn level_sound(bot: &Bot, entities: &EntitySync, p: &LevelSoundEvent) -> Res
 }
 
 /// The server sends no hurt sound; Bedrock clients play it on the hurt event, Java clients on nothing.
-pub fn hurt(bot: &Bot, entities: &EntitySync, p: &EntityEvent) -> Option<Result<ClientboundGamePacket, Miss>> {
+pub fn hurt(bot: &Bot, entities: &EntitySync, p: &EntityEvent) -> Option<Result<Outgoing, Miss>> {
     if p.event_id != EntityEventEventId::HurtAnimation {
         return None;
     }
@@ -98,13 +100,16 @@ fn java_entity(bot: &Bot, entities: &EntitySync, unique_id: i64) -> Option<Minec
     entities.java_id(runtime_id)
 }
 
-fn entity_packet(sound: SoundEvent, id: MinecraftEntityId, volume: f32, pitch: f32) -> ClientboundGamePacket {
-    let source = SoundSource::Neutral;
-    ClientboundGamePacket::SoundEntity(ClientboundSoundEntity { sound: Holder::Reference(sound), source, id, volume, pitch, seed: 0 })
+fn sound_ref(sound: SoundEvent) -> SoundRef {
+    SoundRef::Id(sound.to_u32() as i32)
+}
+
+fn entity_packet(sound: SoundEvent, id: MinecraftEntityId, volume: f32, pitch: f32) -> Outgoing {
+    SoundEntity { sound: sound_ref(sound), source: SoundSource::Neutral, entity: VarInt(id.0), volume, pitch, seed: 0 }.into()
 }
 
 /// A note block: the data is `instrument << 8 | note` and the note is 0 to 24 semitones.
-fn note(data: i32, at: [i32; 3]) -> ClientboundGamePacket {
+fn note(data: i32, at: [i32; 3]) -> Outgoing {
     let (instrument, note) = ((data >> 8) as usize, data & 0xFF);
     let name = NOTE_INSTRUMENTS.get(instrument).unwrap_or(&NOTE_INSTRUMENTS[0]);
     let sound = SoundEvent::from_str(&format!("block.note_block.{name}")).unwrap_or(SoundEvent::BlockNoteBlockHarp);
@@ -112,10 +117,10 @@ fn note(data: i32, at: [i32; 3]) -> ClientboundGamePacket {
 }
 
 /// A level event that is a sound by itself, at the event's position.
-pub fn level_event(p: &LevelEvent) -> Option<Result<ClientboundGamePacket, Miss>> {
+pub fn level_event(p: &LevelEvent) -> Option<Result<Outgoing, Miss>> {
     let name = format!("{:?}", p.event);
     let sound = *TABLES.lsound.get(name.as_str())?;
-    let at = [p.position.x, p.position.y, p.position.z].map(|v| (v * 8.0) as i32);
+    let at = [p.position.x, p.position.y, p.position.z].map(|v| sound_coord(f64::from(v)));
     Some(Ok(packet(sound, SoundSource::Blocks, at, 1.0, 1.0)))
 }
 
@@ -132,8 +137,8 @@ fn block_sound(block: &str, event: &str, verb: &str) -> Option<SoundEvent> {
         .or_else(|| SoundEvent::from_str(&format!("block.{}.{verb}", blocks::group(block))).ok())
 }
 
-fn packet(sound: SoundEvent, source: SoundSource, [x, y, z]: [i32; 3], volume: f32, pitch: f32) -> ClientboundGamePacket {
-    ClientboundGamePacket::Sound(ClientboundSound { sound: Holder::Reference(sound), source, x, y, z, volume, pitch, seed: 0 })
+fn packet(sound: SoundEvent, source: SoundSource, [x, y, z]: [i32; 3], volume: f32, pitch: f32) -> Outgoing {
+    Sound { sound: sound_ref(sound), source, x, y, z, volume, pitch, seed: 0 }.into()
 }
 
 /// The block a sound's data names: the server's id for it (a hash on BDS, so the i32 may be negative).

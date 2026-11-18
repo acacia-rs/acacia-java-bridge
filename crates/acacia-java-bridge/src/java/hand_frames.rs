@@ -1,35 +1,13 @@
-//! `PlayerInfoUpdate` and `PlayerPosition` written the way vanilla 26.3 reads them, because azalea's writers are
-//! wrong for options the bridge does not use today (docs/PROTOCOL_AUDIT.md, "Latent"): its `PlayerInfoUpdate`
-//! write skips `update_list_order` and `update_hat`, and `RelativeMovements` goes out least-significant byte first
-//! where vanilla's `Relative.SET_STREAM_CODEC` is a big-endian int.
+//! `PlayerInfoUpdate` written the way vanilla 26.3 reads it, because azalea's writer is wrong for options the bridge
+//! does not use today (docs/PROTOCOL_AUDIT.md, "Latent"): it skips `update_list_order` and `update_hat`.
+//! acacia-java-proto's `server::play::entities::player_info` covers this on the entities branch; not ported here.
 
 use std::io;
 
 use azalea_buf::{AzBuf, AzBufVar};
-use azalea_protocol::{
-    common::movements::RelativeMovements,
-    packets::game::{
-        c_player_info_update::{
-            ActionEnumSet, AddPlayerAction, ClientboundPlayerInfoUpdate, InitializeChatAction, PlayerInfoEntry, UpdateDisplayNameAction,
-        },
-        c_player_position::ClientboundPlayerPosition,
-    },
+use azalea_protocol::packets::game::c_player_info_update::{
+    ActionEnumSet, AddPlayerAction, ClientboundPlayerInfoUpdate, InitializeChatAction, PlayerInfoEntry, UpdateDisplayNameAction,
 };
-
-/// `Relative`'s constants in declaration order; the wire is an int with bit `ordinal` set for each member.
-pub fn relative_mask(r: &RelativeMovements) -> u32 {
-    let members = [r.x, r.y, r.z, r.y_rot, r.x_rot, r.delta_x, r.delta_y, r.delta_z, r.rotate_delta];
-    members.iter().enumerate().fold(0, |mask, (ordinal, &on)| mask | u32::from(on) << ordinal)
-}
-
-pub fn player_position_frame(id: u32, p: &ClientboundPlayerPosition) -> io::Result<Vec<u8>> {
-    let mut buf = Vec::new();
-    id.azalea_write_var(&mut buf)?;
-    p.id.azalea_write_var(&mut buf)?;
-    p.change.azalea_write(&mut buf)?;
-    buf.extend(relative_mask(&p.relative).to_be_bytes());
-    Ok(buf)
-}
 
 /// `Action` constants in declaration order: bit `ordinal` of the one-byte `EnumSet` (`writeFixedBitSet(8)`).
 fn action_byte(a: &ActionEnumSet) -> u8 {
@@ -92,9 +70,7 @@ mod tests {
     use std::io::Cursor;
 
     use azalea_auth::game_profile::GameProfile;
-    use azalea_core::{game_type::GameMode, position::Vec3};
-    use azalea_entity::LookDirection;
-    use azalea_protocol::common::movements::PositionMoveRotation;
+    use azalea_core::game_type::GameMode;
     use uuid::Uuid;
 
     use super::*;
@@ -179,45 +155,5 @@ mod tests {
         // azalea's own reader accepts the vanilla layout
         let back = ClientboundPlayerInfoUpdate::azalea_read(&mut Cursor::new(&mine[1..])).unwrap();
         assert_eq!((back.entries[0].list_order, back.entries[0].update_hat), (-2, true));
-    }
-
-    #[test]
-    fn relative_flags_are_a_big_endian_int_by_ordinal() {
-        let one = |f: fn(&mut RelativeMovements)| {
-            let mut r = RelativeMovements::default();
-            f(&mut r);
-            relative_mask(&r)
-        };
-        assert_eq!(one(|r| r.x = true), 1);
-        assert_eq!(one(|r| r.y_rot = true), 8);
-        assert_eq!(one(|r| r.delta_z = true), 128);
-        assert_eq!(one(|r| r.rotate_delta = true), 256);
-        assert_eq!(relative_mask(&RelativeMovements::all_relative()), 0x1FF);
-    }
-
-    #[test]
-    fn player_position_ends_in_the_big_endian_mask() {
-        let mut relative = RelativeMovements::default();
-        relative.x = true;
-        relative.rotate_delta = true;
-        let packet = ClientboundPlayerPosition {
-            id: 9,
-            change: PositionMoveRotation { pos: Vec3::new(1.0, 2.0, 3.0), delta: Vec3::ZERO, look_direction: LookDirection::new(90.0, -10.0) },
-            relative,
-        };
-        let frame = player_position_frame(ID, &packet).unwrap();
-        let mut change = Vec::new();
-        packet.change.azalea_write(&mut change).unwrap();
-        assert_eq!(change.len(), 6 * 8 + 2 * 4, "two Vec3 and two floats");
-        assert_eq!(frame[..2], [ID as u8, 9]);
-        assert_eq!(frame[2..], [&change[..], &[0, 0, 1, 1]].concat(), "then 0x101");
-        let mut azalea = Vec::new();
-        packet.azalea_write(&mut azalea).unwrap();
-        assert_eq!(azalea[azalea.len() - 4..], [1, 1, 0, 0], "azalea's own write is little-endian");
-    }
-
-    #[test]
-    fn all_absolute_is_zero_either_way() {
-        assert_eq!(relative_mask(&RelativeMovements::all_absolute()), 0);
     }
 }

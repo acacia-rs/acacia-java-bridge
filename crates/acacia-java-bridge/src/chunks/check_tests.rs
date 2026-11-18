@@ -7,17 +7,15 @@ use acacia_anvil::{
     props::{self, PropsTable},
     section::{Blocks, VOLUME},
 };
-use azalea_buf::AzBuf;
-
 use super::{
     check::{Reader, Rules, ceillog2, read_section, read_sections},
     check_packet::{CLIENT_HEIGHTMAPS, read_chunk},
     encode::Encoder,
 };
 
-const BIOMES: u32 = 65;
+pub(super) const BIOMES: u32 = 65;
 
-fn state(name: &str, props: &[(&str, &str)]) -> JavaState {
+pub(super) fn state(name: &str, props: &[(&str, &str)]) -> JavaState {
     mapping::java().state(name, props).unwrap_or_else(|| panic!("{name}"))
 }
 
@@ -25,12 +23,12 @@ fn rules() -> Rules {
     super::check::java_rules(Some(BIOMES))
 }
 
-fn column(sections: Vec<Blocks>, biomes: Vec<[u16; 64]>) -> JavaColumn {
+pub(super) fn column(sections: Vec<Blocks>, biomes: Vec<[u16; 64]>) -> JavaColumn {
     JavaColumn { x: -3, z: 7, min_section: -4, sections, biomes }
 }
 
 /// `n` distinct non-air states, cycled over the section.
-fn cycled(n: usize) -> Blocks {
+pub(super) fn cycled(n: usize) -> Blocks {
     let states: Vec<JavaState> = (1..=n as JavaState).collect();
     let mut full = Box::new([0; VOLUME]);
     for (i, s) in full.iter_mut().enumerate() {
@@ -133,7 +131,7 @@ fn empty_sections_are_single_values_with_zero_counts() {
     assert_eq!((sections[1].non_empty, sections[1].fluids), (4096, 4096));
 }
 
-fn light(sky: u8, block: u8) -> SectionLight {
+pub(super) fn light(sky: u8, block: u8) -> SectionLight {
     SectionLight { sky: Box::new([sky; 2048]), block: Box::new([block; 2048]) }
 }
 
@@ -164,9 +162,7 @@ fn a_whole_packet_reads_back_as_vanilla_lays_it_out() {
     let biomes = vec![[0; 64], std::array::from_fn(|i| (i % 5) as u16), [2; 64], [2; 64]];
     let col = column(sections, biomes);
     let lit = vec![light(0xFF, 0), light(0x11, 0x22), light(0, 0), light(0xFF, 0)];
-    let packet = Encoder::new(BIOMES as usize).packet(&col, &[], &lit, &table, true, |b| u32::from(b) + 1);
-    let mut bytes = Vec::new();
-    packet.azalea_write(&mut bytes).unwrap();
+    let bytes = Encoder::new(BIOMES as usize).body(&col, &[], &lit, &table, true, |b| u32::from(b) + 1);
     let chunk = read_chunk(&bytes, &rules()).unwrap();
 
     assert_eq!((chunk.x, chunk.z), (-3, 7));

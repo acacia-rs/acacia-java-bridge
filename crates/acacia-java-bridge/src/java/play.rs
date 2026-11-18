@@ -43,12 +43,12 @@ pub async fn play(conn: GameConn, profile: GameProfile, mut bot: Bot, registries
     let (mut inbox, outbox, writing) = io::split(conn);
     let send = |packet: Outgoing| outbox.send(packet).map_err(|_| anyhow!("the Java connection closed"));
     let mut status = Tracker::new(&bot);
-    send(Outgoing::Frame(login(&bot, registries, &status)?.frame()?))?;
+    send(login(&bot, registries, &status)?.into())?;
     let mut movement = MovementSync::new();
     send(movement.teleport(&bot).into())?;
     let (mut level, opening) = LevelSync::new(&bot, registries, true)?;
     for packet in opening {
-        send(packet.into())?;
+        send(packet)?;
     }
 
     if let Some(frame) = commands.as_ref().and_then(commands::frame) {
@@ -186,7 +186,8 @@ pub async fn play(conn: GameConn, profile: GameProfile, mut bot: Bot, registries
                 // nothing for the bot's new dimension goes out before its Respawn
                 if !dimension::pending(&bot, level_dimension) {
                     level.steer(&mut bot);
-                    let out = movement.poll(&bot).into_iter().chain(players.poll(&bot)).map(Outgoing::from);
+                    let moved = movement.poll(&bot).into_iter().map(Outgoing::from);
+                    let out = moved.chain(players.poll(&bot).into_iter().map(Outgoing::from));
                     for packet in out.chain(level.poll(&bot, &players, &status)) {
                         send(packet)?;
                     }

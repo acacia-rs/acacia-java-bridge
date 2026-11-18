@@ -14,11 +14,13 @@ use acacia_bot::{
         packets::{MobEffect, SetSpawnPosition, SetSpawnPositionSpawnType, UpdateAttributes},
     },
 };
+use acacia_java_proto::{
+    actions::BlockPos as WireBlockPos, server::play::chunks::world::SetDefaultSpawnPosition, types::GlobalPos as WireGlobalPos,
+};
 use azalea_core::position::{BlockPos, GlobalPos};
-use azalea_protocol::packets::game::{ClientboundGamePacket, c_set_default_spawn_position::ClientboundSetDefaultSpawnPosition};
 use azalea_registry::identifier::Identifier;
 
-use crate::maps::{self, Details};
+use crate::{java::io::Outgoing, maps::{self, Details}};
 pub use self::entity_effects::EntityEffects;
 use self::{attributes::AttributeSync, effects::EffectSync, marks::Marks};
 
@@ -107,9 +109,10 @@ pub struct StatusSync {
 }
 
 impl StatusSync {
-    pub fn poll(&mut self, bot: &Bot, tracker: &Tracker) -> Vec<ClientboundGamePacket> {
-        let mut out = self.effects.poll(bot.state().player.runtime_entity_id, bot.state().player.effects.iter(), tracker.marks());
-        out.extend(self.attributes.poll(bot, tracker.absorption));
+    pub fn poll(&mut self, bot: &Bot, tracker: &Tracker) -> Vec<Outgoing> {
+        let effects = self.effects.poll(bot.state().player.runtime_entity_id, bot.state().player.effects.iter(), tracker.marks());
+        let mut out: Vec<Outgoing> = effects.into_iter().map(Outgoing::from).collect();
+        out.extend(self.attributes.poll(bot, tracker.absorption).into_iter().map(Outgoing::from));
         if let Some(pos) = tracker.world_spawn.filter(|p| self.spawn != Some(*p)) {
             self.spawn = Some(pos);
             out.push(spawn_packet(pos));
@@ -123,7 +126,7 @@ fn dimension_id(bot: &Bot) -> Identifier {
 }
 
 /// Bedrock's compass only points in the overworld, which is also where Java's does: the position is named there.
-fn spawn_packet(pos: BlockPos) -> ClientboundGamePacket {
-    let global_pos = GlobalPos { dimension: Identifier::new("minecraft:overworld"), pos };
-    ClientboundGamePacket::SetDefaultSpawnPosition(ClientboundSetDefaultSpawnPosition { global_pos, yaw: 0.0, pitch: 0.0 })
+fn spawn_packet(pos: BlockPos) -> Outgoing {
+    let pos = WireBlockPos([pos.x, pos.y, pos.z]);
+    SetDefaultSpawnPosition { pos: WireGlobalPos { dimension: "minecraft:overworld".into(), pos }, yaw: 0.0, pitch: 0.0 }.into()
 }

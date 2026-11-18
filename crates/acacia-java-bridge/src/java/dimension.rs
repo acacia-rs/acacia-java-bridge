@@ -4,7 +4,7 @@
 use acacia_anvil::dimension::{JavaDimension, java_dimension};
 use acacia_bot::Bot;
 use acacia_world::Dimension;
-use azalea_registry::{DataRegistry, data::DimensionKind, identifier::Identifier};
+use azalea_registry::identifier::Identifier;
 
 use super::recorded::Registries;
 
@@ -32,8 +32,9 @@ pub fn identifier(dim: &JavaDimension) -> Identifier {
     Identifier::new(format!("minecraft:{}", dim.name))
 }
 
-pub fn kind(dim: &JavaDimension, registries: &Registries) -> anyhow::Result<DimensionKind> {
-    Ok(DimensionKind::new_raw(registries.id("minecraft:dimension_type", &format!("minecraft:{}", dim.name))?))
+/// The dimension type's registry id from the configuration sync.
+pub fn kind(dim: &JavaDimension, registries: &Registries) -> anyhow::Result<u32> {
+    registries.id("minecraft:dimension_type", &format!("minecraft:{}", dim.name))
 }
 
 pub fn sea_level(dim: &JavaDimension) -> i32 {

@@ -19,15 +19,15 @@ Method and sources:
 
 | Packet | Verdict | Evidence | Fix |
 |---|---|---|---|
-| ForgetLevelChunk | wrong bytes for negative x | vanilla `ChunkPos.pack` = `x & 0xFFFFFFFF \| z << 32`; azalea's `u64::from(ChunkPos)` is `(x as u64) \| (z as u64) << 32`, which sign-extends x and overwrites z with ones | `packets::forget_level_chunk_frame`, via `Outgoing::from`; unit test; probe flags a forget of a never-sent chunk |
-| LevelParticles options | wrong or missing for 9 kinds | vanilla options: `dragon_breath` float; `effect`, `instant_effect` int ARGB + float; `flash`, `tinted_leaves`, `entity_effect` int ARGB; `dust_pillar`, `block_crumble` block state VarInt; `trail` Vec3 + int + VarInt; `item` is `ItemStackTemplate` (item, count, patch; a stack is count, item, patch). azalea's variants for the first eight are unit, so the client reads the next packet bytes as options; its item default writes an empty stack | `particles::ParticleOptions` (also makes the unset defaults visible: opaque ARGB, dust scale 1, red dust); unit tests. The bridge's tables send all nine (`breaking_item_icon`, `dragon_breath_lingering`, `evoker_spell`, `mobspell_emitter`, `splash_spell_emitter`, `smash_ground_particle`, `biome_tinted_leaves_particle`, `creakingcrumble`, `geyseropt:flash`) |
+| ForgetLevelChunk | wrong bytes for negative x | vanilla `ChunkPos.pack` = `x & 0xFFFFFFFF \| z << 32`; azalea's `u64::from(ChunkPos)` is `(x as u64) \| (z as u64) << 32`, which sign-extends x and overwrites z with ones | acacia-java-proto's `ForgetLevelChunk` (`java/ported.rs`); `ported_tests_hand`; probe flags a forget of a never-sent chunk |
+| LevelParticles options | wrong or missing for 9 kinds | vanilla options: `dragon_breath` float; `effect`, `instant_effect` int ARGB + float; `flash`, `tinted_leaves`, `entity_effect` int ARGB; `dust_pillar`, `block_crumble` block state VarInt; `trail` Vec3 + int + VarInt; `item` is `ItemStackTemplate` (item, count, patch; a stack is count, item, patch). azalea's variants for the first eight are unit, so the client reads the next packet bytes as options; its item default writes an empty stack | `effects/java_particle.rs` onto acacia's `Options` (also makes the unset defaults visible: opaque ARGB, dust scale 1, red dust); unit tests. The bridge's tables send all nine (`breaking_item_icon`, `dragon_breath_lingering`, `evoker_spell`, `mobspell_emitter`, `splash_spell_emitter`, `smash_ground_particle`, `biome_tinted_leaves_particle`, `creakingcrumble`, `geyseropt:flash`) |
 | PlayerAction (serverbound) | action enum off by one from wire value 1 | vanilla: START_DESTROY_BLOCK 0, CHANGE_DESTROY_DIRECTION 1, ABORT 2, STOP 3, DROP_ALL 4, DROP 5, RELEASE 6, SWAP 7, STAB 8; azalea has no CHANGE_DESTROY_DIRECTION or STAB. A real abort decoded as `StopDestroyBlock`, so the bridge never saw it; `CHANGE_DESTROY_DIRECTION` decoded as an abort | `serverbound::keep` rewrites the action before azalea decodes it and drops the two azalea cannot represent (reader task in `java/io.rs`); unit test decodes all nine |
-| Login, Respawn | previous game mode VarInt, not i8 | found 2026-11-03 | `packets::Login`, `Respawn` |
-| LevelParticles layout | particle first, three max speeds, VarInt count, randomization | found 2026-11-04 | `particles::level_particles_frame` |
+| Login, Respawn | previous game mode VarInt, not i8 | found 2026-11-03 | acacia's `Login`, `Respawn` |
+| LevelParticles layout | particle first, three max speeds, VarInt count, randomization | found 2026-11-04 | acacia's `LevelParticles` |
 | Chunk section, second short | wrote 0; vanilla's `LevelChunkSection.write` writes `fluidCount`, the number of states with a non-empty fluid state (water, lava, waterlogged, kelp, seagrass, bubble columns), not a ticking count | javap of `LevelChunkSection.read/write/recalcBlockCounts` and `BlockCounter` | `chunks/encode.rs` counts `props::FLUID` states; `check_tests` compares both counts with the contents |
 | Heightmaps | sent OCEAN_FLOOR (`Usage.LIVE_WORLD`); `ClientboundLevelChunkPacketData` filters on `sendToClient`, so vanilla sends WORLD_SURFACE, MOTION_BLOCKING and MOTION_BLOCKING_NO_LEAVES only | javap of `Heightmap$Types` and the packet data constructor | `chunks/heightmap.rs` sends the three; test pins the wire ids 1, 4, 5 |
 | PlayerInfoUpdate (latent) | azalea's write skips `update_list_order` and `update_hat`, shifting every later entry | javap of `Action` lambdas (eight writers in order) | `java/hand_frames.rs`, routed from `Outgoing::from`; byte-level test of all eight actions |
-| RelativeMovements (latent) | azalea writes the bitset least-significant byte first; `Relative.SET_STREAM_CODEC` is a big-endian int, bit = ordinal | javap of `Relative` | `hand_frames::player_position_frame`; tests for bit positions and byte order |
+| RelativeMovements (latent) | azalea writes the bitset least-significant byte first; `Relative.SET_STREAM_CODEC` is a big-endian int, bit = ordinal | javap of `Relative` | acacia's `PlayerPosition` (`relatives: i32`); `ported_tests_hand` pins the bytes |
 | Serverbound chat (robustness) | azalea decodes signed chat strictly (fixed 256-byte signatures, `Vec` of signatures, 3-byte bitset); a drift ends the session at the reader | javap of `ServerboundChatCommandSignedPacket`, `ServerboundChatPacket`, `ArgumentSignatures`, `LastSeenMessages$Update`, `MessageSignature`, `RemoteChatSession$Data` | `java/signed_chat.rs` parses the vanilla layout by hand and hands azalea the plain command or message; bad frames are dropped, never fatal |
 | Lore component | no cap; `ItemLore.STREAM_CODEC` is `list(256)`, so a longer lore fails the client's decode | javap of `ItemLore` | `items/components.rs` stops at 256 lines |
 | Form custom payload | no size guard; the client's `DiscardedPayload.codec(id, 1048576)` rejects a longer body | javap of `ClientboundCustomPayloadPacket` | `forms::payload` sends a close instead of an oversize form |
@@ -37,6 +37,20 @@ Method and sources:
 Latent, not reachable from the bridge today:
 
 - `SoundSource` lacks vanilla's `UI` (10); `Animate` has a `Hurt` (1) vanilla no longer has. Neither is sent.
+
+## acacia-java-proto gaps (rev e6b7e4a)
+
+The chunk, block and world packets are acacia's (`java/ported.rs`); outputs were byte-identical to the previous
+writers on every case tried (whole chunk packets with palettes of every width, light, heightmaps, all 26.3 particle kinds).
+Open items, to fix in acacia:
+
+- `Tag` writes strings as plain UTF-8; vanilla's `StringTag` uses `DataOutput.writeUTF` (javap), modified UTF-8, which
+  differs for NUL and supplementary characters (a sign with an emoji would fail the client's decode). simdnbt is right.
+  `chunks/nbt_packets.rs` therefore writes the two NBT-carrying packets (`level_chunk_with_light`, `block_entity_data`)
+  with simdnbt around acacia's own writers; `BlockEntity`/`BlockEntityData` are unused until `Tag` is fixed.
+- No codec for `ChunksBiomes` (id only); the bridge does not send it. No inbound `ChunkBatchReceived` use either.
+- `Widths::BLOCK_STATES_26_3` is a constant 16; the bridge asserts 35723 states in a test.
+- `BlockEntity` writes an empty tag as TAG_End; azalea wrote an empty compound. Same decode, not hit by the bridge.
 
 ## Clientbound packets the bridge sends (play)
 

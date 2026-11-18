@@ -6,16 +6,14 @@ use acacia_bot::{
     Bot,
     proto::{Packet, RawPacket, packets::SetEntityMotion},
 };
+use acacia_java_proto::{VarInt, server::play::chunks::world::{PlayerPosition, PositionMoveRotation}};
 use azalea_core::position::Vec3;
 use azalea_entity::LookDirection;
-use azalea_protocol::{
-    common::movements::{PositionMoveRotation, RelativeMovements},
-    packets::{
-        ProtocolPacket,
-        game::{
-            ClientboundGamePacket, ServerboundGamePacket, c_player_position::ClientboundPlayerPosition,
-            c_set_entity_motion::ClientboundSetEntityMotion, s_player_command::Action,
-        },
+use azalea_protocol::packets::{
+    ProtocolPacket,
+    game::{
+        ClientboundGamePacket, ServerboundGamePacket, c_set_entity_motion::ClientboundSetEntityMotion,
+        s_player_command::Action,
     },
 };
 
@@ -38,17 +36,28 @@ impl MovementSync {
     }
 
     /// Puts the client where acacia has the player, facing its way.
-    pub fn teleport(&mut self, bot: &Bot) -> ClientboundGamePacket {
+    pub fn teleport(&mut self, bot: &Bot) -> PlayerPosition {
         let me = &bot.state().player;
         let id = self.next_teleport;
         self.next_teleport += 1;
         self.awaiting = Some(id);
-        ClientboundGamePacket::PlayerPosition(ClientboundPlayerPosition {
-            id,
-            // a client teleported at rest in the air starts its fall or glide over and lags acacia from then on
-            change: PositionMoveRotation { pos: simulated(bot), delta: if airborne(bot) { self.drift.velocity() } else { Vec3::ZERO }, look_direction: LookDirection::new(me.yaw, me.pitch) },
-            relative: RelativeMovements::all_absolute(),
-        })
+        let (pos, look) = (simulated(bot), LookDirection::new(me.yaw, me.pitch));
+        // a client teleported at rest in the air starts its fall or glide over and lags acacia from then on
+        let delta = if airborne(bot) { self.drift.velocity() } else { Vec3::ZERO };
+        PlayerPosition {
+            id: VarInt(id as i32),
+            change: PositionMoveRotation {
+                x: pos.x,
+                y: pos.y,
+                z: pos.z,
+                delta_x: delta.x,
+                delta_y: delta.y,
+                delta_z: delta.z,
+                y_rot: look.y_rot(),
+                x_rot: look.x_rot(),
+            },
+            relatives: 0,
+        }
     }
 
     pub fn inbound(&mut self, packet: &ServerboundGamePacket, bot: &mut Bot) {
@@ -96,7 +105,7 @@ impl MovementSync {
 
     /// A correction when the client has wandered off acacia's simulation. Nothing while seated: the vehicle's
     /// position is `ride`'s to compare, and the player's own is not sent.
-    pub fn poll(&mut self, bot: &Bot) -> Option<ClientboundGamePacket> {
+    pub fn poll(&mut self, bot: &Bot) -> Option<PlayerPosition> {
         let simulated = simulated(bot);
         self.drift.simulated(simulated);
         if bot.vehicle().is_some() {

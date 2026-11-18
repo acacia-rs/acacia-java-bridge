@@ -13,6 +13,7 @@ mod encode;
 mod feed;
 mod heightmap;
 mod light;
+mod nbt_packets;
 mod skull;
 mod watch;
 mod worker;
