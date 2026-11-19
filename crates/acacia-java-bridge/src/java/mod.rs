@@ -10,9 +10,12 @@ mod level;
 mod loadwatch;
 mod login;
 mod play;
+pub mod play_in;
 pub mod ported;
 #[cfg(test)]
 mod ported_entity_tests;
+#[cfg(test)]
+mod ported_play_tests;
 #[cfg(test)]
 mod ported_player_tests;
 #[cfg(test)]
@@ -22,7 +25,6 @@ mod ported_tests_hand;
 pub mod recorded;
 mod restart;
 mod serverbound;
-mod signed_chat;
 
 use acacia_bot::Bot;
 use anyhow::Context;

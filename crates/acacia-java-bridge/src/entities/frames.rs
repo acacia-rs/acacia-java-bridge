@@ -9,10 +9,9 @@ use acacia_bot::{Bot, state::ItemStack as BedrockStack};
 use acacia_java_proto::server::play::entities::data::{DataItem, DataValue};
 use acacia_nbt::{Nbt, Value};
 use azalea_core::{direction::Direction, position::Vec3};
-use azalea_inventory::{ItemStack, ItemStackData};
 
 use super::packets;
-use crate::items;
+use crate::items::{self, Stack};
 
 const DIRECTION: u8 = 8;
 const ITEM: u8 = 9;
@@ -25,7 +24,7 @@ pub struct Frame {
     pub position: Vec3,
     pub direction: Direction,
     pub glow: bool,
-    pub item: ItemStack,
+    pub item: Option<Stack>,
     pub rotation: i32,
     /// The Bedrock map the item shows, for the map pictures the client needs.
     pub map: Option<i64>,
@@ -36,7 +35,7 @@ impl Frame {
     pub fn data(&self) -> Vec<DataItem> {
         vec![
             DataItem::new(DIRECTION, DataValue::Direction(packets::direction(self.direction))),
-            DataItem::new(ITEM, DataValue::ItemStack(packets::stack(&self.item))),
+            DataItem::new(ITEM, DataValue::ItemStack(self.item.clone())),
             DataItem::new(ROTATION, DataValue::Int(self.rotation)),
         ]
     }
@@ -55,7 +54,7 @@ pub fn scan(bot: &Bot) -> BTreeMap<[i32; 3], Frame> {
             continue;
         }
         let Some(direction) = facing(state.properties) else { continue };
-        let (item, map) = nbt.value.get("Item").and_then(convert).map_or((ItemStack::Empty, None), |(i, m)| (i, m));
+        let (item, map) = nbt.value.get("Item").and_then(convert).map_or((None, None), |(i, m)| (Some(i), m));
         let frame = Frame {
             position: Vec3 { x: f64::from(pos[0]) + 0.5, y: f64::from(pos[1]) + 0.5, z: f64::from(pos[2]) + 0.5 },
             direction,
@@ -94,7 +93,7 @@ fn rotation(value: Option<&Value>) -> i32 {
 }
 
 /// A save-format stack (`Name`, `Count`, `Damage`, `tag`) as Java's stack, and the Bedrock map it shows.
-fn convert(item: &Value) -> Option<(ItemStack, Option<i64>)> {
+fn convert(item: &Value) -> Option<(Stack, Option<i64>)> {
     let Some(Value::String(name)) = item.get("Name") else { return None };
     let count = match item.get("Count") {
         Some(Value::Byte(c)) => i32::from(*c).max(1),
@@ -114,13 +113,13 @@ fn convert(item: &Value) -> Option<(ItemStack, Option<i64>)> {
     };
     let bedrock = BedrockStack { network_id: 1, count: count as u16, metadata, custom_name, nbt, ..Default::default() };
     let kind = items::java(name, metadata)?;
-    let java = items::components::apply(ItemStack::Present(ItemStackData::new(kind, count)), &bedrock);
+    let java = items::components::apply(kind, count, &bedrock);
     Some((java, bedrock.map_id()))
 }
 
 #[cfg(test)]
 mod tests {
-    use azalea_registry::builtin::ItemKind;
+    use azalea_registry::{Registry, builtin::ItemKind};
 
     use super::*;
 
@@ -150,7 +149,7 @@ mod tests {
     fn a_saved_stack_becomes_a_java_stack() {
         let item = compound(vec![("Name", Value::String("minecraft:diamond".into())), ("Count", Value::Byte(1)), ("Damage", Value::Short(0))]);
         let (java, map) = convert(&item).expect("diamond maps");
-        assert_eq!((java.kind(), map), (ItemKind::Diamond, None));
+        assert_eq!((java.item, map), (ItemKind::Diamond.to_u32() as i32, None));
         assert!(convert(&compound(vec![("Name", Value::String("".into()))])).is_none());
     }
 
@@ -159,6 +158,6 @@ mod tests {
         let tag = compound(vec![("map_uuid", Value::Long(-4_294_967_295))]);
         let item = compound(vec![("Name", Value::String("minecraft:filled_map".into())), ("Count", Value::Byte(1)), ("tag", tag)]);
         let (java, map) = convert(&item).expect("filled map maps");
-        assert_eq!((java.kind(), map), (ItemKind::FilledMap, Some(-4_294_967_295)));
+        assert_eq!((java.item, map), (ItemKind::FilledMap.to_u32() as i32, Some(-4_294_967_295)));
     }
 }

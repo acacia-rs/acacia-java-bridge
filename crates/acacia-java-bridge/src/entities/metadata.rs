@@ -13,10 +13,9 @@ use acacia_java_proto::{
     },
     text::Component,
 };
-use azalea_inventory::{ItemStack, ItemStackData};
 
-use super::{PLAYER_ID, armor_stand, packets, variants::Variants, villagers};
-use crate::items;
+use super::{PLAYER_ID, armor_stand, variants::Variants, villagers};
+use crate::items::{self, Stack};
 
 const FLAGS: u8 = 0;
 const CUSTOM_NAME: u8 = 2;
@@ -66,7 +65,7 @@ pub fn of(e: &Entity, bot: &Bot, variants: &Variants) -> Vec<DataItem> {
     if e.is_player() {
         out.push(DataItem::new(PLAYER_SKIN_PARTS, DataValue::Byte(ALL_SKIN_PARTS)));
     } else if e.kind == acacia_bot::state::ITEM_KIND {
-        out.push(DataItem::new(ITEM, DataValue::ItemStack(e.item.as_ref().and_then(|s| packets::stack(&stack(bot, s))))));
+        out.push(DataItem::new(ITEM, DataValue::ItemStack(e.item.as_ref().and_then(|s| stack(bot, s)))));
     } else {
         out.extend(mob(name, e, bot, flags, variants));
     }
@@ -153,10 +152,7 @@ fn pose(e: &Entity, f: Flag) -> Option<Pose> {
     }
 }
 
-pub(super) fn stack(bot: &Bot, s: &acacia_bot::state::ItemStack) -> ItemStack {
+pub(super) fn stack(bot: &Bot, s: &acacia_bot::state::ItemStack) -> Option<Stack> {
     let name = bot.state().items.name(s.network_id).unwrap_or("?");
-    match items::java(name, s.metadata) {
-        Some(kind) if !s.is_empty() => items::components::apply(ItemStack::Present(ItemStackData::new(kind, s.count.into())), s),
-        _ => ItemStack::Empty,
-    }
+    items::java(name, s.metadata).filter(|_| !s.is_empty()).map(|kind| items::components::apply(kind, s.count.into(), s))
 }

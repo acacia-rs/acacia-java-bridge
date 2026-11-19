@@ -2,19 +2,20 @@
 //! `writable_book_content` and `written_book_content`.
 
 use acacia_bot::{proto::nbt::Value, state::ItemStack as BedrockStack};
-use azalea_chat::FormattedText;
-use azalea_core::filterable::Filterable;
-use azalea_inventory::{
-    ItemStack,
-    components::{WritableBookContent, WrittenBookContent},
+use acacia_java_proto::{
+    item::typed::{WritableBook, WrittenBook},
+    types::Filterable,
 };
 use azalea_registry::builtin::ItemKind;
+
+use super::Stack;
+use crate::text;
 
 fn filterable<T>(raw: T) -> Filterable<T> {
     Filterable { raw, filtered: None }
 }
 
-fn text(v: &Value, key: &str) -> Option<String> {
+fn string(v: &Value, key: &str) -> Option<String> {
     match v.get(key)? {
         Value::String(s) => Some(s.to_string()),
         _ => None,
@@ -24,37 +25,36 @@ fn text(v: &Value, key: &str) -> Option<String> {
 /// The text of each page.
 pub fn pages(bedrock: &BedrockStack) -> Vec<String> {
     match bedrock.nbt.as_ref().and_then(|n| n.value.get("pages")) {
-        Some(Value::List(list)) => list.items.iter().map(|page| text(page, "text").unwrap_or_default()).collect(),
+        Some(Value::List(list)) => list.items.iter().map(|page| string(page, "text").unwrap_or_default()).collect(),
         _ => Vec::new(),
     }
 }
 
-/// `stack` with the book contents its Bedrock item carries; other items pass through.
-pub fn apply(stack: ItemStack, bedrock: &BedrockStack) -> ItemStack {
-    match stack.kind() {
-        ItemKind::WritableBook => stack.with_component(WritableBookContent { pages: pages(bedrock).into_iter().map(filterable).collect() }),
+/// Gives `stack` (a `kind`) the book contents its Bedrock item carries; other items are left alone.
+pub fn apply(stack: &mut Stack, kind: ItemKind, bedrock: &BedrockStack) {
+    match kind {
+        ItemKind::WritableBook => stack.components.set(&WritableBook(pages(bedrock).into_iter().map(filterable).collect())),
         ItemKind::WrittenBook => {
             let nbt = bedrock.nbt.as_ref().map(|n| &n.value);
             let generation = match nbt.and_then(|v| v.get("generation")) {
                 Some(Value::Int(g)) => *g,
                 _ => 0,
             };
-            stack.with_component(WrittenBookContent {
-                title: filterable(nbt.and_then(|v| text(v, "title")).unwrap_or_default()),
-                author: nbt.and_then(|v| text(v, "author")).unwrap_or_default(),
+            stack.components.set(&WrittenBook {
+                title: filterable(nbt.and_then(|v| string(v, "title")).unwrap_or_default()),
+                author: nbt.and_then(|v| string(v, "author")).unwrap_or_default(),
                 generation,
-                pages: pages(bedrock).iter().map(|p| filterable(FormattedText::from(p.as_str()))).collect(),
+                pages: pages(bedrock).iter().map(|p| filterable(text::legacy(p))).collect(),
                 resolved: true,
-            })
+            });
         }
-        _ => stack,
+        _ => {}
     }
 }
 
 #[cfg(test)]
 mod tests {
     use acacia_bot::proto::nbt::{List, Nbt};
-    use azalea_inventory::ItemStackData;
 
     use super::*;
 
@@ -67,12 +67,17 @@ mod tests {
         Value::Compound(vec![("photoname".into(), Value::String("".into())), ("text".into(), Value::String(s.into()))])
     }
 
+    fn with(kind: ItemKind, bedrock: &BedrockStack) -> Stack {
+        let mut stack = crate::items::stack(kind, 1);
+        apply(&mut stack, kind, bedrock);
+        stack
+    }
+
     #[test]
     fn a_book_and_quill_carries_its_pages() {
         let stack = book(vec![("pages", Value::List(List { tag: 10, items: vec![page("one"), page("two")] }))]);
-        let java = apply(ItemStack::Present(ItemStackData::new(ItemKind::WritableBook, 1)), &stack);
-        let content = java.get_component::<WritableBookContent>().unwrap();
-        let raw: Vec<_> = content.pages.iter().map(|p| p.raw.as_str()).collect();
+        let content = with(ItemKind::WritableBook, &stack).components.get::<WritableBook>().unwrap().unwrap();
+        let raw: Vec<_> = content.0.iter().map(|p| p.raw.as_str()).collect();
         assert_eq!(raw, ["one", "two"]);
     }
 
@@ -83,8 +88,7 @@ mod tests {
             ("title", Value::String("Saga".into())),
             ("author", Value::String("Me".into())),
         ]);
-        let java = apply(ItemStack::Present(ItemStackData::new(ItemKind::WrittenBook, 1)), &stack);
-        let content = java.get_component::<WrittenBookContent>().unwrap();
+        let content = with(ItemKind::WrittenBook, &stack).components.get::<WrittenBook>().unwrap().unwrap();
         assert_eq!((content.title.raw.as_str(), content.author.as_str(), content.pages.len()), ("Saga", "Me", 1));
     }
 }

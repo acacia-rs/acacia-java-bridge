@@ -2,8 +2,8 @@
 
 use std::{collections::HashMap, str::FromStr, sync::LazyLock};
 
-use azalea_inventory::components::PotionContents;
-use azalea_registry::builtin::Potion;
+use acacia_java_proto::item::typed::PotionContents;
+use azalea_registry::{Registry, builtin::Potion};
 
 /// Bedrock potion type → Java potion name. Bedrock's "decay" (36) and the unobtainable 2 and 47+ have no Java potion.
 const TYPES: [(u32, &str); 44] = [
@@ -25,7 +25,7 @@ static POTIONS: LazyLock<HashMap<u32, Potion>> = LazyLock::new(|| {
 });
 
 pub fn contents(bedrock_type: u32) -> Option<PotionContents> {
-    Some(PotionContents { potion: Some(*POTIONS.get(&bedrock_type)?), ..PotionContents::new() })
+    Some(PotionContents { potion: Some(POTIONS.get(&bedrock_type)?.to_u32() as i32), ..PotionContents::default() })
 }
 
 /// A Bedrock arrow's aux value is its potion type plus one (BDS 1.26: arrow 6 is night vision, 15 swiftness); 0 is a
@@ -45,16 +45,28 @@ mod tests {
     }
 
     #[test]
+    fn azalea_and_acacia_number_the_potions_alike() {
+        for &(_, name) in TYPES.iter().chain([&INFESTED]) {
+            let azalea = Potion::from_str(&format!("minecraft:{name}")).unwrap().to_u32() as i32;
+            assert_eq!(acacia_java_proto::registry::POTION.id_lenient(name), Some(azalea), "{name}");
+        }
+    }
+
+    fn id(potion: Potion) -> Option<i32> {
+        Some(potion.to_u32() as i32)
+    }
+
+    #[test]
     fn arrows_carry_their_potion_plus_one() {
-        assert_eq!(arrow(6).unwrap().potion, Some(Potion::NightVision));
-        assert_eq!(arrow(15).unwrap().potion, Some(Potion::Swiftness));
+        assert_eq!(arrow(6).unwrap().potion, id(Potion::NightVision));
+        assert_eq!(arrow(15).unwrap().potion, id(Potion::Swiftness));
         assert!(arrow(0).is_none());
     }
 
     #[test]
     fn awkward_and_long_night_vision() {
-        assert_eq!(contents(4).unwrap().potion, Some(Potion::Awkward));
-        assert_eq!(contents(6).unwrap().potion, Some(Potion::LongNightVision));
+        assert_eq!(contents(4).unwrap().potion, id(Potion::Awkward));
+        assert_eq!(contents(6).unwrap().potion, id(Potion::LongNightVision));
         assert!(contents(36).is_none());
     }
 }

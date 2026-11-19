@@ -9,7 +9,7 @@ use acacia_java_proto::{
         world::{GameEvent, game_event},
     },
 };
-use azalea_protocol::packets::game::{ClientboundGamePacket, ServerboundGamePacket};
+use azalea_protocol::packets::game::ServerboundGamePacket;
 
 use super::{dimension, entity_in::EntityIn, io::Outgoing, recorded::Registries};
 use crate::{
@@ -98,7 +98,7 @@ impl LevelSync {
         self.inventory.observe(packet);
     }
 
-    pub fn title(&mut self, packet: &RawPacket) -> Vec<ClientboundGamePacket> {
+    pub fn title(&mut self, packet: &RawPacket) -> Vec<Outgoing> {
         self.hud.title(packet)
     }
 

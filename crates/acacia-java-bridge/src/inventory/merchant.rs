@@ -12,13 +12,10 @@ use acacia_bot::{
     },
     state::ItemStack as BedrockStack,
 };
-use azalea_chat::{FormattedText, translatable_component::TranslatableComponent};
-use azalea_protocol::packets::game::{
-    ClientboundGamePacket,
-    c_merchant_offers::{ClientboundMerchantOffers, MerchantOffer},
-};
+use acacia_java_proto::{server::play::containers::{MerchantOffer, MerchantOffers}, text::Component};
 
 use super::{stacks::Stacks, trade_cost};
+use crate::text;
 
 /// Experience a villager needs for each level: the first value of Java's level thresholds.
 const LEVEL_XP: [u32; 5] = [0, 10, 70, 150, 250];
@@ -77,7 +74,7 @@ impl TradeBook {
 
     /// Java's `MerchantOffers` for the open trade screen: the offers up to the trader's level, with its level and
     /// experience.
-    pub fn packet(&mut self, bot: &Bot, stacks: &mut Stacks, container_id: i32) -> Option<ClientboundGamePacket> {
+    pub fn packet(&mut self, bot: &Bot, stacks: &mut Stacks, container: i32) -> Option<MerchantOffers> {
         let window = bot.state().stations.trade.as_ref()?;
         let trader = window.ids.iter().find_map(|&id| bot.state().entities.by_unique(id));
         let level = window.tier.clamp(0, 4) as usize;
@@ -90,14 +87,7 @@ impl TradeBook {
         }
         let villager = trader.is_some_and(|e| e.kind.contains("villager"));
         let xp = trader.map_or(0, |e| e.metadata.int(Key::TradeExperience)).max(0) as u32;
-        Some(ClientboundGamePacket::MerchantOffers(ClientboundMerchantOffers {
-            container_id,
-            offers,
-            villager_level: level as u32 + 1,
-            villager_xp: xp.max(LEVEL_XP[level]),
-            show_progress: villager,
-            can_restock: true,
-        }))
+        Some(MerchantOffers { container, offers, level: level as i32 + 1, xp: xp.max(LEVEL_XP[level]) as i32, show_progress: villager, can_restock: true })
     }
 
     /// What the result slot holds: the selected offer's goods once the trade slots hold its price.
@@ -115,16 +105,16 @@ impl TradeBook {
 }
 
 /// The screen title: Bedrock names the trader by its own translation key, which Java's lang files lack.
-pub fn title(bedrock: &str) -> FormattedText {
+pub fn title(bedrock: &str) -> Component {
     let key = match bedrock {
         "entity.villager.name" => "entity.minecraft.villager".to_owned(),
         "entity.wandering_trader.name" => "entity.minecraft.wandering_trader".to_owned(),
         _ => match bedrock.strip_prefix("entity.villager.") {
             Some(job) => format!("entity.minecraft.villager.{job}"),
-            None => return FormattedText::from(bedrock),
+            None => return text::legacy(bedrock),
         },
     };
-    TranslatableComponent::new(key, Vec::new()).into()
+    Component::translate(key, Vec::new())
 }
 
 fn offer(v: &Value) -> Option<Offer> {
@@ -177,14 +167,14 @@ fn bedrock_stack(bot: &Bot, item: &Item) -> Option<BedrockStack> {
 fn java_offer(bot: &Bot, stacks: &mut Stacks, o: &Offer) -> Option<MerchantOffer> {
     let cost = |item: &Item| trade_cost::cost(item, &bedrock_stack(bot, item)?);
     Some(MerchantOffer {
-        base_cost_a: cost(&o.buy_a)?,
-        result: stacks.java(bot, &bedrock_stack(bot, &o.sell)?),
+        cost_a: cost(&o.buy_a)?,
+        result: Some(stacks.java(bot, &bedrock_stack(bot, &o.sell)?)?),
         cost_b: o.buy_b.as_ref().and_then(cost),
         out_of_stock: o.max_uses >= 0 && o.uses >= o.max_uses,
         uses: o.uses,
         max_uses: o.max_uses,
         xp: o.xp,
-        special_price_diff: 0,
+        special_price: 0,
         price_multiplier: 0.0,
         demand: 0,
     })

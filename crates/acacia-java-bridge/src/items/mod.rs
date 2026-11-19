@@ -2,8 +2,11 @@
 
 use std::{collections::HashMap, str::FromStr, sync::LazyLock};
 
-use azalea_registry::builtin::ItemKind;
+use acacia_java_proto::item::ItemStack;
+use azalea_registry::{Registry, builtin::ItemKind};
 
+#[cfg(test)]
+pub(crate) mod azalea_tests;
 mod books;
 pub mod components;
 pub mod potions;
@@ -11,6 +14,13 @@ mod stew;
 pub mod trims;
 #[cfg(test)]
 mod wire_tests;
+
+/// A non-empty Java stack; a slot is `Option<Stack>`, `None` being empty.
+pub type Stack = ItemStack;
+
+pub fn stack(kind: ItemKind, count: i32) -> Stack {
+    ItemStack::new(kind.to_u32() as i32, count)
+}
 
 static TABLE: LazyLock<Table> = LazyLock::new(|| Table::parse(include_str!("../../data/items.tsv")));
 

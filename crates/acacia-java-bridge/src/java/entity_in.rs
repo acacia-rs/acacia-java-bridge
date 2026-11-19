@@ -9,6 +9,8 @@ use acacia_java_proto::{
 };
 use azalea_protocol::packets::game::ServerboundGamePacket;
 
+use super::play_in::PlayIn;
+
 pub enum EntityIn {
     Interact(Interact),
     Attack(Attack),
@@ -18,10 +20,11 @@ pub enum EntityIn {
     PickItemFromEntity(PickItemFromEntity),
 }
 
-/// What the client sent: an entity packet acacia decoded, or anything else as azalea's.
+/// What the client sent: a packet acacia decoded, or anything else as azalea's.
 pub enum Incoming {
     Packet(ServerboundGamePacket),
     Entity(EntityIn),
+    Play(PlayIn),
 }
 
 impl EntityIn {

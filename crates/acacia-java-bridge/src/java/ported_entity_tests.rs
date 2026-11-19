@@ -49,9 +49,9 @@ use azalea_registry::{
 use uuid::Uuid;
 
 use super::io::Outgoing;
-use crate::entities::{
-    packets::{self, angle},
-    stack_tests::stacks_with_every_component,
+use crate::{
+    entities::packets::{self, angle},
+    items::{self, azalea_tests::{Case, byte_identical}},
 };
 
 pub(super) fn azalea(packet: ClientboundGamePacket) -> Vec<u8> {
@@ -223,27 +223,23 @@ fn a_name_that_needs_modified_utf8_goes_out_through_azalea() {
     }
 }
 
+/// Stacks with text or several components are compared in `items::azalea_tests`; the rest must be unchanged here too.
 #[test]
 fn equipment_with_every_component_is_unchanged() {
-    let stacks = stacks_with_every_component();
-    assert!(stacks.len() >= 12);
-    let combined = stacks.len() - 1;
+    let cases = byte_identical();
+    assert!(cases.len() >= 10);
     let slots = [EquipmentSlot::Mainhand, EquipmentSlot::Head, EquipmentSlot::Saddle];
-    let plain = [ItemStack::Present(ItemStackData::new(ItemKind::Diamond, 3)), ItemStack::Empty];
-    for (i, stack) in stacks.into_iter().chain(plain).enumerate() {
+    let plain = Case { label: "diamond", azalea: ItemStack::Present(ItemStackData::new(ItemKind::Diamond, 3)), wire: items::stack(ItemKind::Diamond, 3), text: false };
+    let empty = (ItemStack::Empty, None);
+    let pairs = cases.into_iter().chain([plain]).map(|c| (c.azalea, Some(c.wire))).chain([empty]);
+    for (azalea_stack, wire_stack) in pairs {
         let old = azalea(ClientboundGamePacket::SetEquipment(ClientboundSetEquipment {
             entity_id: MinecraftEntityId(8),
-            slots: EquipmentSlots { slots: slots.iter().map(|s| (*s, stack.clone())).collect() },
+            slots: EquipmentSlots { slots: slots.iter().map(|s| (*s, azalea_stack.clone())).collect() },
         }));
-        let wire = slots.iter().map(|s| (equipment_slot(*s), packets::stack(&stack))).collect();
-        let new = acacia_java_proto::server::play::entities::status::SetEquipment { entity: VarInt(8), slots: wire };
-        let new = frame(new);
-        // several components may come in another order: acacia sorts them by id
-        if i == combined {
-            assert_eq!(new.len(), old.len(), "no component may be dropped: {stack:?}");
-        } else {
-            assert_eq!(new, old, "{stack:?}");
-        }
+        let wire = slots.iter().map(|s| (equipment_slot(*s), wire_stack.clone())).collect();
+        let new = frame(acacia_java_proto::server::play::entities::status::SetEquipment { entity: VarInt(8), slots: wire });
+        assert_eq!(new, old, "{azalea_stack:?}");
     }
 }
 

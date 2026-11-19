@@ -18,9 +18,10 @@ use acacia_bot::{
     proto::{packets::MapInfoRequest, types::MapDecorationType as Bedrock},
     state::{MAP_SIZE, MapImage},
 };
-use azalea_buf::{AzBuf, AzBufVar};
+use acacia_java_proto::Wire;
+use azalea_buf::AzBufVar;
 
-use crate::{chat, java::io::Outgoing};
+use crate::{chat, java::io::Outgoing, text};
 
 pub use self::details::{Details, PACKET as DETAIL_PACKET};
 use self::details::Detail;
@@ -105,7 +106,7 @@ fn item_data_frame(bedrock_id: i64, image: &MapImage, detail: &Detail) -> io::Re
         match label {
             Some(label) => {
                 buf.push(1);
-                chat::coloured(label).azalea_write(&mut buf)?;
+                chat::coloured(label).write(&mut buf);
             }
             None => buf.push(0),
         }
@@ -114,7 +115,7 @@ fn item_data_frame(bedrock_id: i64, image: &MapImage, detail: &Detail) -> io::Re
     let colours = palette::quantize(&image.rgba);
     (colours.len() as u32).azalea_write_var(&mut buf)?;
     buf.extend(colours);
-    Ok(buf)
+    Ok(text::patch(buf))
 }
 
 /// Bedrock's decoration types → Java's `map_decoration_type` registry ids (reports/registries.json); the `…2` set of

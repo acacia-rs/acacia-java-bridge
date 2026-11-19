@@ -7,17 +7,16 @@ use acacia_bot::{
     Bot,
     state::{SLOT_BELOW_NAME, SLOT_LIST, SLOT_SIDEBAR, SortOrder},
 };
-use azalea_chat::numbers::NumberFormat;
-use azalea_core::objectives::ObjectiveCriteria;
-use azalea_protocol::packets::game::{
-    ClientboundGamePacket,
-    c_reset_score::ClientboundResetScore,
-    c_set_display_objective::{ClientboundSetDisplayObjective, DisplaySlot},
-    c_set_objective::{ClientboundSetObjective, Method},
-    c_set_score::ClientboundSetScore,
+use acacia_java_proto::{
+    server::play::containers::{
+        DisplaySlot, NullableString, ObjectiveDisplay, ObjectiveMethod, OptionalText, ResetScore, SetDisplayObjective, SetObjective, SetScore,
+    },
+    text::NumberFormat,
+    types::ObjectiveRenderType,
+    VarInt,
 };
 
-use crate::chat;
+use crate::{chat, java::io::Outgoing};
 
 /// Vanilla's `PLAYER_NAME` codec rejects longer names (see `players.rs`).
 const MAX_NAME: usize = 16;
@@ -89,30 +88,49 @@ pub struct BoardSync {
 }
 
 impl BoardSync {
-    pub fn poll(&mut self, bot: &Bot) -> Vec<ClientboundGamePacket> {
+    pub fn poll(&mut self, bot: &Bot) -> Vec<Outgoing> {
         let wanted = Snapshot::of(bot);
         if wanted == self.sent {
             return Vec::new();
         }
         let out = diff(&self.sent, &wanted);
         self.sent = wanted;
-        out
+        out.into_iter().map(Update::into_outgoing).collect()
     }
 }
 
-pub fn diff(sent: &Snapshot, wanted: &Snapshot) -> Vec<ClientboundGamePacket> {
+/// One packet of a diff, kept typed so tests can tell them apart.
+pub enum Update {
+    Objective(SetObjective),
+    Score(SetScore),
+    Reset(ResetScore),
+    Slot(SetDisplayObjective),
+}
+
+impl Update {
+    fn into_outgoing(self) -> Outgoing {
+        match self {
+            Self::Objective(p) => p.into(),
+            Self::Score(p) => p.into(),
+            Self::Reset(p) => p.into(),
+            Self::Slot(p) => p.into(),
+        }
+    }
+}
+
+pub fn diff(sent: &Snapshot, wanted: &Snapshot) -> Vec<Update> {
     let mut out = Vec::new();
     for name in sent.objectives.keys().filter(|n| !wanted.objectives.contains_key(*n)) {
-        out.push(objective(name, Method::Remove));
+        out.push(objective(name, ObjectiveMethod::Remove));
     }
     for (name, now) in &wanted.objectives {
         let before = sent.objectives.get(name);
         if before.is_none() {
             // a Remove first: a client that kept an objective of the same name would throw on the Add
-            out.push(objective(name, Method::Remove));
-            out.push(objective(name, add_or_change(now, true)));
+            out.push(objective(name, ObjectiveMethod::Remove));
+            out.push(objective(name, ObjectiveMethod::Add(display(now))));
         } else if before.is_some_and(|b| b.display_name != now.display_name) {
-            out.push(objective(name, add_or_change(now, false)));
+            out.push(objective(name, ObjectiveMethod::Change(display(now))));
         }
         let old = before.map(|b| &b.scores);
         for (id, line) in &now.scores {
@@ -121,46 +139,42 @@ pub fn diff(sent: &Snapshot, wanted: &Snapshot) -> Vec<ClientboundGamePacket> {
             }
         }
         for line in old.into_iter().flatten().filter(|(id, _)| !now.scores.contains_key(id)).map(|(_, line)| line) {
-            out.push(ClientboundGamePacket::ResetScore(ClientboundResetScore {
-                owner: line.owner.clone(),
-                objective_name: Some(name.clone()),
-            }));
+            out.push(Update::Reset(ResetScore { owner: line.owner.clone(), objective: NullableString(Some(name.clone())) }));
         }
     }
     for (bedrock, slot) in SLOTS {
         let (old, new) = (sent.slots.get(bedrock), wanted.slots.get(bedrock));
         // a removed objective already cleared its slots on the client
         if old != new && (new.is_some() || wanted.objectives.contains_key(old.map_or("", String::as_str))) {
-            let objective_name = new.cloned().unwrap_or_default();
-            out.push(ClientboundGamePacket::SetDisplayObjective(ClientboundSetDisplayObjective { slot, objective_name }));
+            let objective = new.cloned().unwrap_or_default();
+            out.push(Update::Slot(SetDisplayObjective { slot, objective }));
         }
     }
     out
 }
 
-fn objective(name: &str, method: Method) -> ClientboundGamePacket {
-    ClientboundGamePacket::SetObjective(ClientboundSetObjective { objective_name: name.to_owned(), method })
+fn objective(name: &str, method: ObjectiveMethod) -> Update {
+    Update::Objective(SetObjective { objective: name.to_owned(), method })
 }
 
-fn add_or_change(shown: &Shown, add: bool) -> Method {
-    // azalea writes this field without vanilla's presence byte, so Blank's kind 0 reads as "absent" (default format)
-    let (display_name, render_type, number_format) = (chat::coloured(&shown.display_name), ObjectiveCriteria::Integer, NumberFormat::Blank);
-    if add { Method::Add { display_name, render_type, number_format } } else { Method::Change { display_name, render_type, number_format } }
+/// No number format: the sidebar shows scores in the client's default (red) numbers.
+fn display(shown: &Shown) -> ObjectiveDisplay {
+    ObjectiveDisplay { name: chat::coloured(&shown.display_name), render_type: ObjectiveRenderType::Integer, number_format: None }
 }
 
-fn set_score(objective: &str, line: &Line) -> ClientboundGamePacket {
+fn set_score(objective: &str, line: &Line) -> Update {
     tracing::debug!(target: "hud", objective, ?line, "score");
     let (score, number_format) = if line.ascending {
         // Java's default sidebar numbers are red
-        (line.score.checked_neg().unwrap_or(i32::MAX), Some(NumberFormat::Fixed { value: chat::coloured(&format!("§c{}", line.score)) }))
+        (line.score.checked_neg().unwrap_or(i32::MAX), Some(NumberFormat::Fixed(chat::coloured(&format!("§c{}", line.score)))))
     } else {
         (line.score, None)
     };
-    ClientboundGamePacket::SetScore(ClientboundSetScore {
+    Update::Score(SetScore {
         owner: line.owner.clone(),
-        objective_name: objective.to_owned(),
-        score: score as u32,
-        display: line.display.as_deref().map(chat::coloured),
+        objective: objective.to_owned(),
+        score: VarInt(score),
+        display: OptionalText(line.display.as_deref().map(chat::coloured)),
         number_format,
     })
 }

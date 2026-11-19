@@ -64,7 +64,7 @@ struct Entry {
 /// The frame read back the way the client does: ids, then each entry; fails on any leftover byte.
 fn decode(frame: &[u8]) -> (Vec<Entry>, usize) {
     let mut r = Reader::new(frame);
-    assert_eq!(r.var_int().unwrap(), COMMANDS_ID);
+    assert_eq!(r.var_int().unwrap(), COMMANDS_ID as u32);
     let entries = (0..r.var_int().unwrap())
         .map(|_| {
             let flags = r.u8().unwrap();
@@ -90,7 +90,7 @@ fn decode(frame: &[u8]) -> (Vec<Entry>, usize) {
     (entries, root)
 }
 
-use tree::COMMANDS_ID;
+use acacia_java_proto::ids::play::clientbound::COMMANDS as COMMANDS_ID;
 
 fn child<'a>(entries: &'a [Entry], parent: usize, text: &str) -> Option<&'a Entry> {
     entries[parent].children.iter().map(|&c| &entries[c]).find(|e| e.text == text)

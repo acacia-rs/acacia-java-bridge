@@ -4,8 +4,6 @@ use std::io::Cursor;
 
 use azalea_buf::AzBufVar;
 
-use super::signed_chat::{Chat, filter};
-
 /// `play/serverbound` id of `player_action` in the 26.3 server's reports/packets.json.
 const PLAYER_ACTION_ID: u32 = 41;
 /// Vanilla's `CHANGE_DESTROY_DIRECTION` and `STAB`, which azalea's `Action` has no variant for.
@@ -19,7 +17,7 @@ const MOVE_VEHICLE_ID: u32 = 34;
 /// azalea fails on an item with components (their values are length-prefixed there), which ended the session.
 const SET_CREATIVE_SLOT_ID: u32 = 57;
 
-/// The frame azalea should decode, or `None` for one to skip: azalea's numbering fixed, chat reduced to its text.
+/// The frame to decode, or `None` for one to skip: azalea's numbering fixed for the packets it still decodes.
 pub fn prepare(mut frame: Box<[u8]>) -> Option<Box<[u8]>> {
     if !keep(&mut frame) {
         return None;
@@ -28,15 +26,7 @@ pub fn prepare(mut frame: Box<[u8]>) -> Option<Box<[u8]>> {
         tracing::debug!("creative slot frame dropped: the bridge has no creative item source");
         return None;
     }
-    let frame = drop_vehicle_ground_flag(frame);
-    match filter(&frame) {
-        Chat::Untouched => Some(frame),
-        Chat::Replace(plain) => Some(plain.into()),
-        Chat::Drop(why) => {
-            tracing::debug!(why, "serverbound chat frame dropped");
-            None
-        }
-    }
+    Some(drop_vehicle_ground_flag(frame))
 }
 
 /// azalea reads `MoveVehicle` as position and rotation and fails on the byte left over (audit: docs/PROTOCOL_AUDIT.md).

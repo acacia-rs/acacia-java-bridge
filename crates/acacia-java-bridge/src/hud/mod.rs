@@ -10,7 +10,8 @@ mod title;
 mod wire_tests;
 
 use acacia_bot::{Bot, proto::RawPacket};
-use azalea_protocol::packets::game::ClientboundGamePacket;
+
+use crate::java::io::Outgoing;
 
 pub use self::title::PACKETS as TITLE_PACKETS;
 
@@ -22,11 +23,11 @@ pub struct HudSync {
 }
 
 impl HudSync {
-    pub fn title(&mut self, packet: &RawPacket) -> Vec<ClientboundGamePacket> {
+    pub fn title(&mut self, packet: &RawPacket) -> Vec<Outgoing> {
         self.titles.translate(packet)
     }
 
-    pub fn poll(&mut self, bot: &Bot) -> Vec<ClientboundGamePacket> {
+    pub fn poll(&mut self, bot: &Bot) -> Vec<Outgoing> {
         let mut out = self.boss.poll(bot);
         out.extend(self.board.poll(bot));
         out

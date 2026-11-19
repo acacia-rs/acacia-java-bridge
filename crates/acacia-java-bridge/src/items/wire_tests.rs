@@ -1,18 +1,16 @@
-//! The item components the bridge sets, written by azalea and read back by hand with vanilla 26.3's codecs
+//! The item components the bridge sets, written by acacia and read back by hand with vanilla 26.3's codecs
 //! (`DataComponents` lambdas, `DyedItemColor`, `ItemLore`, `ItemEnchantments`, `BannerPatternLayers`).
 
 use std::collections::HashMap;
 
 use acacia_bot::state::ItemStack as BedrockStack;
-use azalea_buf::AzBuf;
-use azalea_chat::FormattedText;
-use azalea_inventory::{
-    ItemStack, ItemStackData,
-    components::{BannerPatternLayer, BannerPatterns, CustomName, Damage, DyedColor, EnchantmentGlintOverride, Enchantments, Lore, StoredEnchantments},
+use acacia_java_proto::{
+    item::typed::{BannerLayer, BannerPatterns, DyedColor, GlintOverride, Lore, StoredEnchantments},
+    text::Component,
 };
-use azalea_registry::{DataRegistry, builtin::ItemKind, data::Enchantment};
+use azalea_registry::builtin::ItemKind;
 
-use super::components::apply;
+use super::{Stack, azalea_tests::wire_bytes, components::apply};
 use crate::wire::Reader;
 
 /// `minecraft:data_component_type` protocol ids in reports/registries.json of 26.3.
@@ -59,9 +57,8 @@ fn value(id: u32, r: &mut Reader) -> Value {
 }
 
 /// `ItemStack.OPTIONAL_STREAM_CODEC`: count, item, then the patch (added count, removed count, entries).
-fn read_stack(stack: &ItemStack) -> (u32, HashMap<u32, Value>) {
-    let mut bytes = Vec::new();
-    stack.azalea_write(&mut bytes).unwrap();
+fn read_stack(stack: &Stack) -> (u32, HashMap<u32, Value>) {
+    let bytes = wire_bytes(stack);
     let mut r = Reader::new(&bytes);
     assert_eq!(r.var_int().unwrap(), 1, "count");
     let item = r.var_int().unwrap();
@@ -77,22 +74,22 @@ fn read_stack(stack: &ItemStack) -> (u32, HashMap<u32, Value>) {
     (item, components)
 }
 
-fn sword() -> ItemStack {
-    ItemStack::Present(ItemStackData::new(ItemKind::DiamondSword, 1))
+fn sword() -> Stack {
+    super::stack(ItemKind::DiamondSword, 1)
 }
 
 #[test]
 fn the_components_the_bridge_sets_use_vanilla_widths() {
-    let enchantment = Enchantment::new_raw(9);
-    let stack = sword()
-        .with_component(Damage { amount: 300 })
-        .with_component(DyedColor { rgb: 0x0012_3456 })
-        .with_component(CustomName { name: FormattedText::from("Blade") })
-        .with_component(Lore { lines: vec![FormattedText::from("a"), FormattedText::from("b")] })
-        .with_component(EnchantmentGlintOverride { show_glint: true })
-        .with_component(Enchantments { levels: HashMap::from([(enchantment, 5)]) })
-        .with_component(StoredEnchantments { enchantments: HashMap::from([(enchantment, 3)]) })
-        .with_component(BannerPatterns { patterns: vec![BannerPatternLayer { pattern: 7, color: 14 }] });
+    let mut stack = sword();
+    let c = &mut stack.components;
+    c.damage = Some(300);
+    c.set(&DyedColor(0x0012_3456));
+    c.set_custom_name(&Component::text("Blade"));
+    c.set(&Lore(vec![Component::text("a"), Component::text("b")]));
+    c.set(&GlintOverride(true));
+    c.enchantments = vec![(9, 5)];
+    c.set(&StoredEnchantments(vec![(9, 3)]));
+    c.set(&BannerPatterns(vec![BannerLayer { pattern: 6, color: 14 }]));
     let (item, c) = read_stack(&stack);
     assert_eq!(item, DIAMOND_SWORD);
     assert_eq!(c[&DAMAGE], Value::VarInt(300));
@@ -108,7 +105,7 @@ fn the_components_the_bridge_sets_use_vanilla_widths() {
 #[test]
 fn lore_stops_at_the_client_list_limit() {
     let bedrock = BedrockStack { network_id: 1, count: 1, lore: (0..300).map(|i| i.to_string()).collect(), ..Default::default() };
-    let (_, c) = read_stack(&apply(sword(), &bedrock));
+    let (_, c) = read_stack(&apply(ItemKind::DiamondSword, 1, &bedrock));
     let Value::Texts(lines) = &c[&LORE] else { panic!("no lore") };
     assert_eq!(lines.len(), 256);
 }

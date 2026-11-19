@@ -119,6 +119,20 @@ mod tests {
     use super::*;
 
     #[test]
+    fn azalea_and_acacia_number_the_menus_alike() {
+        use azalea_registry::Registry;
+        for (kind, name) in [
+            (MenuKind::Generic9x6, "generic_9x6"), (MenuKind::Generic9x3, "generic_9x3"), (MenuKind::Crafting, "crafting"), (MenuKind::Hopper, "hopper"),
+            (MenuKind::Generic3x3, "generic_3x3"), (MenuKind::Furnace, "furnace"), (MenuKind::BlastFurnace, "blast_furnace"), (MenuKind::Smoker, "smoker"),
+            (MenuKind::Anvil, "anvil"), (MenuKind::Enchantment, "enchantment"), (MenuKind::Smithing, "smithing"), (MenuKind::Grindstone, "grindstone"),
+            (MenuKind::Stonecutter, "stonecutter"), (MenuKind::Loom, "loom"), (MenuKind::CartographyTable, "cartography_table"),
+            (MenuKind::BrewingStand, "brewing_stand"), (MenuKind::Beacon, "beacon"), (MenuKind::Merchant, "merchant"),
+        ] {
+            assert_eq!(acacia_java_proto::registry::MENU.id_lenient(name), Some(kind.to_u32() as i32), "{name}");
+        }
+    }
+
+    #[test]
     fn container_slots_then_main_then_hotbar() {
         let chest = Layout::Container { size: 27 };
         assert_eq!(chest.slot(26), Some(SlotRef::Container(26)));

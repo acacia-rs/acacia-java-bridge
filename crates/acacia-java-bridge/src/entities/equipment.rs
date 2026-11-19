@@ -7,13 +7,13 @@ use acacia_java_proto::{
     server::play::entities::status::{EquipmentSlot as WireSlot, SetEquipment},
 };
 use azalea_core::entity_id::MinecraftEntityId;
-use azalea_inventory::{ItemStack, ItemStackData, components::EquipmentSlot};
+use azalea_inventory::components::EquipmentSlot;
 use azalea_registry::builtin::ItemKind;
 
-use super::{metadata::stack, packets};
-use crate::java::io::Outgoing;
+use super::metadata::stack;
+use crate::{items::{self, Stack}, java::io::Outgoing};
 
-pub type Slots = Vec<(EquipmentSlot, ItemStack)>;
+pub type Slots = Vec<(EquipmentSlot, Option<Stack>)>;
 
 /// Every slot Bedrock reports for `e`, empty ones included so a removed item is cleared.
 pub fn of(e: &Entity, bot: &Bot) -> Slots {
@@ -39,23 +39,23 @@ pub fn of(e: &Entity, bot: &Bot) -> Slots {
     slots
 }
 
-fn saddle(worn: bool) -> ItemStack {
-    if worn { ItemStack::Present(ItemStackData::new(ItemKind::Saddle, 1)) } else { ItemStack::Empty }
+fn saddle(worn: bool) -> Option<Stack> {
+    worn.then(|| items::stack(ItemKind::Saddle, 1))
 }
 
 /// The packet for the slots of `new` that differ from `old` (a slot `old` never held counts as empty).
 pub fn changed(id: MinecraftEntityId, old: &Slots, new: &Slots) -> Option<Outgoing> {
     let slots: Slots = new
         .iter()
-        .filter(|(slot, item)| old.iter().find(|(s, _)| s == slot).map_or(&ItemStack::Empty, |(_, i)| i) != item)
+        .filter(|(slot, item)| old.iter().find(|(s, _)| s == slot).and_then(|(_, i)| i.as_ref()) != item.as_ref())
         .cloned()
         .collect();
     if slots.is_empty() {
         return None;
     }
-    let saddle = slots.iter().any(|(s, i)| *s == EquipmentSlot::Saddle && *i != ItemStack::Empty);
+    let saddle = slots.iter().any(|(s, i)| *s == EquipmentSlot::Saddle && i.is_some());
     tracing::debug!(target: "ride", id = id.0, slots = slots.len(), saddle, "equipment changed");
-    let slots = slots.iter().map(|(slot, item)| (wire_slot(*slot), packets::stack(item))).collect();
+    let slots = slots.into_iter().map(|(slot, item)| (wire_slot(slot), item)).collect();
     Some(SetEquipment { entity: VarInt(id.0), slots }.into())
 }
 

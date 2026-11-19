@@ -1,18 +1,15 @@
-//! A Brigadier command tree and its `ClientboundCommandsPacket` encoding (javap of vanilla 26.3:
-//! `list<Entry>`, root index; `Entry` = flags byte, children VarInts, optional redirect, then the literal's text or
-//! the argument's name, parser registry id and parser options).
+//! A Brigadier command tree built by the bridge, written as acacia's `Commands` packet (its node list encoding is
+//! the codec's: javap of vanilla 26.3, see acacia-java-proto's `commands.rs`).
 
-use crate::wire::var_int;
+use acacia_java_proto::{
+    ids::play::clientbound::COMMANDS,
+    server::{
+        frame::encode_packet,
+        play::containers::{CommandNode, Commands, NodeKind, Parser as WireParser, StringKind},
+    },
+};
 
-/// `play/clientbound` id of `minecraft:commands` in the 26.3 server's reports/packets.json.
-pub(super) const COMMANDS_ID: u32 = 16;
-
-const LITERAL: u8 = 1;
-const ARGUMENT: u8 = 2;
-const EXECUTABLE: u8 = 4;
-const REDIRECT: u8 = 8;
-
-/// The parsers the bridge uses. Registry ids are `minecraft:command_argument_type` in reports/registries.json.
+/// The parsers the bridge uses.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Parser {
     Integer,
@@ -127,64 +124,44 @@ impl Tree {
         true
     }
 
+    pub fn commands(&self) -> Commands {
+        let nodes = self
+            .nodes
+            .iter()
+            .map(|node| CommandNode {
+                kind: match &node.kind {
+                    None => NodeKind::Root,
+                    Some(Kind::Literal(text)) => NodeKind::Literal(text.clone()),
+                    Some(Kind::Argument(name, parser)) => NodeKind::Argument { name: name.clone(), parser: parser.wire(), suggestions: None },
+                },
+                executable: node.executable,
+                restricted: false,
+                redirect: node.redirect.map(|target| target as i32),
+                children: node.children.iter().map(|&child| child as i32).collect(),
+            })
+            .collect();
+        Commands { nodes, root: Self::ROOT as i32 }
+    }
+
     pub fn frame(&self) -> Vec<u8> {
-        let mut out = Vec::new();
-        var_int(&mut out, COMMANDS_ID);
-        var_int(&mut out, self.nodes.len() as u32);
-        for node in &self.nodes {
-            node.write(&mut out);
-        }
-        var_int(&mut out, Self::ROOT as u32);
-        out
+        encode_packet(COMMANDS, &self.commands())
     }
 }
 
-fn string(out: &mut Vec<u8>, text: &str) {
-    var_int(out, text.len() as u32);
-    out.extend(text.as_bytes());
-}
-
-impl Node {
-    fn write(&self, out: &mut Vec<u8>) {
-        let kind = match &self.kind {
-            None => 0,
-            Some(Kind::Literal(_)) => LITERAL,
-            Some(Kind::Argument(..)) => ARGUMENT,
-        };
-        let flags = kind | if self.executable { EXECUTABLE } else { 0 } | if self.redirect.is_some() { REDIRECT } else { 0 };
-        out.push(flags);
-        var_int(out, self.children.len() as u32);
-        for &child in &self.children {
-            var_int(out, child as u32);
-        }
-        if let Some(target) = self.redirect {
-            var_int(out, target as u32);
-        }
-        match &self.kind {
-            None => {}
-            Some(Kind::Literal(text)) => string(out, text),
-            Some(Kind::Argument(name, parser)) => {
-                string(out, name);
-                parser.write(out);
-            }
-        }
-    }
-}
+#[cfg(test)]
+mod tests;
 
 impl Parser {
-    /// The registry id, then the parser's options (`ArgumentTypeInfo.serializeToNetwork`).
-    fn write(self, out: &mut Vec<u8>) {
-        let (id, options): (u32, &[u8]) = match self {
-            Parser::Float => (1, &[0]),
-            Parser::Integer => (3, &[0]),
-            Parser::Word => (5, &[0]),
-            Parser::Quotable => (5, &[1]),
-            Parser::Greedy => (5, &[2]),
-            Parser::Entity => (6, &[0]),
-            Parser::Vec3 => (10, &[]),
-            Parser::Message => (20, &[]),
-        };
-        var_int(out, id);
-        out.extend(options);
+    fn wire(self) -> WireParser {
+        match self {
+            Parser::Float => WireParser::Float { min: None, max: None },
+            Parser::Integer => WireParser::Integer { min: None, max: None },
+            Parser::Word => WireParser::String(StringKind::SingleWord),
+            Parser::Quotable => WireParser::String(StringKind::Quotable),
+            Parser::Greedy => WireParser::String(StringKind::Greedy),
+            Parser::Entity => WireParser::Entity { single: false, players_only: false },
+            Parser::Vec3 => WireParser::Vec3,
+            Parser::Message => WireParser::Message,
+        }
     }
 }

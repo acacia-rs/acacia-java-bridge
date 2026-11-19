@@ -5,25 +5,23 @@ use acacia_bot::proto::{
     Packet, RawPacket,
     packets::{SetTitle, SetTitleType},
 };
-use azalea_chat::FormattedText;
-use azalea_protocol::packets::game::{
-    ClientboundGamePacket, c_clear_titles::ClientboundClearTitles, c_set_action_bar_text::ClientboundSetActionBarText,
-    c_set_subtitle_text::ClientboundSetSubtitleText, c_set_title_text::ClientboundSetTitleText,
-    c_set_titles_animation::ClientboundSetTitlesAnimation,
+use acacia_java_proto::{
+    server::play::containers::{ClearTitles, SetActionBarText, SetSubtitleText, SetTitleText, SetTitlesAnimation},
+    text::Component,
 };
 
-use crate::chat;
+use crate::{chat, java::io::Outgoing};
 
 pub const PACKETS: [u32; 1] = [SetTitle::ID];
 
 /// What the Java client's title timer was last told (fade in, stay, fade out), to send a change only.
 #[derive(Default)]
 pub struct TitleSync {
-    times: Option<(u32, u32, u32)>,
+    times: Option<(i32, i32, i32)>,
 }
 
 impl TitleSync {
-    pub fn translate(&mut self, packet: &RawPacket) -> Vec<ClientboundGamePacket> {
+    pub fn translate(&mut self, packet: &RawPacket) -> Vec<Outgoing> {
         if packet.id != SetTitle::ID {
             return Vec::new();
         }
@@ -38,7 +36,7 @@ impl TitleSync {
 
     /// Text packets can carry their own fade times (script titles); a stay of zero is the unset default, which
     /// would make the title vanish, so it is not taken for times.
-    fn carried_times(&mut self, p: &SetTitle) -> Option<ClientboundGamePacket> {
+    fn carried_times(&mut self, p: &SetTitle) -> Option<Outgoing> {
         use SetTitleType as T;
         let is_text = matches!(p.r#type, T::SetTitle | T::SetTitleJson | T::SetSubtitle | T::SetSubtitleJson | T::ActionBarMessage | T::ActionBarMessageJson);
         if !(is_text && p.stay_time > 0 && p.fade_in_time >= 0 && p.fade_out_time >= 0) {
@@ -47,87 +45,42 @@ impl TitleSync {
         self.animation(p)
     }
 
-    fn animation(&mut self, p: &SetTitle) -> Option<ClientboundGamePacket> {
-        let times = (p.fade_in_time.max(0) as u32, p.stay_time.max(0) as u32, p.fade_out_time.max(0) as u32);
+    fn animation(&mut self, p: &SetTitle) -> Option<Outgoing> {
+        let times = times(p);
         if self.times == Some(times) {
             return None;
         }
         self.times = Some(times);
-        Some(ClientboundGamePacket::SetTitlesAnimation(ClientboundSetTitlesAnimation { fade_in: times.0, stay: times.1, fade_out: times.2 }))
+        Some(animation(times))
     }
 
-    fn frame(&mut self, p: &SetTitle, text: impl Fn(bool) -> FormattedText) -> Option<ClientboundGamePacket> {
+    fn frame(&mut self, p: &SetTitle, text: impl Fn(bool) -> Component) -> Option<Outgoing> {
         use SetTitleType as T;
         Some(match p.r#type {
-            T::SetTitle | T::SetTitleJson => ClientboundGamePacket::SetTitleText(ClientboundSetTitleText { text: text(p.r#type == T::SetTitleJson) }),
-            T::SetSubtitle | T::SetSubtitleJson => {
-                ClientboundGamePacket::SetSubtitleText(ClientboundSetSubtitleText { text: text(p.r#type == T::SetSubtitleJson) })
-            }
-            T::ActionBarMessage | T::ActionBarMessageJson => {
-                ClientboundGamePacket::SetActionBarText(ClientboundSetActionBarText { text: text(p.r#type == T::ActionBarMessageJson) })
-            }
+            T::SetTitle | T::SetTitleJson => SetTitleText { text: text(p.r#type == T::SetTitleJson) }.into(),
+            T::SetSubtitle | T::SetSubtitleJson => SetSubtitleText { text: text(p.r#type == T::SetSubtitleJson) }.into(),
+            T::ActionBarMessage | T::ActionBarMessageJson => SetActionBarText { text: text(p.r#type == T::ActionBarMessageJson) }.into(),
             T::SetDurations => {
-                let times = (p.fade_in_time.max(0) as u32, p.stay_time.max(0) as u32, p.fade_out_time.max(0) as u32);
-                self.times = Some(times);
-                ClientboundGamePacket::SetTitlesAnimation(ClientboundSetTitlesAnimation { fade_in: times.0, stay: times.1, fade_out: times.2 })
+                self.times = Some(times(p));
+                animation(times(p))
             }
-            T::Clear => ClientboundGamePacket::ClearTitles(ClientboundClearTitles { reset_times: false }),
+            T::Clear => ClearTitles { reset_times: false }.into(),
             T::Reset => {
                 self.times = None;
-                ClientboundGamePacket::ClearTitles(ClientboundClearTitles { reset_times: true })
+                ClearTitles { reset_times: true }.into()
             }
             T::Unknown(_) => return None,
         })
     }
 }
 
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn packet(kind: SetTitleType, times: (i32, i32, i32)) -> SetTitle {
-        SetTitle {
-            r#type: kind,
-            text: "hi".into(),
-            fade_in_time: times.0,
-            stay_time: times.1,
-            fade_out_time: times.2,
-            xuid: String::new(),
-            platform_online_id: String::new(),
-            filtered_message: String::new(),
-        }
-    }
-
-    fn kinds(sync: &mut TitleSync, p: &SetTitle) -> Vec<&'static str> {
-        let mut out: Vec<&'static str> = sync.carried_times(p).iter().map(|_| "times").collect();
-        out.extend(sync.frame(p, |_| FormattedText::from("hi")).map(|f| match f {
-            ClientboundGamePacket::SetTitleText(_) => "title",
-            ClientboundGamePacket::SetTitlesAnimation(_) => "durations",
-            _ => "other",
-        }));
-        out
-    }
-
-    #[test]
-    fn carried_times_precede_the_text_once() {
-        let mut sync = TitleSync::default();
-        let p = packet(SetTitleType::SetTitle, (5, 100, 5));
-        assert_eq!(kinds(&mut sync, &p), ["times", "title"]);
-        assert_eq!(kinds(&mut sync, &p), ["title"], "the same times are not repeated");
-    }
-
-    #[test]
-    fn unset_times_leave_the_client_alone() {
-        let mut sync = TitleSync::default();
-        assert_eq!(kinds(&mut sync, &packet(SetTitleType::SetTitle, (0, 0, 0))), ["title"]);
-    }
-
-    #[test]
-    fn a_reset_forgets_the_times() {
-        let mut sync = TitleSync::default();
-        kinds(&mut sync, &packet(SetTitleType::SetDurations, (1, 2, 3)));
-        assert_eq!(sync.times, Some((1, 2, 3)));
-        kinds(&mut sync, &packet(SetTitleType::Reset, (0, 0, 0)));
-        assert_eq!(sync.times, None);
-    }
+fn times(p: &SetTitle) -> (i32, i32, i32) {
+    (p.fade_in_time.max(0), p.stay_time.max(0), p.fade_out_time.max(0))
 }
+
+fn animation((fade_in, stay, fade_out): (i32, i32, i32)) -> Outgoing {
+    SetTitlesAnimation { fade_in, stay, fade_out }.into()
+}
+
+#[cfg(test)]
+mod tests;

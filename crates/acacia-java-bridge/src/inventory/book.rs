@@ -5,7 +5,7 @@ use acacia_bot::{
     Bot,
     books::{MAX_PAGE_CHARS, MAX_TITLE_CHARS, PageEdit},
 };
-use azalea_protocol::packets::game::s_edit_book::ServerboundEditBook;
+use acacia_java_proto::server::play::containers::EditBook;
 
 fn clipped(text: &str, max: usize) -> String {
     text.chars().take(max).collect()
@@ -21,7 +21,7 @@ fn edits(have: &[String], want: &[String]) -> Vec<PageEdit> {
 }
 
 /// The client's finished edit of the held book and quill. A book Bedrock holds as something else is left alone.
-pub fn edit(bot: &mut Bot, p: &ServerboundEditBook) {
+pub fn edit(bot: &mut Bot, p: &EditBook) {
     let Some((have, true)) = bot.held_book_pages() else {
         tracing::debug!("edit-book while not holding a book and quill");
         return;

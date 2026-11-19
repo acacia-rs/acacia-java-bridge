@@ -91,12 +91,3 @@ impl<'a> Reader<'a> {
         (s.chars().count() <= max).then_some(s).ok_or_else(|| format!("string over {max} chars"))
     }
 }
-
-/// A VarInt, as `FriendlyByteBuf.writeVarInt`.
-pub fn var_int(out: &mut Vec<u8>, mut v: u32) {
-    while v >= 0x80 {
-        out.push(v as u8 & 0x7F | 0x80);
-        v >>= 7;
-    }
-    out.push(v as u8);
-}

@@ -1,17 +1,24 @@
+use acacia_java_proto::text::{Component, Content};
+
 use super::*;
 
 fn line(owner: &str, score: i32) -> Line {
     Line { owner: owner.into(), display: None, score, ascending: false }
 }
 
+fn score(update: Update) -> SetScore {
+    let Update::Score(p) = update else { panic!("not a score") };
+    p
+}
+
 #[test]
 fn an_ascending_line_sends_the_negated_score_and_shows_the_real_one() {
     let line = Line { ascending: true, ..line("a", 7) };
-    let ClientboundGamePacket::SetScore(p) = set_score("kills", &line) else { panic!("not a score") };
-    assert_eq!(p.score as i32, -7);
-    assert!(matches!(p.number_format, Some(NumberFormat::Fixed { ref value }) if value.to_string().contains('7')));
-    let ClientboundGamePacket::SetScore(plain) = set_score("kills", &self::line("a", 7)) else { panic!("not a score") };
-    assert_eq!((plain.score, plain.number_format), (7, None));
+    let p = score(set_score("kills", &line));
+    assert_eq!(p.score.0, -7);
+    assert!(matches!(p.number_format, Some(NumberFormat::Fixed(Component { content: Content::Text(ref t), .. })) if t == "7"));
+    let plain = score(set_score("kills", &self::line("a", 7)));
+    assert_eq!((plain.score.0, plain.number_format), (7, None));
 }
 
 fn snapshot(slot: &'static str, name: &str, scores: &[(i64, Line)]) -> Snapshot {
@@ -19,20 +26,19 @@ fn snapshot(slot: &'static str, name: &str, scores: &[(i64, Line)]) -> Snapshot 
     Snapshot { objectives: [(name.to_owned(), shown)].into(), slots: [(slot, name.to_owned())].into() }
 }
 
-fn kinds(packets: &[ClientboundGamePacket]) -> Vec<&'static str> {
-    packets
+fn kinds(updates: &[Update]) -> Vec<&'static str> {
+    updates
         .iter()
-        .map(|p| match p {
-            ClientboundGamePacket::SetObjective(o) => match o.method {
-                Method::Remove => "remove",
-                Method::Add { .. } => "add",
-                Method::Change { .. } => "change",
+        .map(|u| match u {
+            Update::Objective(o) => match o.method {
+                ObjectiveMethod::Remove => "remove",
+                ObjectiveMethod::Add(_) => "add",
+                ObjectiveMethod::Change(_) => "change",
             },
-            ClientboundGamePacket::SetScore(_) => "score",
-            ClientboundGamePacket::ResetScore(_) => "reset",
-            ClientboundGamePacket::SetDisplayObjective(d) if d.objective_name.is_empty() => "clear slot",
-            ClientboundGamePacket::SetDisplayObjective(_) => "slot",
-            other => panic!("{other:?}"),
+            Update::Score(_) => "score",
+            Update::Reset(_) => "reset",
+            Update::Slot(d) if d.objective.is_empty() => "clear slot",
+            Update::Slot(_) => "slot",
         })
         .collect()
 }

@@ -7,11 +7,7 @@ use acacia_bot::{
     proto::nbt::{Nbt, Value},
     state::ItemStack as BedrockStack,
 };
-use azalea_inventory::components::Trim;
-use azalea_registry::{
-    DataRegistry,
-    data::{TrimMaterial, TrimPattern},
-};
+use acacia_java_proto::item::typed::Trim;
 
 use crate::java::recorded::Registries;
 
@@ -48,13 +44,12 @@ fn name(v: &Value, key: &str) -> Option<String> {
     }
 }
 
-/// The Java `trim` component of a stack carrying Bedrock's `Trim`. Both are registry holders on the wire: the entry
-/// id plus one (0 would be an inline value), written through azalea's plain ids.
+/// The Java `trim` component of a stack carrying Bedrock's `Trim`.
 pub fn component(bedrock: &BedrockStack) -> Option<Trim> {
     let trim = bedrock.nbt.as_ref()?.value.get("Trim")?;
     let material = *MATERIAL_IDS.get(&name(trim, "Material")?)?;
     let pattern = *PATTERN_IDS.get(&name(trim, "Pattern")?)?;
-    Some(Trim { material: TrimMaterial::new_raw(material + 1), pattern: TrimPattern::new_raw(pattern + 1) })
+    Some(Trim { material: material as i32, pattern: pattern as i32 })
 }
 
 /// `base` as the smithing table trims it with `template` and `material` (item names), if that is a trim.
@@ -91,17 +86,17 @@ mod tests {
     fn a_smithing_trim_adds_the_trim_tag() {
         let base = BedrockStack { network_id: 5, count: 1, ..Default::default() };
         let out = trimmed(&base, "minecraft:iron_boots", "minecraft:sentry_armor_trim_smithing_template", "minecraft:copper_ingot").unwrap();
-        assert_eq!(component(&out).map(|t| (t.material.protocol_id(), t.pattern.protocol_id())), Some((MATERIAL_IDS["copper"] + 1, PATTERN_IDS["sentry"] + 1)));
+        assert_eq!(component(&out).map(|t| (t.material as u32, t.pattern as u32)), Some((MATERIAL_IDS["copper"], PATTERN_IDS["sentry"])));
     }
 
     /// `ArmorTrim.STREAM_CODEC` (javap): two registry holders, each the entry id plus one as a VarInt.
     #[test]
     fn the_trim_goes_out_as_two_holders() {
-        use azalea_buf::AzBuf;
+        use acacia_java_proto::item::typed::ComponentValue;
         let base = BedrockStack { network_id: 5, count: 1, ..Default::default() };
         let out = trimmed(&base, "minecraft:iron_boots", "minecraft:sentry_armor_trim_smithing_template", "minecraft:copper_ingot").unwrap();
         let mut wire = Vec::new();
-        component(&out).unwrap().azalea_write(&mut wire).unwrap();
+        component(&out).unwrap().write_value(&mut wire);
         assert_eq!(wire, [(MATERIAL_IDS["copper"] + 1) as u8, (PATTERN_IDS["sentry"] + 1) as u8]);
     }
 

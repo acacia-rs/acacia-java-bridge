@@ -11,8 +11,6 @@ pub mod packets;
 mod painting_sizes;
 mod paintings;
 mod pickup;
-#[cfg(test)]
-pub mod stack_tests;
 mod variants;
 mod vehicle;
 mod villagers;

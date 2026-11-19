@@ -30,7 +30,7 @@ Method and sources:
 | Animate | azalea's `AnimationAction` is the pre-26.1 numbering (swing 0, hurt 1, wake up 2, off-hand 3, crit 4, magic crit 5). `ClientboundAnimatePacket` has only WAKE_UP 0, CRITICAL_HIT 1, MAGIC_CRITICAL_HIT 2; a swing was wire 0 (a wake-up), a crit wire 4 (unknown), so other players' swings and crits never showed | javap constants of `ClientboundAnimatePacket`; the swing is `ClientboundSwingAnimationPacket` | acacia's `Animate` for the three actions (`combat::animate`); acacia is right |
 | SwingAnimation | azalea's `ClientboundSwingAnimation` writes the entity id as a 4-byte int (no `#[var]`); vanilla is VarInt, hand VarInt, `SwingAnimation` (type VarInt, duration VarInt) | javap of `ClientboundSwingAnimationPacket`, `SwingAnimation.STREAM_CODEC`, `SwingAnimationType.STREAM_CODEC` | `entities/packets.rs` `swing`: acacia has the id (`ids::play::clientbound::SWING_ANIMATION`) but no body, so a three-field `Wire` struct there; main hand, whack, 6 ticks; frame pinned in `ported_entity_tests` |
 | RelativeMovements (latent) | azalea writes the bitset least-significant byte first; `Relative.SET_STREAM_CODEC` is a big-endian int, bit = ordinal | javap of `Relative` | acacia's `PlayerPosition` (`relatives: i32`); `ported_tests_hand` pins the bytes |
-| Serverbound chat (robustness) | azalea decodes signed chat strictly (fixed 256-byte signatures, `Vec` of signatures, 3-byte bitset); a drift ends the session at the reader | javap of `ServerboundChatCommandSignedPacket`, `ServerboundChatPacket`, `ArgumentSignatures`, `LastSeenMessages$Update`, `MessageSignature`, `RemoteChatSession$Data` | `java/signed_chat.rs` parses the vanilla layout by hand and hands azalea the plain command or message; bad frames are dropped, never fatal |
+| Serverbound chat (robustness) | azalea decodes signed chat strictly (fixed 256-byte signatures, `Vec` of signatures, 3-byte bitset); a drift ends the session at the reader | javap of `ServerboundChatCommandSignedPacket`, `ServerboundChatPacket`, `ArgumentSignatures`, `LastSeenMessages$Update`, `MessageSignature`, `RemoteChatSession$Data` | acacia's `SignedChat`, `ChatCommandSigned`, `ChatSessionUpdate` decode the vanilla layout (`java/play_in.rs`, with the codecs' caps); a bad frame is logged and dropped, never fatal. The hand parser (`java/signed_chat.rs`) is gone; its cases are in `java/play_in/tests.rs` |
 | Lore component | no cap; `ItemLore.STREAM_CODEC` is `list(256)`, so a longer lore fails the client's decode | javap of `ItemLore` | `items/components.rs` stops at 256 lines |
 | Form custom payload | no size guard; the client's `DiscardedPayload.codec(id, 1048576)` rejects a longer body | javap of `ClientboundCustomPayloadPacket` | `forms::payload` sends a close instead of an oversize form |
 
@@ -69,13 +69,43 @@ Open items, to fix in acacia:
   an azalea `SetEntityData` of its own (azalea's simdnbt is right) and everything else as acacia's.
 - A plain name is not byte-identical: azalea writes `{text: "Rex"}`, acacia the string tag vanilla's
   `tryCollapseToString` writes. The client's codec reads both; acacia's reader gives the same component for each.
-- Item stacks in entity data and equipment: acacia's `Components` types only name, lore, damage, enchantments, dye, map
-  id, potion, stew, books, trim, profile and banner patterns and skips the rest. Those are every component the bridge sets
-  (`items::components::apply`), so a stack goes azalea bytes -> acacia `ItemStack` (`packets::stack`), and
-  `entities/stack_tests.rs` checks each component alone is written back byte for byte. A component outside that list
-  would be dropped, and acacia rejects the synced `custom_data`, `intangible_projectile`, `map_decorations`,
-  `debug_stick_state`, `recipes`, `lock` and `container_loot` outright: the stack is then sent empty with a warning.
+- Item stacks everywhere (entity data, equipment, frames, windows, offers): acacia's `Components` types name, lore,
+  damage, enchantments, dye, map id, potion, stew, books, trim, profile, attribute modifiers and banner patterns. Those
+  are every component the bridge sets, and `items::components::apply` now builds acacia's `ItemStack` directly (it was
+  azalea's, converted through its bytes). See "Containers, items, HUD, chat" below for the checks against azalea.
 - No `ClientboundSwingAnimationPacket` body (see the mismatch table).
+
+## Containers, items, HUD, chat, commands and scoreboards on acacia-java-proto (rev e6b7e4a)
+
+Clientbound: `OpenScreen`, `ContainerSetContent`/`SetSlot`/`SetData`, `ContainerClose`, `SetCursorItem`, `SetHeldSlot`,
+`MerchantOffers` (price components as typed `Components`), `SetHealth`, `SetExperience`, `BossEvent`, the three title
+texts, `SetTitlesAnimation`, `ClearTitles`, `SystemChat`, `Commands` (acacia's node list replaced `commands/tree.rs`'s
+hand encoder), `SetObjective`, `SetScore`, `ResetScore`, `SetDisplayObjective`, and every item stack (typed components,
+`items/`). Serverbound, decoded in the reader task (`java/play_in.rs`): `ContainerClick`, `ContainerButtonClick`,
+`ContainerClose`, `SelectTrade`, `SetBeacon`, `EditBook`, `RenameItem`, `Chat`, `ChatCommand`, `ChatCommandSigned`,
+`ChatSessionUpdate`, `ChatAck`. Not sent by the bridge (Bedrock has no source): `PlaceGhostRecipe`, `PlayerChat`,
+`DisguisedChat`, `DeleteChat`, `TabList`, `SetPlayerTeam`, `SetPlayerInventory`. `UpdateRecipes` stays azalea's.
+
+Checks (`java/ported_play_tests.rs`, `items/azalea_tests.rs`, `java/play_in/tests.rs`, `commands/tree/tests.rs`): every frame,
+packet id included, equals what azalea wrote on master, except the forms below. Hand-reader tests (`hud/wire_tests.rs`,
+`items/wire_tests.rs`) still read acacia's bytes the way vanilla's codecs do.
+
+Verdicts where they differ:
+
+| Item | Verdict | Evidence / handling |
+|---|---|---|
+| `FilterMask::Partially` | acacia wrong | vanilla's `FilterMask.STREAM_CODEC` dispatches on `Type` (VarInt) and writes `ByteBufCodecs.BIT_SET` for partial masks, which is `BitSet.toByteArray()` as a byte array (VarInt byte count, little-endian bytes: javap of `ByteBufCodecs$15`); acacia writes a VarInt-prefixed long array. Unused: the bridge never sends `PlayerChat`. Fix in acacia before anyone does |
+| `SetExperience` field order | acacia right | javap `ClientboundSetExperiencePacket.write`: progress float, level VarInt, total VarInt (the Java constructor takes total before level) |
+| `HashedStack::of` | limited, unused | hashes only max stack size, max damage, damage, unbreakable, custom name (plain) and enchantments. The bridge never compares hashes: every click resends the window (`WindowSync::resend`), so prediction, anvil and trade screens do not depend on it |
+| Text components | not byte-identical, same component | azalea writes `{text: ..}`, acacia vanilla's collapsed string tag (`tryCollapseToString`); both decode to one component. Legacy `§` codes: azalea left them in the text for the client's font, `text::legacy` turns them into styles (`legacy_codes_become_the_styles_the_client_draws`) |
+| Modified UTF-8 | acacia wrong (`Tag`) | a chat line, title, boss name, score, container title, item name, lore or book page with NUL or a supplementary character (emoji) needs `DataOutput.writeUTF` bytes. `text::fix` replaces such a string by a token before the body is written and `text::patch` rewrites the NBT string (and its length) in the finished frame (`Clientbound::TEXT` packets, map labels); tested against simdnbt's bytes in `text/tests.rs`. Goes away when `Tag` is fixed |
+| Several components on one stack | same set, other order | acacia writes the patch sorted by component id, azalea in map order; vanilla reads a map. Compared as decoded stacks (`every_stack_decodes_to_what_azalea_wrote`); every single-component stack is byte for byte azalea's |
+| Enchantment order | now by id | azalea held them in a `HashMap`, so the order was arbitrary |
+| Offer with an unmapped result | now skipped | azalea wrote an empty stack, which the client's non-optional `ItemStack` codec rejects |
+| Registry ids | agree | azalea's potion, mob effect and menu numbering against acacia's registries (`azalea_and_acacia_number_*_alike` tests) |
+
+Gaps in acacia kept as workarounds: the modified UTF-8 above; `PlaceGhostRecipe` keeps its display as raw bytes (unused);
+no `UpdateRecipes`, so the stonecutter and smithing data still go out as azalea's packet.
 
 ## Clientbound packets the bridge sends (play)
 
@@ -156,9 +186,10 @@ Handshake, status, login and configuration run on acacia-java-proto's `server` m
 |---|---|---|
 | AcceptTeleportation | OK | VarInt, Vec3, two floats |
 | Attack | OK | VarInt entity id; exists in 26.3 |
-| Chat | OK, parsed by hand | string(256), instant (long millis), salt long, optional signature (bool + 256 bytes), `LastSeenMessages.Update` (VarInt offset, `fixedBitSet(20)` = 3 bytes, checksum byte). `java/signed_chat.rs` validates all of it and hands azalea the message with zeroed signature fields |
-| ChatCommand / ChatCommandSigned | OK, parsed by hand | command string(32767) / plus instant, salt, `ArgumentSignatures` (`list(8)` of string(16) + 256-byte signature), last-seen update. A signed command reaches azalea as a plain `ChatCommand` |
-| ChatSessionUpdate | dropped | UUID, expiry instant, key (at most 512 bytes), key signature (at most 4096), VarInt-prefixed. Sent by a client with Mojang profile keys; the bridge has no use for it, so it is validated and dropped |
+| Chat | OK, acacia's `SignedChat` | string(256), instant (long millis), salt long, optional signature (bool + 256 bytes), `LastSeenMessages.Update` (VarInt offset, `fixedBitSet(20)` = 3 bytes, checksum byte). Only the text is used |
+| ChatCommand / ChatCommandSigned | OK, acacia's | command string(32767) / plus instant, salt, `ArgumentSignatures` (`list(8)` of string(16) + 256-byte signature), last-seen update. Only the command is used |
+| ChatSessionUpdate | OK, acacia's, ignored | UUID, expiry instant, key (at most 512 bytes), key signature (at most 4096), VarInt-prefixed. Sent by a client with Mojang profile keys; the bridge has no use for it |
+| ChatAck | OK, acacia's, ignored | VarInt |
 | ClientCommand | OK | VarInt enum, PerformRespawn 0 |
 | ContainerButtonClick | OK | 2 VarInts |
 | ContainerClick | OK | container id, state id, short slot, byte button, VarInt input type (Pickup .. PickupAll same order), changed-slot map, hashed carried stack (item, count, added hashes, removed ids) |

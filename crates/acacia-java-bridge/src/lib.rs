@@ -24,6 +24,7 @@ mod players;
 mod ride;
 mod skins;
 mod status;
+mod text;
 mod time;
 mod vitals;
 mod wire;

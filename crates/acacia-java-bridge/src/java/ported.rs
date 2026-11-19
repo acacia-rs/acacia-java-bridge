@@ -16,6 +16,11 @@ use acacia_java_proto::{
             world::{GameEvent, Login, PlayerPosition, Respawn, SetDefaultSpawnPosition, SetTime},
             world_border::{InitializeBorder, SetBorderCenter, SetBorderLerpSize, SetBorderSize, SetBorderWarningDelay, SetBorderWarningDistance},
         },
+        play::containers::{
+            BossEvent, ClearTitles, Commands, ContainerClose, ContainerSetContent, ContainerSetData, ContainerSetSlot, DeleteChat, DisguisedChat,
+            MerchantOffers, OpenScreen, PlayerChat, ResetScore, SetActionBarText, SetCursorItem, SetDisplayObjective, SetExperience, SetHeldSlot,
+            SetHealth, SetObjective, SetPlayerInventory, SetPlayerTeam, SetScore, SetSubtitleText, SetTitleText, SetTitlesAnimation, SystemChat, TabList,
+        },
         play::entities::{
             data::SetEntityData,
             effects::{RemoveMobEffect, UpdateAttributes, UpdateMobEffect},
@@ -28,10 +33,13 @@ use acacia_java_proto::{
 };
 
 use super::io::Outgoing;
+use crate::text;
 
 /// A body with its own `play/clientbound` id. Types shared by several packets (`Empty`) have none: see [`Outgoing::acacia`].
 pub trait Clientbound: Wire {
     const ID: i32;
+    /// Carries text components or item stacks, whose NBT strings `text::patch` rewrites.
+    const TEXT: bool = false;
 }
 
 macro_rules! clientbound {
@@ -42,7 +50,49 @@ macro_rules! clientbound {
     };
 }
 
+macro_rules! clientbound_text {
+    ($($ty:ty => $id:ident),* $(,)?) => {
+        $(impl Clientbound for $ty {
+            const ID: i32 = id::$id;
+            const TEXT: bool = true;
+        })*
+    };
+}
+
+clientbound_text! {
+    SetEntityData => SET_ENTITY_DATA,
+    SetEquipment => SET_EQUIPMENT,
+    OpenScreen => OPEN_SCREEN,
+    ContainerSetContent => CONTAINER_SET_CONTENT,
+    ContainerSetSlot => CONTAINER_SET_SLOT,
+    SetCursorItem => SET_CURSOR_ITEM,
+    SetPlayerInventory => SET_PLAYER_INVENTORY,
+    MerchantOffers => MERCHANT_OFFERS,
+    BossEvent => BOSS_EVENT,
+    SetTitleText => SET_TITLE_TEXT,
+    SetSubtitleText => SET_SUBTITLE_TEXT,
+    SetActionBarText => SET_ACTION_BAR_TEXT,
+    SystemChat => SYSTEM_CHAT,
+    PlayerChat => PLAYER_CHAT,
+    DisguisedChat => DISGUISED_CHAT,
+    TabList => TAB_LIST,
+    SetObjective => SET_OBJECTIVE,
+    SetScore => SET_SCORE,
+    SetPlayerTeam => SET_PLAYER_TEAM,
+}
+
 clientbound! {
+    ContainerSetData => CONTAINER_SET_DATA,
+    ContainerClose => CONTAINER_CLOSE,
+    SetHeldSlot => SET_HELD_SLOT,
+    SetHealth => SET_HEALTH,
+    SetExperience => SET_EXPERIENCE,
+    SetTitlesAnimation => SET_TITLES_ANIMATION,
+    ClearTitles => CLEAR_TITLES,
+    DeleteChat => DELETE_CHAT,
+    Commands => COMMANDS,
+    ResetScore => RESET_SCORE,
+    SetDisplayObjective => SET_DISPLAY_OBJECTIVE,
     LevelChunkWithLight => LEVEL_CHUNK_WITH_LIGHT,
     ForgetLevelChunk => FORGET_LEVEL_CHUNK,
     LightUpdate => LIGHT_UPDATE,
@@ -73,7 +123,6 @@ clientbound! {
     StopSound => STOP_SOUND,
     AddEntity => ADD_ENTITY,
     RemoveEntities => REMOVE_ENTITIES,
-    SetEntityData => SET_ENTITY_DATA,
     MoveEntityPos => MOVE_ENTITY_POS,
     MoveEntityPosRot => MOVE_ENTITY_POS_ROT,
     MoveEntityRot => MOVE_ENTITY_ROT,
@@ -86,7 +135,6 @@ clientbound! {
     HurtAnimation => HURT_ANIMATION,
     TakeItemEntity => TAKE_ITEM_ENTITY,
     DamageEvent => DAMAGE_EVENT,
-    SetEquipment => SET_EQUIPMENT,
     UpdateMobEffect => UPDATE_MOB_EFFECT,
     RemoveMobEffect => REMOVE_MOB_EFFECT,
     UpdateAttributes => UPDATE_ATTRIBUTES,
@@ -96,7 +144,11 @@ clientbound! {
 
 impl<P: Clientbound> From<P> for Outgoing {
     fn from(packet: P) -> Self {
-        Outgoing::acacia(P::ID, &packet)
+        let out = Outgoing::acacia(P::ID, &packet);
+        match out {
+            Outgoing::Frame(frame) if P::TEXT => Outgoing::Frame(text::patch(frame)),
+            other => other,
+        }
     }
 }
 

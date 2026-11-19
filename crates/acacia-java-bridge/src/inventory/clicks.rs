@@ -6,8 +6,7 @@ use acacia_bot::{
     items::{Click, SlotRef},
     workstation::BeaconEffect,
 };
-use azalea_inventory::operations::ClickType;
-use azalea_protocol::packets::game::s_container_click::ServerboundContainerClick;
+use acacia_java_proto::server::play::containers::{ContainerClick, ContainerInput};
 
 use super::{
     layout::Layout,
@@ -58,31 +57,32 @@ pub struct Drag {
 }
 
 /// The move a click asks for; `None` when there is none to make (a drag's start, an unsupported click).
-pub fn parse(click: &ServerboundContainerClick, layout: Layout, drag: &mut Drag, picks: Picks) -> Option<Move> {
-    let target = layout.slot(click.slot_num);
-    if layout.result() == Some(click.slot_num) {
+pub fn parse(click: &ContainerClick, layout: Layout, drag: &mut Drag, picks: Picks) -> Option<Move> {
+    let target = layout.slot(click.slot);
+    let button = click.button as u8;
+    if layout.result() == Some(click.slot) {
         return result_move(click, layout, picks);
     }
-    match click.click_type {
-        ClickType::Pickup if click.slot_num == OUTSIDE => Some(Move::DropCursor { one: click.button_num == 1 }),
-        ClickType::Pickup => Some(Move::Click(target?, if click.button_num == 1 { Click::Right } else { Click::Left })),
-        ClickType::QuickMove => match (layout, target?) {
+    match click.input {
+        ContainerInput::Pickup if click.slot == OUTSIDE => Some(Move::DropCursor { one: button == 1 }),
+        ContainerInput::Pickup => Some(Move::Click(target?, if button == 1 { Click::Right } else { Click::Left })),
+        ContainerInput::QuickMove => match (layout, target?) {
             (Layout::Station(station), from @ (SlotRef::Main(_) | SlotRef::Armor(_) | SlotRef::Offhand)) => Some(Move::Fill { station, from }),
             (_, slot) => Some(Move::Click(slot, Click::Shift)),
         },
-        ClickType::Swap => {
-            let key = match click.button_num {
+        ContainerInput::Swap => {
+            let key = match button {
                 n @ 0..=8 => SlotRef::Main(n),
                 OFFHAND_KEY => SlotRef::Offhand,
                 _ => return None,
             };
             Some(Move::Swap(target?, key))
         }
-        ClickType::Throw => Some(Move::Throw { slot: target?, all: click.button_num == 1 }),
+        ContainerInput::Throw => Some(Move::Throw { slot: target?, all: button == 1 }),
         // button: stage in the low two bits (0 start, 1 slot, 2 end), then 0 left, 1 right, 2 middle (creative)
-        ClickType::QuickCraft => match click.button_num & 3 {
+        ContainerInput::QuickCraft => match button & 3 {
             0 => {
-                *drag = Drag { slots: Vec::new(), one_each: click.button_num >> 2 == 1 };
+                *drag = Drag { slots: Vec::new(), one_each: button >> 2 == 1 };
                 None
             }
             1 => {
@@ -95,24 +95,24 @@ pub fn parse(click: &ServerboundContainerClick, layout: Layout, drag: &mut Drag,
             }
         },
         // TODO: double-click gather (PickupAll), creative middle-click (Clone)
-        ClickType::PickupAll | ClickType::Clone => None,
+        ContainerInput::PickupAll | ContainerInput::Clone => None,
     }
 }
 
 /// A click on a result slot. Nothing can be put or dragged into it and a double-click does not gather from it, so
 /// those (and the middle click) make no move.
-fn result_move(click: &ServerboundContainerClick, layout: Layout, picks: Picks) -> Option<Move> {
+fn result_move(click: &ContainerClick, layout: Layout, picks: Picks) -> Option<Move> {
     let once = |to_cursor: bool| match layout {
         Layout::Station(station) => Move::Take { station, picks: picks.clone(), all: !to_cursor },
         _ => Move::Craft { times: if to_cursor { 1 } else { u8::MAX }, to_cursor },
     };
     let to = |key| Some(Move::ResultTo(Box::new(once(true)), key));
-    match (click.click_type, click.button_num) {
-        (ClickType::Pickup, _) => Some(once(true)),
-        (ClickType::QuickMove, _) => Some(once(false)),
-        (ClickType::Swap, n @ 0..=8) => to(SlotRef::Main(n)),
-        (ClickType::Swap, OFFHAND_KEY) => to(SlotRef::Offhand),
-        (ClickType::Throw, button) => Some(Move::ResultDrop { take: Box::new(once(true)), all: button == 1 }),
+    match (click.input, click.button as u8) {
+        (ContainerInput::Pickup, _) => Some(once(true)),
+        (ContainerInput::QuickMove, _) => Some(once(false)),
+        (ContainerInput::Swap, n @ 0..=8) => to(SlotRef::Main(n)),
+        (ContainerInput::Swap, OFFHAND_KEY) => to(SlotRef::Offhand),
+        (ContainerInput::Throw, button) => Some(Move::ResultDrop { take: Box::new(once(true)), all: button == 1 }),
         _ => None,
     }
 }
@@ -214,38 +214,28 @@ pub async fn run(bot: &mut Bot, m: Move) -> Result<(), ActionError> {
 
 #[cfg(test)]
 mod tests {
-    use azalea_protocol::packets::game::s_container_click::HashedStack;
-
     use super::*;
 
-    fn on_result(click_type: ClickType, button_num: u8) -> Option<Move> {
-        let click = ServerboundContainerClick {
-            container_id: 0,
-            state_id: 0,
-            slot_num: 0,
-            button_num,
-            click_type,
-            changed_slots: Default::default(),
-            carried_item: HashedStack(None),
-        };
+    fn on_result(input: ContainerInput, button: u8) -> Option<Move> {
+        let click = ContainerClick { container: 0, state_id: 0, slot: 0, button: button as i8, input, changed: Vec::new(), carried: None };
         parse(&click, Layout::Player, &mut Drag::default(), Picks::default())
     }
 
     #[test]
     fn drop_key_on_a_result_drops_the_craft() {
-        assert!(matches!(on_result(ClickType::Throw, 0), Some(Move::ResultDrop { all: false, .. })));
-        assert!(matches!(on_result(ClickType::Throw, 1), Some(Move::ResultDrop { all: true, .. })));
+        assert!(matches!(on_result(ContainerInput::Throw, 0), Some(Move::ResultDrop { all: false, .. })));
+        assert!(matches!(on_result(ContainerInput::Throw, 1), Some(Move::ResultDrop { all: true, .. })));
     }
 
     #[test]
     fn offhand_key_takes_the_result_into_the_offhand() {
-        assert!(matches!(on_result(ClickType::Swap, OFFHAND_KEY), Some(Move::ResultTo(_, SlotRef::Offhand))));
+        assert!(matches!(on_result(ContainerInput::Swap, OFFHAND_KEY), Some(Move::ResultTo(_, SlotRef::Offhand))));
     }
 
     #[test]
     fn nothing_is_placed_or_gathered_on_a_result() {
-        assert!(on_result(ClickType::PickupAll, 0).is_none());
-        assert!(on_result(ClickType::QuickCraft, 1).is_none());
-        assert!(on_result(ClickType::Clone, 2).is_none());
+        assert!(on_result(ContainerInput::PickupAll, 0).is_none());
+        assert!(on_result(ContainerInput::QuickCraft, 1).is_none());
+        assert!(on_result(ContainerInput::Clone, 2).is_none());
     }
 }

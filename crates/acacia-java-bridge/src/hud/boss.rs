@@ -7,13 +7,10 @@ use acacia_bot::{
     proto::packets::{BossEventColor, BossEventOverlay},
     state::BossBar,
 };
-use azalea_protocol::packets::game::{
-    ClientboundGamePacket,
-    c_boss_event::{AddOperation, BossBarColor, BossBarOverlay, ClientboundBossEvent, Operation, Properties, Style},
-};
+use acacia_java_proto::server::play::containers::{BossColor, BossEvent, BossFlags, BossOperation, BossOverlay};
 use uuid::Uuid;
 
-use crate::chat;
+use crate::{chat, java::io::Outgoing};
 
 /// Java identifies a bar by UUID; the Bedrock entity id fills the low half.
 const UUID_HIGH: u64 = 0xacac_1a00_b055_0000;
@@ -24,34 +21,35 @@ pub struct BossSync {
 }
 
 impl BossSync {
-    pub fn poll(&mut self, bot: &Bot) -> Vec<ClientboundGamePacket> {
-        self.diff(&bot.state().environment.boss_bars)
+    pub fn poll(&mut self, bot: &Bot) -> Vec<Outgoing> {
+        self.diff(&bot.state().environment.boss_bars).into_iter().map(Outgoing::from).collect()
     }
 
-    fn diff(&mut self, bars: &HashMap<i64, BossBar>) -> Vec<ClientboundGamePacket> {
+    fn diff(&mut self, bars: &HashMap<i64, BossBar>) -> Vec<BossEvent> {
         let mut out = Vec::new();
         let gone: Vec<i64> = self.sent.keys().filter(|id| !bars.contains_key(id)).copied().collect();
         for id in gone {
             self.sent.remove(&id);
-            out.push(event(id, Operation::Remove));
+            out.push(event(id, BossOperation::Remove));
         }
         for (&id, bar) in bars {
             match self.sent.get(&id) {
-                None => out.push(event(id, Operation::Add(AddOperation {
+                None => out.push(event(id, BossOperation::Add {
                     name: chat::name_or_key(&bar.title),
                     progress: progress(bar),
-                    style: style(bar),
-                    properties: Properties { darken_screen: false, play_music: false, create_world_fog: false },
-                }))),
+                    color: color(bar),
+                    overlay: overlay(bar),
+                    flags: BossFlags::default(),
+                })),
                 Some(old) => {
                     if old.title != bar.title {
-                        out.push(event(id, Operation::UpdateName(chat::name_or_key(&bar.title))));
+                        out.push(event(id, BossOperation::UpdateName(chat::name_or_key(&bar.title))));
                     }
                     if old.progress != bar.progress {
-                        out.push(event(id, Operation::UpdateProgress(progress(bar))));
+                        out.push(event(id, BossOperation::UpdateProgress(progress(bar))));
                     }
                     if (&old.color, &old.overlay) != (&bar.color, &bar.overlay) {
-                        out.push(event(id, Operation::UpdateStyle(style(bar))));
+                        out.push(event(id, BossOperation::UpdateStyle { color: color(bar), overlay: overlay(bar) }));
                     }
                 }
             }
@@ -61,32 +59,34 @@ impl BossSync {
     }
 }
 
-fn event(id: i64, operation: Operation) -> ClientboundGamePacket {
-    ClientboundGamePacket::BossEvent(ClientboundBossEvent { id: Uuid::from_u64_pair(UUID_HIGH, id as u64), operation })
+fn event(id: i64, operation: BossOperation) -> BossEvent {
+    BossEvent { id: Uuid::from_u64_pair(UUID_HIGH, id as u64).as_u128(), operation }
 }
 
 fn progress(bar: &BossBar) -> f32 {
     bar.progress.clamp(0.0, 1.0)
 }
 
-fn style(bar: &BossBar) -> Style {
-    let color = match bar.color {
-        BossEventColor::Pink => BossBarColor::Pink,
-        BossEventColor::Blue => BossBarColor::Blue,
-        BossEventColor::Red => BossBarColor::Red,
-        BossEventColor::Green => BossBarColor::Green,
-        BossEventColor::Yellow => BossBarColor::Yellow,
-        BossEventColor::Purple | BossEventColor::RebeccaPurple => BossBarColor::Purple,
-        _ => BossBarColor::White,
-    };
-    let overlay = match bar.overlay {
-        BossEventOverlay::Notched6 => BossBarOverlay::Notched6,
-        BossEventOverlay::Notched10 => BossBarOverlay::Notched10,
-        BossEventOverlay::Notched12 => BossBarOverlay::Notched12,
-        BossEventOverlay::Notched20 => BossBarOverlay::Notched20,
-        _ => BossBarOverlay::Progress,
-    };
-    Style { color, overlay }
+fn color(bar: &BossBar) -> BossColor {
+    match bar.color {
+        BossEventColor::Pink => BossColor::Pink,
+        BossEventColor::Blue => BossColor::Blue,
+        BossEventColor::Red => BossColor::Red,
+        BossEventColor::Green => BossColor::Green,
+        BossEventColor::Yellow => BossColor::Yellow,
+        BossEventColor::Purple | BossEventColor::RebeccaPurple => BossColor::Purple,
+        _ => BossColor::White,
+    }
+}
+
+fn overlay(bar: &BossBar) -> BossOverlay {
+    match bar.overlay {
+        BossEventOverlay::Notched6 => BossOverlay::Notched6,
+        BossEventOverlay::Notched10 => BossOverlay::Notched10,
+        BossEventOverlay::Notched12 => BossOverlay::Notched12,
+        BossEventOverlay::Notched20 => BossOverlay::Notched20,
+        _ => BossOverlay::Progress,
+    }
 }
 
 #[cfg(test)]
@@ -97,27 +97,21 @@ mod tests {
         BossBar { title: title.into(), progress, color: BossEventColor::Red, overlay: BossEventOverlay::Progress }
     }
 
-    fn ops(packets: Vec<ClientboundGamePacket>) -> Vec<Operation> {
-        packets
-            .into_iter()
-            .map(|p| match p {
-                ClientboundGamePacket::BossEvent(e) => e.operation,
-                other => panic!("{other:?}"),
-            })
-            .collect()
+    fn ops(events: Vec<BossEvent>) -> Vec<BossOperation> {
+        events.into_iter().map(|e| e.operation).collect()
     }
 
     #[test]
     fn add_update_and_remove_follow_the_state() {
         let mut sync = BossSync::default();
         let mut bars = HashMap::from([(7, bar("Wither", 1.0))]);
-        assert!(matches!(ops(sync.diff(&bars))[..], [Operation::Add(_)]));
+        assert!(matches!(ops(sync.diff(&bars))[..], [BossOperation::Add { .. }]));
         assert!(sync.diff(&bars).is_empty(), "unchanged state sends nothing");
         bars.insert(7, bar("Wither", 0.5));
-        assert_eq!(ops(sync.diff(&bars)), [Operation::UpdateProgress(0.5)]);
+        assert_eq!(ops(sync.diff(&bars)), [BossOperation::UpdateProgress(0.5)]);
         bars.get_mut(&7).unwrap().color = BossEventColor::Blue;
-        assert!(matches!(ops(sync.diff(&bars))[..], [Operation::UpdateStyle(_)]));
+        assert!(matches!(ops(sync.diff(&bars))[..], [BossOperation::UpdateStyle { .. }]));
         bars.clear();
-        assert_eq!(ops(sync.diff(&bars)), [Operation::Remove]);
+        assert_eq!(ops(sync.diff(&bars)), [BossOperation::Remove]);
     }
 }

@@ -86,6 +86,7 @@ pub async fn play(conn: GameConn, profile: GameProfile, mut bot: Bot, registries
                 let action = match &packet {
                     Incoming::Packet(p) => blocks::action(p),
                     Incoming::Entity(e) => blocks::frame_action(e, level.entities()),
+                    Incoming::Play(_) => None,
                 };
                 if let Some(action) = action {
                     let ack = blocks::run(&mut bot, action, &mut inbox, &mut backlog).await;
@@ -102,9 +103,11 @@ pub async fn play(conn: GameConn, profile: GameProfile, mut bot: Bot, registries
                     if p.action == ClientCommand::PerformRespawn {
                         bot.respawn();
                     }
-                } else {
-                    let Incoming::Packet(packet) = packet else { continue };
-                    match level.inventory.inbound(&packet, &mut bot) {
+                } else if let Incoming::Play(p) = &packet {
+                    if chat::inbound(p, &bot) {
+                        continue;
+                    }
+                    match level.inventory.inbound(p, &mut bot) {
                         Inbound::Move(m) => {
                             if let Err(e) = inventory::run(&mut bot, m).await {
                                 tracing::debug!(error = %e, "inventory click refused");
@@ -118,12 +121,12 @@ pub async fn play(conn: GameConn, profile: GameProfile, mut bot: Bot, registries
                                 tracing::debug!(error = %e, "container close");
                             }
                         }
-                        Inbound::Handled => {}
-                        Inbound::NotMine => {
-                            if !chat::inbound(&packet, &bot) && !level.combat_inbound(&packet, &mut bot) {
-                                movement.inbound(&packet, &mut bot);
-                            }
-                        }
+                        Inbound::Handled | Inbound::NotMine => {}
+                    }
+                } else {
+                    let Incoming::Packet(packet) = packet else { continue };
+                    if !level.combat_inbound(&packet, &mut bot) {
+                        movement.inbound(&packet, &mut bot);
                     }
                 }
             }
@@ -166,7 +169,7 @@ pub async fn play(conn: GameConn, profile: GameProfile, mut bot: Bot, registries
                     let pickup = level.pickup(&p, &bot);
                     let command = chat::command_output(&p).into_iter().map(Outgoing::from);
                     let out = command.chain(movement::knockback(&p, &bot)).chain(animated);
-                    for packet in out.chain(closed.into_iter().map(Outgoing::from)).chain(titled.into_iter().map(Outgoing::from)).chain(pickup) {
+                    for packet in out.chain(closed.into_iter().map(Outgoing::from)).chain(titled).chain(pickup) {
                         send(packet)?;
                     }
                 }
@@ -186,7 +189,7 @@ pub async fn play(conn: GameConn, profile: GameProfile, mut bot: Bot, registries
                     for painting in held_paintings.drain(..) {
                         level.observe(&painting);
                     }
-                    for out in opening.into_iter().chain(held_titles.drain(..).map(Outgoing::from)) {
+                    for out in opening.into_iter().chain(held_titles.drain(..)) {
                         send(out)?;
                     }
                     watch.started(Instant::now());

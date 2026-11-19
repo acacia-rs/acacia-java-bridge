@@ -13,6 +13,7 @@ use tokio::{sync::mpsc, task::JoinHandle};
 use super::{
     config::GameConn,
     entity_in::{EntityIn, Incoming},
+    play_in::PlayIn,
     serverbound,
 };
 
@@ -51,13 +52,14 @@ pub fn split(conn: GameConn) -> (Inbox, Outbox, JoinHandle<anyhow::Result<()>>) 
         loop {
             let packet = match reader.raw.read().await {
                 Ok(frame) => match serverbound::prepare(frame) {
-                    Some(frame) => match EntityIn::decode(&frame) {
-                        Some(Ok(entity)) => Ok(Incoming::Entity(entity)),
-                        Some(Err(e)) => {
-                            tracing::debug!(error = %e, "serverbound entity frame dropped");
+                    Some(frame) => match (EntityIn::decode(&frame), PlayIn::decode(&frame)) {
+                        (Some(Ok(entity)), _) => Ok(Incoming::Entity(entity)),
+                        (_, Some(Ok(play))) => Ok(Incoming::Play(play)),
+                        (Some(Err(e)), _) | (_, Some(Err(e))) => {
+                            tracing::debug!(error = %e, "serverbound frame dropped");
                             continue;
                         }
-                        None => deserialize_packet(&mut Cursor::new(&frame[..])).map(Incoming::Packet),
+                        (None, None) => deserialize_packet(&mut Cursor::new(&frame[..])).map(Incoming::Packet),
                     },
                     None => continue,
                 },

@@ -5,7 +5,6 @@ use acacia_java_proto::{
     actions::{Direction as WireDirection, Hand},
     ids::play::clientbound,
     entity::{LpVec3, PositionPath},
-    item::ItemStack as WireStack,
     server::play::entities::{
         data::{DataItem, DataValue, EntityData, SetEntityData},
         effects::{AttributeModifier, AttributeSnapshot, UpdateAttributes},
@@ -15,10 +14,8 @@ use acacia_java_proto::{
     text::Content,
     Wire,
 };
-use azalea_buf::AzBuf;
 use azalea_core::{direction::Direction, entity_id::MinecraftEntityId, position::Vec3};
 use azalea_entity::{EntityDataItem, EntityDataValue, EntityMetadataItems, LookDirection};
-use azalea_inventory::ItemStack;
 use azalea_protocol::packets::game::{ClientboundGamePacket, c_set_entity_data::ClientboundSetEntityData};
 use azalea_registry::{
     Registry,
@@ -111,21 +108,6 @@ pub fn update_attributes(id: MinecraftEntityId, attributes: Vec<AttributeSnapsho
 
 pub fn direction(d: Direction) -> WireDirection {
     WireDirection::from_index(data_3d(d)).expect("3D data values are directions")
-}
-
-/// The stack as acacia writes it, through its wire form: acacia's `Components` keeps the components it types (name,
-/// lore, damage, enchantments, dye, map id, potion, stew, books, trim, profile, banner) and skips the rest, which is
-/// every one the bridge sets (`items::wire_tests`). `None` for an empty stack.
-pub fn stack(stack: &ItemStack) -> Option<WireStack> {
-    let mut bytes = Vec::new();
-    stack.azalea_write(&mut bytes).ok()?;
-    match <Option<WireStack>>::read(&mut &bytes[..]) {
-        Ok(wire) => wire,
-        Err(e) => {
-            tracing::warn!(error = %e, "an item stack acacia cannot read was sent empty");
-            None
-        }
-    }
 }
 
 /// `SetEntityData` for the items, none when there are none. acacia's `Tag` writes strings as plain UTF-8 where vanilla
