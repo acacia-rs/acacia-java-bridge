@@ -10,20 +10,27 @@ use acacia_bot::{
     proto::{Packet, RawPacket, packets::Animate, packets::AnimateActionId},
     state::{GameState, ITEM_KIND},
 };
-use azalea_core::entity_id::MinecraftEntityId;
-use azalea_entity::{EntityDataItem, EntityDataValue, EntityMetadataItems};
-use azalea_protocol::packets::game::{
-    ClientboundGamePacket, ServerboundGamePacket,
-    c_animate::{AnimationAction, ClientboundAnimate},
-    c_entity_event::ClientboundEntityEvent,
-    c_hurt_animation::ClientboundHurtAnimation,
-    c_set_entity_data::ClientboundSetEntityData,
-    s_interact::InteractionHand,
-    s_player_action::Action as PlayerAction,
+use acacia_java_proto::{
+    VarInt,
+    actions::Hand,
+    server::play::entities::{
+        data::{DataItem, DataValue},
+        status::{Animate as WireAnimate, EntityEvent, HurtAnimation},
+    },
 };
+use azalea_core::entity_id::MinecraftEntityId;
+use azalea_protocol::packets::game::{ServerboundGamePacket, s_player_action::Action as PlayerAction};
 use std::collections::HashMap;
 
-use crate::entities::{EntitySync, PLAYER_ID};
+use crate::{
+    entities::{EntitySync, PLAYER_ID, packets},
+    java::{entity_in::EntityIn, io::Outgoing},
+};
+
+/// `ClientboundAnimatePacket` actions (javap constants); swings are `ClientboundSwingAnimationPacket` now.
+const WAKE_UP: u8 = 0;
+const CRITICAL_HIT: u8 = 1;
+const MAGIC_CRITICAL_HIT: u8 = 2;
 
 /// The entity event that plays the death animation.
 const DEATH_EVENT: u8 = 3;
@@ -54,26 +61,34 @@ pub struct CombatSync {
 
 impl CombatSync {
     /// Whether `packet` was a combat packet, acted on.
-    pub fn inbound(&mut self, packet: &ServerboundGamePacket, bot: &mut Bot, entities: &EntitySync) -> bool {
+    pub fn inbound(&mut self, packet: &ServerboundGamePacket, bot: &mut Bot) -> bool {
         match packet {
-            ServerboundGamePacket::Attack(p) => self.click(bot, entities, p.entity_id, true),
-            ServerboundGamePacket::Interact(p) => {
-                if p.hand == InteractionHand::MainHand {
-                    self.click(bot, entities, p.entity_id, false);
+            ServerboundGamePacket::PlayerAction(p) if p.action == PlayerAction::ReleaseUseItem => bot.release_item(),
+            _ => return false,
+        }
+        true
+    }
+
+    /// Whether `packet` was a combat packet, acted on.
+    pub fn entity_inbound(&mut self, packet: &EntityIn, bot: &mut Bot, entities: &EntitySync) -> bool {
+        match packet {
+            EntityIn::Attack(p) => self.click(bot, entities, MinecraftEntityId(p.entity.0), true),
+            EntityIn::Interact(p) => {
+                if p.hand == Hand::Main {
+                    self.click(bot, entities, MinecraftEntityId(p.entity.0), false);
                 }
             }
-            ServerboundGamePacket::Punch(_) => {
+            EntityIn::Punch(_) => {
                 if !self.last_click.is_some_and(|t| t.elapsed() < SWING_ECHO) {
                     bot.swing();
                 }
             }
             // BDS uses nothing from the offhand, whatever the transaction says: docs/DESIGN.md, Offhand use
-            ServerboundGamePacket::UseItem(p) => {
-                if p.hand == InteractionHand::MainHand {
+            EntityIn::UseItem(p) => {
+                if p.hand == Hand::Main {
                     bot.use_item();
                 }
             }
-            ServerboundGamePacket::PlayerAction(p) if p.action == PlayerAction::ReleaseUseItem => bot.release_item(),
             _ => return false,
         }
         true
@@ -93,7 +108,7 @@ impl CombatSync {
     }
 
     /// Hurt and death animations and mob health, as counts and values that changed since the last poll.
-    pub fn poll(&mut self, bot: &Bot, entities: &EntitySync) -> Vec<ClientboundGamePacket> {
+    pub fn poll(&mut self, bot: &Bot, entities: &EntitySync) -> Vec<Outgoing> {
         let state = bot.state();
         let mut out = Vec::new();
         let clicked = self.last_target.filter(|_| self.last_click.is_some_and(|t| t.elapsed() < OWN_HIT_WINDOW));
@@ -117,12 +132,12 @@ impl CombatSync {
             if let Some(health) = state.entities.get(runtime_id).and_then(|e| e.health()) {
                 if seen.health != Some(health) {
                     seen.health = Some(health);
-                    out.push(health_field(id, health));
+                    out.extend(health_field(id, health));
                 }
             }
             let dying = state.hurts.dying(runtime_id);
             if dying && !seen.dying {
-                out.push(ClientboundGamePacket::EntityEvent(ClientboundEntityEvent { entity_id: id, event_id: DEATH_EVENT }));
+                out.push(EntityEvent { entity: id.0, event: DEATH_EVENT }.into());
             }
             seen.dying = dying;
         }
@@ -165,7 +180,7 @@ fn hurt_yaw(dx: f32, dz: f32, victim_yaw: f32) -> f32 {
 }
 
 /// Another player's swing or crit.
-pub fn animate(packet: &RawPacket, bot: &Bot, entities: &EntitySync) -> Option<ClientboundGamePacket> {
+pub fn animate(packet: &RawPacket, bot: &Bot, entities: &EntitySync) -> Option<Outgoing> {
     if packet.id != Animate::ID {
         return None;
     }
@@ -173,24 +188,23 @@ pub fn animate(packet: &RawPacket, bot: &Bot, entities: &EntitySync) -> Option<C
     if a.runtime_entity_id == bot.state().player.runtime_entity_id {
         return None;
     }
+    let id = entities.java_id(a.runtime_entity_id)?;
     let action = match a.action_id {
-        AnimateActionId::SwingArm => AnimationAction::SwingMainHand,
-        AnimateActionId::CriticalHit => AnimationAction::CriticalHit,
-        AnimateActionId::MagicCriticalHit => AnimationAction::MagicCriticalHit,
-        AnimateActionId::WakeUp => AnimationAction::WakeUp,
+        AnimateActionId::SwingArm => return Some(packets::swing(id)),
+        AnimateActionId::CriticalHit => CRITICAL_HIT,
+        AnimateActionId::MagicCriticalHit => MAGIC_CRITICAL_HIT,
+        AnimateActionId::WakeUp => WAKE_UP,
         _ => return None,
     };
-    let id = entities.java_id(a.runtime_entity_id)?;
-    Some(ClientboundGamePacket::Animate(ClientboundAnimate { id, action }))
+    Some(WireAnimate { entity: VarInt(id.0), action }.into())
 }
 
-fn hurt(id: MinecraftEntityId, yaw: f32) -> ClientboundGamePacket {
-    ClientboundGamePacket::HurtAnimation(ClientboundHurtAnimation { id, yaw })
+fn hurt(id: MinecraftEntityId, yaw: f32) -> Outgoing {
+    HurtAnimation { entity: VarInt(id.0), yaw }.into()
 }
 
-fn health_field(id: MinecraftEntityId, health: f32) -> ClientboundGamePacket {
-    let item = EntityDataItem { index: HEALTH_FIELD, value: EntityDataValue::Float(health) };
-    ClientboundGamePacket::SetEntityData(ClientboundSetEntityData { id, packed_items: EntityMetadataItems(vec![item]) })
+fn health_field(id: MinecraftEntityId, health: f32) -> Vec<Outgoing> {
+    packets::data(id, vec![DataItem::new(HEALTH_FIELD, DataValue::Float(health))])
 }
 
 #[cfg(test)]

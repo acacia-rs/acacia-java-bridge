@@ -7,14 +7,15 @@ mod frame_sync;
 mod frames;
 mod kinds;
 mod metadata;
+pub mod packets;
 mod painting_sizes;
 mod paintings;
 mod pickup;
+#[cfg(test)]
+pub mod stack_tests;
 mod variants;
 mod vehicle;
 mod villagers;
-#[cfg(test)]
-mod wire_tests;
 
 use std::collections::{HashMap, HashSet};
 
@@ -23,16 +24,8 @@ use acacia_bot::{
     proto::types::{MetadataDictionaryItemKey as Key, Vec3f},
     state::Entity,
 };
-use azalea_core::{delta::LpVec3, direction::Direction, entity_id::MinecraftEntityId, position::Vec3};
-use azalea_entity::{EntityDataItem, EntityMetadataItems, LookDirection};
-use azalea_protocol::packets::game::{
-    ClientboundGamePacket,
-    c_add_entity::ClientboundAddEntity,
-    c_entity_position_sync::{ClientboundEntityPositionSync, PositionPath},
-    c_remove_entities::ClientboundRemoveEntities,
-    c_set_entity_data::ClientboundSetEntityData,
-    c_rotate_head::ClientboundRotateHead,
-};
+use acacia_java_proto::server::play::entities::{data::DataItem, spawn::AddEntity};
+use azalea_core::{direction::Direction, entity_id::MinecraftEntityId, position::Vec3};
 use uuid::Uuid;
 
 pub use self::{
@@ -44,8 +37,9 @@ pub use self::{
 use self::{falling::FallingBlocks, frame_sync::FrameSync, paintings::Paintings, variants::Variants};
 use acacia_bot::proto::RawPacket;
 use azalea_registry::builtin::EntityKind;
+use self::packets::{add_entity, angle};
 use crate::{
-    java::recorded::Registries,
+    java::{io::Outgoing, recorded::Registries},
     players::{PlayerListSync, java_uuid},
 };
 
@@ -61,7 +55,7 @@ struct Sent {
     yaw: f32,
     pitch: f32,
     head_yaw: f32,
-    data: Vec<EntityDataItem>,
+    data: Vec<DataItem>,
     equipment: equipment::Slots,
 }
 
@@ -97,9 +91,9 @@ impl EntitySync {
     }
 
     /// Removes everything the client holds: a Respawn into the same dimension keeps the client's entities.
-    pub fn remove_all(&self) -> Option<ClientboundGamePacket> {
-        let entity_ids: Vec<_> = self.sent.values().map(|s| s.id).chain(self.painted.values().copied()).chain(self.frames.entity_ids()).collect();
-        (!entity_ids.is_empty()).then(|| ClientboundGamePacket::RemoveEntities(ClientboundRemoveEntities { entity_ids }))
+    pub fn remove_all(&self) -> Option<Outgoing> {
+        let ids: Vec<_> = self.sent.values().map(|s| s.id).chain(self.painted.values().copied()).chain(self.frames.entity_ids()).collect();
+        (!ids.is_empty()).then(|| packets::remove(ids))
     }
 
     pub fn tracked(&self) -> impl Iterator<Item = (u64, MinecraftEntityId)> + '_ {
@@ -121,13 +115,12 @@ impl EntitySync {
 
     /// Players spawn only once listed (the Java client drops a player entity it has no profile for), so poll
     /// `players` first.
-    pub fn poll(&mut self, bot: &Bot, players: &PlayerListSync) -> Vec<ClientboundGamePacket> {
+    pub fn poll(&mut self, bot: &Bot, players: &PlayerListSync) -> Vec<Outgoing> {
         let entities = &bot.state().entities;
         let mut out = Vec::new();
         let gone: Vec<u64> = self.sent.keys().filter(|id| entities.get(**id).is_none()).copied().collect();
         if !gone.is_empty() {
-            let entity_ids = gone.iter().filter_map(|id| self.sent.remove(id)).map(|s| s.id).collect();
-            out.push(ClientboundGamePacket::RemoveEntities(ClientboundRemoveEntities { entity_ids }));
+            out.push(packets::remove(gone.iter().filter_map(|id| self.sent.remove(id)).map(|s| s.id)));
         }
         for e in entities.iter() {
             match self.sent.get_mut(&e.runtime_id) {
@@ -136,15 +129,15 @@ impl EntitySync {
                     let data = metadata::of(e, bot, &self.variants);
                     let update = metadata::changed(&sent.data, &data);
                     sent.data = data;
-                    out.extend(data_packet(sent.id, update));
+                    out.extend(packets::data(sent.id, update));
                     sync_equipment(sent, e, bot, &mut out);
                 }
                 None => {
                     if let Some(add) = self.spawn(e, bot, players) {
-                        let id = add.id;
-                        out.push(ClientboundGamePacket::AddEntity(add));
+                        let id = MinecraftEntityId(add.id.0);
+                        out.push(add.into());
                         let data = metadata::of(e, bot, &self.variants);
-                        out.extend(data_packet(id, data.clone()));
+                        out.extend(packets::data(id, data.clone()));
                         if let Some(sent) = self.sent.get_mut(&e.runtime_id) {
                             sent.data = data;
                             sync_equipment(sent, e, bot, &mut out);
@@ -159,30 +152,20 @@ impl EntitySync {
     }
 
     /// Spawns and removes the painting entities `paintings` tracks (they are not in the bot's entity list).
-    fn poll_paintings(&mut self) -> Vec<ClientboundGamePacket> {
+    fn poll_paintings(&mut self) -> Vec<Outgoing> {
         let mut out = Vec::new();
         let gone: Vec<i64> = self.painted.keys().filter(|id| !self.paintings.contains(**id)).copied().collect();
         if !gone.is_empty() {
-            let entity_ids = gone.iter().filter_map(|id| self.painted.remove(id)).collect();
-            out.push(ClientboundGamePacket::RemoveEntities(ClientboundRemoveEntities { entity_ids }));
+            out.push(packets::remove(gone.iter().filter_map(|id| self.painted.remove(id))));
         }
         let fresh: Vec<_> = self.paintings.iter().filter(|(id, _)| !self.painted.contains_key(id)).collect();
         for (unique_id, painting) in fresh {
             let id = MinecraftEntityId(self.next_id);
             self.next_id += 1;
             self.painted.insert(unique_id, id);
-            out.push(ClientboundGamePacket::AddEntity(ClientboundAddEntity {
-                id,
-                uuid: Uuid::from_u64_pair(UUID_PREFIX, unique_id as u64),
-                entity_type: EntityKind::Painting,
-                position: painting.position,
-                movement: LpVec3::Zero,
-                x_rot: 0,
-                y_rot: 0,
-                y_head_rot: 0,
-                data: paintings::data_3d(painting.direction),
-            }));
-            out.extend(data_packet(id, painting.data.clone()));
+            let uuid = Uuid::from_u64_pair(UUID_PREFIX, unique_id as u64);
+            out.push(add_entity(id, uuid, EntityKind::Painting, &painting.position, [0; 3], packets::data_3d(painting.direction)).into());
+            out.extend(packets::data(id, painting.data.clone()));
         }
         out
     }
@@ -214,7 +197,7 @@ impl EntitySync {
         self.paintings.observe(packet);
     }
 
-    fn spawn(&mut self, e: &Entity, bot: &Bot, players: &PlayerListSync) -> Option<ClientboundAddEntity> {
+    fn spawn(&mut self, e: &Entity, bot: &Bot, players: &PlayerListSync) -> Option<AddEntity> {
         let entity_type = kinds::java(&e.kind, e.metadata.int(Key::Variant));
         tracing::debug!(target: "entities", kind = %e.kind, variant = e.metadata.int(Key::Variant), java = ?entity_type, "spawn");
         let entity_type = entity_type?;
@@ -227,56 +210,31 @@ impl EntitySync {
         let pos = java_feet(e);
         self.sent.insert(e.runtime_id, Sent { id, pos: pos.clone(), yaw: e.yaw, pitch: e.pitch, head_yaw: e.head_yaw, data: Vec::new(), equipment: Vec::new() });
         let data = if e.kind == "minecraft:falling_block" { self.falling.state(bot, e) } else { 0 };
-        Some(ClientboundAddEntity {
-            id,
-            uuid,
-            entity_type,
-            position: java_vec(&pos),
-            movement: LpVec3::Zero,
-            x_rot: angle(e.pitch),
-            y_rot: angle(java_yaw(e)),
-            y_head_rot: angle(e.head_yaw),
-            data,
-        })
+        Some(add_entity(id, uuid, entity_type, &java_vec(&pos), [angle(e.pitch), angle(java_yaw(e)), angle(e.head_yaw)], data))
     }
 }
 
-fn moved(sent: &mut Sent, e: &Entity, held: bool, out: &mut Vec<ClientboundGamePacket>) {
+fn moved(sent: &mut Sent, e: &Entity, held: bool, out: &mut Vec<Outgoing>) {
     let pos = java_feet(e);
     if !held && (pos != sent.pos || e.yaw != sent.yaw || e.pitch != sent.pitch) {
         if e.kind.ends_with("minecart") {
             tracing::trace!(target: "cartpose", pitch = e.pitch, yaw = e.yaw, x = pos.x, y = pos.y, "minecart pose");
         }
-        out.push(ClientboundGamePacket::EntityPositionSync(ClientboundEntityPositionSync {
-            id: sent.id,
-            position: PositionPath::Linear(java_vec(&pos)),
-            look_direction: LookDirection::new(java_yaw(e), e.pitch),
-            on_ground: e.on_ground,
-        }));
+        out.push(packets::position_sync(sent.id, &java_vec(&pos), java_yaw(e), e.pitch, e.on_ground));
         (sent.pos, sent.yaw, sent.pitch) = (pos, e.yaw, e.pitch);
     }
     if e.head_yaw != sent.head_yaw {
-        out.push(ClientboundGamePacket::RotateHead(ClientboundRotateHead { entity_id: sent.id, y_head_rot: angle(e.head_yaw) }));
+        out.push(packets::rotate_head(sent.id, e.head_yaw));
         sent.head_yaw = e.head_yaw;
     }
 }
 
-fn sync_equipment(sent: &mut Sent, e: &Entity, bot: &Bot, out: &mut Vec<ClientboundGamePacket>) {
+fn sync_equipment(sent: &mut Sent, e: &Entity, bot: &Bot, out: &mut Vec<Outgoing>) {
     let now = equipment::of(e, bot);
     out.extend(equipment::changed(sent.id, &sent.equipment, &now));
     sent.equipment = now;
 }
 
-fn data_packet(id: MinecraftEntityId, items: Vec<EntityDataItem>) -> Option<ClientboundGamePacket> {
-    let packed_items = EntityMetadataItems(items);
-    (!packed_items.is_empty()).then(|| ClientboundGamePacket::SetEntityData(ClientboundSetEntityData { id, packed_items }))
-}
-
 fn java_vec(v: &Vec3f) -> Vec3 {
     Vec3 { x: v.x.into(), y: v.y.into(), z: v.z.into() }
-}
-
-/// Degrees → the protocol's 1/256-turn byte.
-fn angle(degrees: f32) -> i8 {
-    (degrees * 256.0 / 360.0).round() as i32 as i8
 }

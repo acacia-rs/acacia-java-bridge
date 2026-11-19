@@ -5,15 +5,16 @@
 use std::io::Cursor;
 
 use azalea_protocol::{
-    packets::{
-        ProtocolPacket,
-        game::{ClientboundGamePacket, ServerboundGamePacket},
-    },
+    packets::game::ClientboundGamePacket,
     read::{ReadPacketError, deserialize_packet},
 };
 use tokio::{sync::mpsc, task::JoinHandle};
 
-use super::{config::GameConn, hand_frames, serverbound};
+use super::{
+    config::GameConn,
+    entity_in::{EntityIn, Incoming},
+    serverbound,
+};
 
 pub enum Outgoing {
     Packet(ClientboundGamePacket),
@@ -23,11 +24,7 @@ pub enum Outgoing {
 
 impl From<ClientboundGamePacket> for Outgoing {
     fn from(packet: ClientboundGamePacket) -> Self {
-        match &packet {
-            // azalea's layout of this is stale; see docs/PROTOCOL_AUDIT.md
-            ClientboundGamePacket::PlayerInfoUpdate(p) => hand_frames::player_info_update_frame(packet.id(), p).map_or(Self::Packet(packet), Self::Frame),
-            _ => Self::Packet(packet),
-        }
+        Self::Packet(packet)
     }
 }
 
@@ -44,7 +41,7 @@ impl Outbox {
     }
 }
 
-pub type Inbox = mpsc::Receiver<Result<ServerboundGamePacket, Box<ReadPacketError>>>;
+pub type Inbox = mpsc::Receiver<Result<Incoming, Box<ReadPacketError>>>;
 
 /// The writer ends once every `Outbox` is dropped and drained.
 pub fn split(conn: GameConn) -> (Inbox, Outbox, JoinHandle<anyhow::Result<()>>) {
@@ -54,7 +51,14 @@ pub fn split(conn: GameConn) -> (Inbox, Outbox, JoinHandle<anyhow::Result<()>>) 
         loop {
             let packet = match reader.raw.read().await {
                 Ok(frame) => match serverbound::prepare(frame) {
-                    Some(frame) => deserialize_packet(&mut Cursor::new(&frame[..])),
+                    Some(frame) => match EntityIn::decode(&frame) {
+                        Some(Ok(entity)) => Ok(Incoming::Entity(entity)),
+                        Some(Err(e)) => {
+                            tracing::debug!(error = %e, "serverbound entity frame dropped");
+                            continue;
+                        }
+                        None => deserialize_packet(&mut Cursor::new(&frame[..])).map(Incoming::Packet),
+                    },
                     None => continue,
                 },
                 Err(e) => Err(e),

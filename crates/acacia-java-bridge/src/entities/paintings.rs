@@ -7,11 +7,13 @@ use acacia_bot::proto::{
     Packet, RawPacket,
     packets::{AddPainting, RemoveEntity},
 };
+use acacia_java_proto::server::play::entities::{
+    data::{DataItem, DataValue},
+    data_types::PaintingHolder,
+};
 use azalea_core::{direction::Direction, position::Vec3};
-use azalea_entity::{EntityDataItem, EntityDataValue};
-use azalea_registry::{DataRegistry, data::PaintingVariant};
 
-use super::painting_sizes;
+use super::{packets, painting_sizes};
 use crate::java::recorded::Registries;
 
 const REGISTRY: &str = "minecraft:painting_variant";
@@ -32,7 +34,7 @@ pub fn is_painting_packet(packet: &RawPacket) -> bool {
 pub struct Painting {
     pub position: Vec3,
     pub direction: Direction,
-    pub data: Vec<EntityDataItem>,
+    pub data: Vec<DataItem>,
 }
 
 pub struct Paintings {
@@ -58,8 +60,8 @@ impl Paintings {
                 let name = self.name(&p.title);
                 let position = painting_sizes::anchor([c.x, c.y, c.z], direction, painting_sizes::size(&name).unwrap_or((1, 1)));
                 let data = vec![
-                    EntityDataItem { index: DIRECTION, value: EntityDataValue::Direction(direction) },
-                    EntityDataItem { index: VARIANT, value: EntityDataValue::PaintingVariant(self.variant(&name)) },
+                    DataItem::new(DIRECTION, DataValue::Direction(packets::direction(direction))),
+                    DataItem::new(VARIANT, DataValue::PaintingVariant(self.variant(&name))),
                 ];
                 self.held.insert(p.entity_id_self, Painting { position, direction, data });
             }
@@ -92,23 +94,9 @@ impl Paintings {
         if self.variants.contains_key(&name) { name } else { FALLBACK.to_owned() }
     }
 
-    fn variant(&self, name: &str) -> PaintingVariant {
-        let id = self.variants.get(name).copied().unwrap_or(0);
-        // javap: PaintingVariant.STREAM_CODEC is ByteBufCodecs.holder (id + 1, 0 = inline), unlike the cat and wolf
-        // serializers; azalea writes the raw id
-        PaintingVariant::new_raw(id + 1)
-    }
-}
-
-/// Java's `Direction.get3DDataValue`, which a hanging entity's spawn packet carries as its data.
-pub fn data_3d(d: Direction) -> i32 {
-    match d {
-        Direction::Down => 0,
-        Direction::Up => 1,
-        Direction::North => 2,
-        Direction::South => 3,
-        Direction::West => 4,
-        Direction::East => 5,
+    /// A holder: the wire adds the one (unlike the cat and wolf serializers' plain registry ids).
+    fn variant(&self, name: &str) -> PaintingHolder {
+        PaintingHolder::Registered(self.variants.get(name).copied().unwrap_or(0) as i32)
     }
 }
 

@@ -1,20 +1,25 @@
 //! Mob effects of the player: acacia's `PlayerState::effects` diffed into `UpdateMobEffect` / `RemoveMobEffect`
 //! (HUD icons and timers), plus the effect particle list the Java client reads from entity data.
 
-use std::{collections::HashMap, io::Cursor, str::FromStr, sync::LazyLock};
+use std::{collections::HashMap, str::FromStr, sync::LazyLock};
 
 use acacia_bot::state::Effect;
-use azalea_buf::{AzBuf, AzBufVar};
-use azalea_core::{color::RgbColor, entity_id::MinecraftEntityId};
-use azalea_entity::{EntityDataItem, EntityDataValue, EntityMetadataItems, MobEffectData, particle::{ColorParticle, Particle}};
-use azalea_protocol::packets::game::{
-    ClientboundGamePacket, c_remove_mob_effect::ClientboundRemoveMobEffect, c_set_entity_data::ClientboundSetEntityData,
-    c_update_mob_effect::ClientboundUpdateMobEffect,
+use acacia_java_proto::{
+    VarInt,
+    server::play::entities::{
+        data::{DataItem, DataValue},
+        effects::{EFFECT_AMBIENT, EFFECT_SHOW_ICON, EFFECT_VISIBLE, RemoveMobEffect, UpdateMobEffect},
+        particle::{Particle, ParticleOptions},
+    },
 };
-use azalea_registry::builtin::MobEffect;
+use azalea_core::entity_id::MinecraftEntityId;
+use azalea_registry::{Registry, builtin::MobEffect};
 
 use super::marks::Marks;
-use crate::entities::PLAYER_ID;
+use crate::{
+    entities::{PLAYER_ID, packets},
+    java::io::Outgoing,
+};
 
 /// `LivingEntity` entity data: the particle list (effect colours) and whether every effect is ambient.
 const EFFECT_PARTICLES: u8 = 10;
@@ -67,13 +72,13 @@ impl EffectSync {
     }
 
     /// `effects` are those of the Bedrock entity `runtime_id`.
-    pub fn poll<'a>(&mut self, runtime_id: u64, effects: impl IntoIterator<Item = &'a Effect>, marks: &Marks) -> Vec<ClientboundGamePacket> {
+    pub fn poll<'a>(&mut self, runtime_id: u64, effects: impl IntoIterator<Item = &'a Effect>, marks: &Marks) -> Vec<Outgoing> {
         let now: Vec<(&Effect, u64)> =
             effects.into_iter().filter(|e| java_effect(e.id).is_some()).map(|e| (e, marks.get(runtime_id, e.id))).collect();
         let mut out = Vec::new();
         for (gone, _) in self.sent.iter().filter(|(s, _)| !now.iter().any(|(e, _)| e.id == s.id)) {
             if let Some((effect, _)) = java_effect(gone.id) {
-                out.push(ClientboundGamePacket::RemoveMobEffect(ClientboundRemoveMobEffect { entity_id: self.entity, effect }));
+                out.push(RemoveMobEffect { entity: VarInt(self.entity.0), effect: VarInt(effect.to_u32() as i32) }.into());
             }
         }
         for (effect, mark) in now.iter().filter(|(e, m)| !self.sent.iter().any(|(s, sm)| s == *e && sm == m)) {
@@ -87,65 +92,65 @@ impl EffectSync {
 
     /// The colours of the visible effects (Java spawns them around the player) and the ambient flag. Nothing
     /// is sent until an effect exists: a fresh Java entity starts with an empty list.
-    fn particle_data(&mut self) -> Option<ClientboundGamePacket> {
+    fn particle_data(&mut self) -> Vec<Outgoing> {
         let visible: Vec<u32> = self.sent.iter().map(|(e, _)| e).filter(|e| e.particles).filter_map(|e| java_effect(e.id)).map(|(_, rgb)| rgb).collect();
         let ambient = !self.sent.is_empty() && self.sent.iter().all(|(e, _)| e.ambient);
         let state = Some((visible.clone(), ambient));
         if self.particles.is_none() && self.sent.is_empty() || self.particles == state {
-            return None;
+            return Vec::new();
         }
         self.particles = state;
-        let colours = visible.into_iter().map(|rgb| Particle::EntityEffect(ColorParticle { color: argb(rgb) })).collect();
+        let colours = visible.into_iter().map(entity_effect).collect();
         let items = vec![
-            EntityDataItem { index: EFFECT_PARTICLES, value: EntityDataValue::Particles(colours) },
-            EntityDataItem { index: EFFECT_AMBIENCE, value: EntityDataValue::Boolean(ambient) },
+            DataItem::new(EFFECT_PARTICLES, DataValue::Particles(colours)),
+            DataItem::new(EFFECT_AMBIENCE, DataValue::Boolean(ambient)),
         ];
-        Some(ClientboundGamePacket::SetEntityData(ClientboundSetEntityData { id: self.entity, packed_items: EntityMetadataItems(items) }))
+        packets::data(self.entity, items)
     }
 }
 
-fn update(entity_id: MinecraftEntityId, e: &Effect) -> Option<ClientboundGamePacket> {
-    let (mob_effect, _) = java_effect(e.id)?;
-    let data = effect_data(e);
-    Some(ClientboundGamePacket::UpdateMobEffect(ClientboundUpdateMobEffect { entity_id, mob_effect, data }))
+fn update(entity: MinecraftEntityId, e: &Effect) -> Option<Outgoing> {
+    let (effect, _) = java_effect(e.id)?;
+    let flags = if e.ambient { EFFECT_AMBIENT } else { 0 } | if e.particles { EFFECT_VISIBLE } else { 0 } | EFFECT_SHOW_ICON;
+    Some(
+        UpdateMobEffect {
+            entity: VarInt(entity.0),
+            effect: VarInt(effect.to_u32() as i32),
+            amplifier: VarInt(e.amplifier),
+            duration: VarInt(e.duration),
+            flags,
+        }
+        .into(),
+    )
 }
 
-/// `MobEffectInstance` flags: ambient 1, visible 2, show icon 4, blend 8. azalea's flags type is private, so the
-/// data is read from its wire form.
-fn effect_data(e: &Effect) -> MobEffectData {
-    let mut wire = Vec::new();
-    (e.amplifier as u32).azalea_write_var(&mut wire).expect("a vec");
-    (e.duration as u32).azalea_write_var(&mut wire).expect("a vec");
-    wire.push(u8::from(e.ambient) | u8::from(e.particles) << 1 | 4);
-    MobEffectData::azalea_read(&mut Cursor::new(&wire[..])).expect("amplifier, duration and a flags byte")
-}
-
-/// `ColorParticleOption` carries ARGB; `RgbColor::new` has no alpha byte, so it is read from the wire form.
-fn argb(rgb: u32) -> RgbColor {
-    let [_, r, g, b] = rgb.to_be_bytes();
-    RgbColor::azalea_read(&mut Cursor::new(&[0xFF, r, g, b][..])).expect("four bytes")
+/// `ColorParticleOption` carries ARGB, opaque here.
+fn entity_effect(rgb: u32) -> Particle {
+    Particle::of("entity_effect", ParticleOptions::Int((0xFF00_0000 | rgb) as i32)).expect("entity_effect is a particle type")
 }
 
 #[cfg(test)]
 mod tests {
+    use acacia_java_proto::{ids::play::clientbound as id, read_varint};
+
     use super::*;
 
-    fn bytes(p: ClientboundGamePacket) -> Vec<u8> {
-        let mut buf = Vec::new();
-        match p {
-            ClientboundGamePacket::UpdateMobEffect(p) => p.azalea_write(&mut buf).unwrap(),
-            ClientboundGamePacket::RemoveMobEffect(p) => p.azalea_write(&mut buf).unwrap(),
-            ClientboundGamePacket::SetEntityData(p) => p.azalea_write(&mut buf).unwrap(),
-            _ => unreachable!(),
+    fn frame(out: &Outgoing) -> &[u8] {
+        match out {
+            Outgoing::Frame(frame) => frame,
+            Outgoing::Packet(_) => panic!("not a frame"),
         }
-        buf
+    }
+
+    fn packet_id(out: &Outgoing) -> i32 {
+        read_varint(&mut frame(out)).unwrap()
     }
 
     fn effects(list: &[(i32, i32, bool)]) -> Vec<Effect> {
         list.iter().map(|&(id, amplifier, ambient)| Effect { id, amplifier, duration: 600, tick: 0, ambient, particles: true }).collect()
     }
 
-    fn poll(sync: &mut EffectSync, list: &[(i32, i32, bool)]) -> Vec<ClientboundGamePacket> {
+    fn poll(sync: &mut EffectSync, list: &[(i32, i32, bool)]) -> Vec<Outgoing> {
         sync.poll(0, &effects(list), &Marks::default())
     }
 
@@ -155,7 +160,7 @@ mod tests {
     fn update_layout_is_vanillas() {
         let mut sync = EffectSync::default();
         let out = poll(&mut sync, &[(1, 1, false)]);
-        assert_eq!(bytes(out[0].clone()), [1, 0, 1, 0xD8, 0x04, 0b110]);
+        assert_eq!(frame(&out[0]), [0x87, 0x01, 1, 0, 1, 0xD8, 0x04, 0b110]);
     }
 
     #[test]
@@ -166,7 +171,7 @@ mod tests {
         assert_eq!(out.len(), 3, "two updates and the particle data");
         assert!(poll(&mut sync, &[(1, 0, false), (22, 0, true)]).is_empty());
         let out = poll(&mut sync, &[(22, 0, true)]);
-        assert!(matches!(out[0], ClientboundGamePacket::RemoveMobEffect(_)));
+        assert_eq!(packet_id(&out[0]), id::REMOVE_MOB_EFFECT);
         let out = poll(&mut sync, &[]);
         assert_eq!(out.len(), 2, "removal and the emptied particle list");
     }
@@ -180,15 +185,46 @@ mod tests {
         assert!(sync.poll(0, &list, &marks).is_empty());
         marks.bump(0, 1);
         let out = sync.poll(0, &list, &marks);
-        assert!(matches!(&out[..], [ClientboundGamePacket::UpdateMobEffect(p)] if p.entity_id.0 == 9));
+        assert_eq!(out.len(), 1);
+        assert_eq!((packet_id(&out[0]), frame(&out[0])[2]), (id::UPDATE_MOB_EFFECT, 9));
+    }
+
+    /// Against the azalea packets this module sent before: the whole frame, id included.
+    #[test]
+    fn frames_are_unchanged_from_azalea() {
+        use azalea_buf::{AzBuf, AzBufVar};
+        use azalea_protocol::packets::{
+            ProtocolPacket,
+            game::{
+                ClientboundGamePacket, c_remove_mob_effect::ClientboundRemoveMobEffect, c_update_mob_effect::ClientboundUpdateMobEffect,
+            },
+        };
+
+        let azalea = |packet: ClientboundGamePacket| {
+            let mut out = Vec::new();
+            packet.id().azalea_write_var(&mut out).unwrap();
+            packet.write(&mut out).unwrap();
+            out
+        };
+        let mut sync = EffectSync::default();
+        let out = poll(&mut sync, &[(1, 1, false), (22, 0, true), (11, 300, false)]);
+        for (i, (java, amplifier, ambient)) in [(MobEffect::Speed, 1u32, false), (MobEffect::Absorption, 0, true), (MobEffect::Resistance, 300, false)].into_iter().enumerate() {
+            let mut wire = Vec::new();
+            amplifier.azalea_write_var(&mut wire).unwrap();
+            600u32.azalea_write_var(&mut wire).unwrap();
+            wire.push(u8::from(ambient) | 2 | 4);
+            let data = azalea_entity::MobEffectData::azalea_read(&mut std::io::Cursor::new(&wire[..])).unwrap();
+            let old = azalea(ClientboundGamePacket::UpdateMobEffect(ClientboundUpdateMobEffect { entity_id: PLAYER_ID, mob_effect: java, data }));
+            assert_eq!(frame(&out[i]), old, "{java:?}");
+        }
+        let gone = poll(&mut sync, &[]);
+        let old = azalea(ClientboundGamePacket::RemoveMobEffect(ClientboundRemoveMobEffect { entity_id: PLAYER_ID, effect: MobEffect::Speed }));
+        assert_eq!(frame(&gone[0]), old);
     }
 
     #[test]
     fn particle_colour_has_an_opaque_alpha() {
-        let colour = argb(0x33EBFF);
-        let mut buf = Vec::new();
-        colour.azalea_write(&mut buf).unwrap();
-        assert_eq!(buf, [0xFF, 0x33, 0xEB, 0xFF]);
+        assert_eq!(entity_effect(0x33EBFF).options, ParticleOptions::Int(0xFF33_EBFFu32 as i32));
     }
 
     #[test]

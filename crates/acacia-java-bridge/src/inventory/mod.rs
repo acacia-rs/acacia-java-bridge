@@ -92,15 +92,16 @@ impl InventorySync {
         self.trade.observe(packet);
     }
 
+    /// The client's `SetCarriedItem`.
+    pub fn select(&mut self, slot: i16, bot: &mut Bot) {
+        self.selected = Some(slot as u8);
+        if let Err(e) = bot.select_hotbar(slot as u8) {
+            tracing::debug!(error = %e, "hotbar selection");
+        }
+    }
+
     pub fn inbound(&mut self, packet: &ServerboundGamePacket, bot: &mut Bot) -> Inbound {
         match packet {
-            ServerboundGamePacket::SetCarriedItem(p) => {
-                self.selected = Some(p.slot as u8);
-                if let Err(e) = bot.select_hotbar(p.slot as u8) {
-                    tracing::debug!(error = %e, "hotbar selection");
-                }
-                Inbound::Handled
-            }
             ServerboundGamePacket::ContainerClick(p) => {
                 let picks = self.open.as_ref().filter(|o| o.window.id == p.container_id).map(|o| o.picks.clone()).unwrap_or_default();
                 let Some(window) = self.window(p.container_id) else { return Inbound::Handled };

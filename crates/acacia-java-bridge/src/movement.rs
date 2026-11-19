@@ -4,22 +4,27 @@
 
 use acacia_bot::{
     Bot,
-    proto::{Packet, RawPacket, packets::SetEntityMotion},
+    proto::{Packet, RawPacket, packets::SetEntityMotion as BedrockMotion},
 };
-use acacia_java_proto::{VarInt, server::play::chunks::world::{PlayerPosition, PositionMoveRotation}};
+use acacia_java_proto::{
+    VarInt,
+    entity::LpVec3,
+    server::play::{
+        chunks::world::{PlayerPosition, PositionMoveRotation},
+        entities::movement::SetEntityMotion,
+    },
+};
 use azalea_core::position::Vec3;
 use azalea_entity::LookDirection;
 use azalea_protocol::packets::{
     ProtocolPacket,
-    game::{
-        ClientboundGamePacket, ServerboundGamePacket, c_set_entity_motion::ClientboundSetEntityMotion,
-        s_player_command::Action,
-    },
+    game::{ServerboundGamePacket, s_player_command::Action},
 };
 
 use crate::{
     drift::{DRIFT, Drift},
     entities::PLAYER_ID,
+    java::io::Outgoing,
 };
 
 pub struct MovementSync {
@@ -129,16 +134,16 @@ impl MovementSync {
 
 /// The server pushing the player (hits, explosions, wind charges): acacia applies it to its own physics; the
 /// Java client predicts the same push instead of waiting for a drift correction.
-pub fn knockback(packet: &RawPacket, bot: &Bot) -> Option<ClientboundGamePacket> {
-    if packet.id != SetEntityMotion::ID {
+pub fn knockback(packet: &RawPacket, bot: &Bot) -> Option<Outgoing> {
+    if packet.id != BedrockMotion::ID {
         return None;
     }
-    let m = packet.decode::<SetEntityMotion>().ok()?;
+    let m = packet.decode::<BedrockMotion>().ok()?;
     if m.runtime_entity_id != bot.state().player.runtime_entity_id {
         return None;
     }
-    let delta = Vec3 { x: m.velocity.x.into(), y: m.velocity.y.into(), z: m.velocity.z.into() };
-    Some(ClientboundGamePacket::SetEntityMotion(ClientboundSetEntityMotion { id: PLAYER_ID, delta: delta.into() }))
+    let [x, y, z] = [m.velocity.x, m.velocity.y, m.velocity.z].map(f64::from);
+    Some(SetEntityMotion { entity: VarInt(PLAYER_ID.0), movement: LpVec3([x, y, z]) }.into())
 }
 
 fn simulated(bot: &Bot) -> Vec3 {

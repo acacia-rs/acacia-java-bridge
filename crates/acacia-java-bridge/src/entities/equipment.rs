@@ -2,15 +2,16 @@
 //! A saddle is an entity flag in Bedrock but an equipment slot in Java, and the client only steers a saddled mount.
 
 use acacia_bot::{Bot, proto::types::MetadataFlags1 as Flag, state::Entity};
+use acacia_java_proto::{
+    VarInt,
+    server::play::entities::status::{EquipmentSlot as WireSlot, SetEquipment},
+};
 use azalea_core::entity_id::MinecraftEntityId;
 use azalea_inventory::{ItemStack, ItemStackData, components::EquipmentSlot};
-use azalea_protocol::packets::game::{
-    ClientboundGamePacket,
-    c_set_equipment::{ClientboundSetEquipment, EquipmentSlots},
-};
 use azalea_registry::builtin::ItemKind;
 
-use super::metadata::stack;
+use super::{metadata::stack, packets};
+use crate::java::io::Outgoing;
 
 pub type Slots = Vec<(EquipmentSlot, ItemStack)>;
 
@@ -43,7 +44,7 @@ fn saddle(worn: bool) -> ItemStack {
 }
 
 /// The packet for the slots of `new` that differ from `old` (a slot `old` never held counts as empty).
-pub fn changed(id: MinecraftEntityId, old: &Slots, new: &Slots) -> Option<ClientboundGamePacket> {
+pub fn changed(id: MinecraftEntityId, old: &Slots, new: &Slots) -> Option<Outgoing> {
     let slots: Slots = new
         .iter()
         .filter(|(slot, item)| old.iter().find(|(s, _)| s == slot).map_or(&ItemStack::Empty, |(_, i)| i) != item)
@@ -54,5 +55,19 @@ pub fn changed(id: MinecraftEntityId, old: &Slots, new: &Slots) -> Option<Client
     }
     let saddle = slots.iter().any(|(s, i)| *s == EquipmentSlot::Saddle && *i != ItemStack::Empty);
     tracing::debug!(target: "ride", id = id.0, slots = slots.len(), saddle, "equipment changed");
-    Some(ClientboundGamePacket::SetEquipment(ClientboundSetEquipment { entity_id: id, slots: EquipmentSlots { slots } }))
+    let slots = slots.iter().map(|(slot, item)| (wire_slot(*slot), packets::stack(item))).collect();
+    Some(SetEquipment { entity: VarInt(id.0), slots }.into())
+}
+
+fn wire_slot(slot: EquipmentSlot) -> WireSlot {
+    match slot {
+        EquipmentSlot::Mainhand => WireSlot::MainHand,
+        EquipmentSlot::Offhand => WireSlot::OffHand,
+        EquipmentSlot::Feet => WireSlot::Feet,
+        EquipmentSlot::Legs => WireSlot::Legs,
+        EquipmentSlot::Chest => WireSlot::Chest,
+        EquipmentSlot::Head => WireSlot::Head,
+        EquipmentSlot::Body => WireSlot::Body,
+        EquipmentSlot::Saddle => WireSlot::Saddle,
+    }
 }

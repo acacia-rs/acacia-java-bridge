@@ -16,6 +16,14 @@ use acacia_java_proto::{
             world::{GameEvent, Login, PlayerPosition, Respawn, SetDefaultSpawnPosition, SetTime},
             world_border::{InitializeBorder, SetBorderCenter, SetBorderLerpSize, SetBorderSize, SetBorderWarningDelay, SetBorderWarningDistance},
         },
+        play::entities::{
+            data::SetEntityData,
+            effects::{RemoveMobEffect, UpdateAttributes, UpdateMobEffect},
+            movement::{EntityPositionSync, MoveEntityPos, MoveEntityPosRot, MoveEntityRot, RotateHead, SetEntityMotion, TeleportEntity},
+            player_info::{PlayerInfoRemove, PlayerInfoUpdate},
+            spawn::{AddEntity, RemoveEntities},
+            status::{Animate, DamageEvent, EntityEvent, HurtAnimation, SetEquipment, TakeItemEntity},
+        },
     },
 };
 
@@ -63,6 +71,27 @@ clientbound! {
     Sound => SOUND,
     SoundEntity => SOUND_ENTITY,
     StopSound => STOP_SOUND,
+    AddEntity => ADD_ENTITY,
+    RemoveEntities => REMOVE_ENTITIES,
+    SetEntityData => SET_ENTITY_DATA,
+    MoveEntityPos => MOVE_ENTITY_POS,
+    MoveEntityPosRot => MOVE_ENTITY_POS_ROT,
+    MoveEntityRot => MOVE_ENTITY_ROT,
+    EntityPositionSync => ENTITY_POSITION_SYNC,
+    TeleportEntity => TELEPORT_ENTITY,
+    SetEntityMotion => SET_ENTITY_MOTION,
+    RotateHead => ROTATE_HEAD,
+    EntityEvent => ENTITY_EVENT,
+    Animate => ANIMATE,
+    HurtAnimation => HURT_ANIMATION,
+    TakeItemEntity => TAKE_ITEM_ENTITY,
+    DamageEvent => DAMAGE_EVENT,
+    SetEquipment => SET_EQUIPMENT,
+    UpdateMobEffect => UPDATE_MOB_EFFECT,
+    RemoveMobEffect => REMOVE_MOB_EFFECT,
+    UpdateAttributes => UPDATE_ATTRIBUTES,
+    PlayerInfoUpdate => PLAYER_INFO_UPDATE,
+    PlayerInfoRemove => PLAYER_INFO_REMOVE,
 }
 
 impl<P: Clientbound> From<P> for Outgoing {

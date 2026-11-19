@@ -26,7 +26,9 @@ Method and sources:
 | LevelParticles layout | particle first, three max speeds, VarInt count, randomization | found 2026-11-04 | acacia's `LevelParticles` |
 | Chunk section, second short | wrote 0; vanilla's `LevelChunkSection.write` writes `fluidCount`, the number of states with a non-empty fluid state (water, lava, waterlogged, kelp, seagrass, bubble columns), not a ticking count | javap of `LevelChunkSection.read/write/recalcBlockCounts` and `BlockCounter` | `chunks/encode.rs` counts `props::FLUID` states; `check_tests` compares both counts with the contents |
 | Heightmaps | sent OCEAN_FLOOR (`Usage.LIVE_WORLD`); `ClientboundLevelChunkPacketData` filters on `sendToClient`, so vanilla sends WORLD_SURFACE, MOTION_BLOCKING and MOTION_BLOCKING_NO_LEAVES only | javap of `Heightmap$Types` and the packet data constructor | `chunks/heightmap.rs` sends the three; test pins the wire ids 1, 4, 5 |
-| PlayerInfoUpdate (latent) | azalea's write skips `update_list_order` and `update_hat`, shifting every later entry | javap of `Action` lambdas (eight writers in order) | `java/hand_frames.rs`, routed from `Outgoing::from`; byte-level test of all eight actions |
+| PlayerInfoUpdate (latent) | azalea's write skips `update_list_order` and `update_hat`, shifting every later entry | javap of `Action` lambdas (eight writers in order) | acacia's `PlayerInfoUpdate` (`players.rs`); `ported_player_tests` pins all eight actions |
+| Animate | azalea's `AnimationAction` is the pre-26.1 numbering (swing 0, hurt 1, wake up 2, off-hand 3, crit 4, magic crit 5). `ClientboundAnimatePacket` has only WAKE_UP 0, CRITICAL_HIT 1, MAGIC_CRITICAL_HIT 2; a swing was wire 0 (a wake-up), a crit wire 4 (unknown), so other players' swings and crits never showed | javap constants of `ClientboundAnimatePacket`; the swing is `ClientboundSwingAnimationPacket` | acacia's `Animate` for the three actions (`combat::animate`); acacia is right |
+| SwingAnimation | azalea's `ClientboundSwingAnimation` writes the entity id as a 4-byte int (no `#[var]`); vanilla is VarInt, hand VarInt, `SwingAnimation` (type VarInt, duration VarInt) | javap of `ClientboundSwingAnimationPacket`, `SwingAnimation.STREAM_CODEC`, `SwingAnimationType.STREAM_CODEC` | `entities/packets.rs` `swing`: acacia has the id (`ids::play::clientbound::SWING_ANIMATION`) but no body, so a three-field `Wire` struct there; main hand, whack, 6 ticks; frame pinned in `ported_entity_tests` |
 | RelativeMovements (latent) | azalea writes the bitset least-significant byte first; `Relative.SET_STREAM_CODEC` is a big-endian int, bit = ordinal | javap of `Relative` | acacia's `PlayerPosition` (`relatives: i32`); `ported_tests_hand` pins the bytes |
 | Serverbound chat (robustness) | azalea decodes signed chat strictly (fixed 256-byte signatures, `Vec` of signatures, 3-byte bitset); a drift ends the session at the reader | javap of `ServerboundChatCommandSignedPacket`, `ServerboundChatPacket`, `ArgumentSignatures`, `LastSeenMessages$Update`, `MessageSignature`, `RemoteChatSession$Data` | `java/signed_chat.rs` parses the vanilla layout by hand and hands azalea the plain command or message; bad frames are dropped, never fatal |
 | Lore component | no cap; `ItemLore.STREAM_CODEC` is `list(256)`, so a longer lore fails the client's decode | javap of `ItemLore` | `items/components.rs` stops at 256 lines |
@@ -51,6 +53,29 @@ Open items, to fix in acacia:
 - No codec for `ChunksBiomes` (id only); the bridge does not send it. No inbound `ChunkBatchReceived` use either.
 - `Widths::BLOCK_STATES_26_3` is a constant 16; the bridge asserts 35723 states in a test.
 - `BlockEntity` writes an empty tag as TAG_End; azalea wrote an empty compound. Same decode, not hit by the bridge.
+
+## Entity packets on acacia-java-proto (rev e6b7e4a)
+
+`AddEntity`, `RemoveEntities`, `SetEntityData` (all serializers the bridge uses), `EntityPositionSync`, `RotateHead`,
+`SetEntityMotion`, `EntityEvent`, `Animate`, `HurtAnimation`, `TakeItemEntity`, `SetEquipment`, `UpdateMobEffect`,
+`RemoveMobEffect`, `UpdateAttributes` and `PlayerInfoUpdate`/`Remove` are acacia's (`entities/packets.rs`, `java/ported.rs`);
+`MoveEntity*`, `TeleportEntity` and `DamageEvent` are in the seam but not sent. Serverbound `Interact`, `Attack`,
+`Punch`, `UseItem`, `SetCarriedItem` and `PickItemFromEntity` are decoded by acacia in the reader task
+(`java/entity_in.rs`) before azalea sees the frame. Full frames, id included, equal azalea's in `ported_entity_tests`,
+`ported_player_tests` and `status::effects`, except where noted. Open items:
+
+- Entity data `Component` values go through acacia's `Tag`, which writes plain UTF-8 where vanilla needs modified UTF-8
+  (NUL, supplementary characters; same gap as above). `entities/packets.rs` `data` sends a custom name with either as
+  an azalea `SetEntityData` of its own (azalea's simdnbt is right) and everything else as acacia's.
+- A plain name is not byte-identical: azalea writes `{text: "Rex"}`, acacia the string tag vanilla's
+  `tryCollapseToString` writes. The client's codec reads both; acacia's reader gives the same component for each.
+- Item stacks in entity data and equipment: acacia's `Components` types only name, lore, damage, enchantments, dye, map
+  id, potion, stew, books, trim, profile and banner patterns and skips the rest. Those are every component the bridge sets
+  (`items::components::apply`), so a stack goes azalea bytes -> acacia `ItemStack` (`packets::stack`), and
+  `entities/stack_tests.rs` checks each component alone is written back byte for byte. A component outside that list
+  would be dropped, and acacia rejects the synced `custom_data`, `intangible_projectile`, `map_decorations`,
+  `debug_stick_state`, `recipes`, `lock` and `container_loot` outright: the stack is then sent empty with a warning.
+- No `ClientboundSwingAnimationPacket` body (see the mismatch table).
 
 ## Clientbound packets the bridge sends (play)
 

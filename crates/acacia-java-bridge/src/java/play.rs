@@ -17,6 +17,7 @@ use azalea_protocol::{
 use super::{
     config::GameConn,
     dimension,
+    entity_in::Incoming,
     io::{self, Outgoing},
     level::LevelSync,
     loadwatch::LoadWatch,
@@ -77,25 +78,32 @@ pub async fn play(conn: GameConn, profile: GameProfile, mut bot: Bot, registries
                     tracing::debug!("the Java client closed the connection");
                     break;
                 };
-                if level.ride_inbound(&packet, &bot) {
+                if let Incoming::Packet(p) = &packet && level.ride_inbound(p, &bot) {
                     if let Err(e) = bot.dismount().await {
                         tracing::debug!(error = %e, "dismount refused");
                     }
                 }
-                if let Some(action) = blocks::action(&packet).or_else(|| blocks::frame_action(&packet, level.entities())) {
+                let action = match &packet {
+                    Incoming::Packet(p) => blocks::action(p),
+                    Incoming::Entity(e) => blocks::frame_action(e, level.entities()),
+                };
+                if let Some(action) = action {
                     let ack = blocks::run(&mut bot, action, &mut inbox, &mut backlog).await;
                     // the changed blocks first: on the ack the client drops its prediction for what it was last sent
                     poll_chunks(&mut chunks, &bot, level_dimension);
                     send(ack.into())?;
-                } else if matches!(packet, ServerboundGamePacket::PlayerLoaded(_)) {
+                } else if let Incoming::Entity(e) = &packet {
+                    level.entity_inbound(e, &mut bot);
+                } else if matches!(packet, Incoming::Packet(ServerboundGamePacket::PlayerLoaded(_))) {
                     watch.loaded(Instant::now());
-                } else if let ServerboundGamePacket::CustomPayload(p) = &packet {
+                } else if let Incoming::Packet(ServerboundGamePacket::CustomPayload(p)) = &packet {
                     forms::inbound(p, &mut bot);
-                } else if let ServerboundGamePacket::ClientCommand(p) = &packet {
+                } else if let Incoming::Packet(ServerboundGamePacket::ClientCommand(p)) = &packet {
                     if p.action == ClientCommand::PerformRespawn {
                         bot.respawn();
                     }
                 } else {
+                    let Incoming::Packet(packet) = packet else { continue };
                     match level.inventory.inbound(&packet, &mut bot) {
                         Inbound::Move(m) => {
                             if let Err(e) = inventory::run(&mut bot, m).await {
@@ -156,8 +164,10 @@ pub async fn play(conn: GameConn, profile: GameProfile, mut bot: Bot, registries
                     let animated = level.animation(&p, &bot);
                     let titled = level.title(&p);
                     let pickup = level.pickup(&p, &bot);
-                    for packet in chat::command_output(&p).into_iter().chain(movement::knockback(&p, &bot)).chain(animated).chain(closed).chain(titled).chain(pickup) {
-                        send(packet.into())?;
+                    let command = chat::command_output(&p).into_iter().map(Outgoing::from);
+                    let out = command.chain(movement::knockback(&p, &bot)).chain(animated);
+                    for packet in out.chain(closed.into_iter().map(Outgoing::from)).chain(titled.into_iter().map(Outgoing::from)).chain(pickup) {
+                        send(packet)?;
                     }
                 }
                 Some(_) => {}
@@ -187,7 +197,7 @@ pub async fn play(conn: GameConn, profile: GameProfile, mut bot: Bot, registries
                 if !dimension::pending(&bot, level_dimension) {
                     level.steer(&mut bot);
                     let moved = movement.poll(&bot).into_iter().map(Outgoing::from);
-                    let out = moved.chain(players.poll(&bot).into_iter().map(Outgoing::from));
+                    let out = moved.chain(players.poll(&bot));
                     for packet in out.chain(level.poll(&bot, &players, &status)) {
                         send(packet)?;
                     }
@@ -215,9 +225,9 @@ fn poll_chunks(chunks: &mut chunks::ChunkFeed, bot: &Bot, level_dimension: i32) 
 
 /// Packets held back during a block action come first. `None` once the client is gone.
 async fn next_inbound(
-    backlog: &mut VecDeque<ServerboundGamePacket>,
+    backlog: &mut VecDeque<Incoming>,
     inbox: &mut io::Inbox,
-) -> Option<Result<ServerboundGamePacket, Box<ReadPacketError>>> {
+) -> Option<Result<Incoming, Box<ReadPacketError>>> {
     match backlog.pop_front() {
         Some(packet) => Some(Ok(packet)),
         None => inbox.recv().await,

@@ -3,7 +3,10 @@
 //! Java's `Rotations` (the default pose equals Java's default). Bedrock's yaw sign is assumed to match Java's.
 
 use acacia_bot::{proto::types::MetadataDictionaryItemKey as Key, state::Entity};
-use azalea_entity::{EntityDataItem, EntityDataValue, Rotations};
+use acacia_java_proto::server::play::entities::{
+    data::{DataItem, DataValue},
+    data_types::Rotations,
+};
 
 const CLIENT_FLAGS: u8 = 15;
 const HEAD_POSE: u8 = 16;
@@ -34,16 +37,13 @@ const POSES: [Pose; 13] = [
 ];
 
 /// The stand's client flags and its six poses.
-pub fn data(e: &Entity) -> Vec<EntityDataItem> {
+pub fn data(e: &Entity) -> Vec<DataItem> {
     let scale = e.metadata.scale();
     let small = scale > 0.0 && scale < SMALL_SCALE;
     let flags = SHOW_ARMS | if small { SMALL } else { 0 };
-    let mut out = vec![EntityDataItem { index: CLIENT_FLAGS, value: EntityDataValue::Byte(flags) }];
+    let mut out = vec![DataItem::new(CLIENT_FLAGS, DataValue::Byte(flags))];
     let pose = pose(e.metadata.int(Key::ArmorStandPoseIndex));
-    out.extend(pose.iter().enumerate().map(|(i, [x, y, z])| EntityDataItem {
-        index: HEAD_POSE + i as u8,
-        value: EntityDataValue::Rotations(Rotations { x: *x, y: *y, z: *z }),
-    }));
+    out.extend(pose.iter().enumerate().map(|(i, [x, y, z])| DataItem::new(HEAD_POSE + i as u8, DataValue::Rotations(Rotations { x: *x, y: *y, z: *z }))));
     out
 }
 

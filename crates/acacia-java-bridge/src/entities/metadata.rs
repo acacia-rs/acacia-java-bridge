@@ -6,11 +6,16 @@ use acacia_bot::{
     proto::types::{MetadataDictionaryItemKey as Key, MetadataFlags1 as Flag},
     state::Entity,
 };
-use azalea_chat::FormattedText;
-use azalea_entity::{EntityDataItem, EntityDataValue, OptionalUnsignedInt, Pose};
+use acacia_java_proto::{
+    server::play::entities::{
+        data::{DataItem, DataValue},
+        data_types::{Pose, VariantKind},
+    },
+    text::Component,
+};
 use azalea_inventory::{ItemStack, ItemStackData};
 
-use super::{PLAYER_ID, armor_stand, variants::Variants, villagers};
+use super::{PLAYER_ID, armor_stand, packets, variants::Variants, villagers};
 use crate::items;
 
 const FLAGS: u8 = 0;
@@ -45,23 +50,23 @@ pub fn is_mount(kind: &str) -> bool {
 }
 
 /// The Java data for `e` as it stands now: the full set this module knows, to diff against what was sent.
-pub fn of(e: &Entity, bot: &Bot, variants: &Variants) -> Vec<EntityDataItem> {
+pub fn of(e: &Entity, bot: &Bot, variants: &Variants) -> Vec<DataItem> {
     let name = e.kind.strip_prefix("minecraft:").unwrap_or(&e.kind);
     let name = name.strip_suffix("_v2").unwrap_or(name);
     let flags = e.metadata.flags();
-    let mut out = vec![item(FLAGS, EntityDataValue::Byte(base_flags(flags)))];
+    let mut out = vec![DataItem::new(FLAGS, DataValue::Byte(base_flags(flags)))];
     if !e.is_player() {
         let custom = e.metadata.name_tag().filter(|n| !n.is_empty());
-        out.push(item(CUSTOM_NAME, EntityDataValue::OptionalFormattedText(custom.map(|n| Box::new(FormattedText::from(n))))));
-        out.push(item(NAME_VISIBLE, EntityDataValue::Boolean(custom.is_some() && flags.contains(Flag::ALWAYS_SHOW_NAMETAG))));
+        out.push(DataItem::new(CUSTOM_NAME, DataValue::OptionalComponent(custom.map(Component::from))));
+        out.push(DataItem::new(NAME_VISIBLE, DataValue::Boolean(custom.is_some() && flags.contains(Flag::ALWAYS_SHOW_NAMETAG))));
     }
     if let Some(pose) = pose(e, flags) {
-        out.push(item(POSE, EntityDataValue::Pose(pose)));
+        out.push(DataItem::new(POSE, DataValue::Pose(pose)));
     }
     if e.is_player() {
-        out.push(item(PLAYER_SKIN_PARTS, EntityDataValue::Byte(ALL_SKIN_PARTS)));
+        out.push(DataItem::new(PLAYER_SKIN_PARTS, DataValue::Byte(ALL_SKIN_PARTS)));
     } else if e.kind == acacia_bot::state::ITEM_KIND {
-        out.push(item(ITEM, EntityDataValue::ItemStack(e.item.as_ref().map_or(ItemStack::Empty, |s| stack(bot, s)))));
+        out.push(DataItem::new(ITEM, DataValue::ItemStack(e.item.as_ref().and_then(|s| packets::stack(&stack(bot, s))))));
     } else {
         out.extend(mob(name, e, bot, flags, variants));
     }
@@ -69,47 +74,47 @@ pub fn of(e: &Entity, bot: &Bot, variants: &Variants) -> Vec<EntityDataItem> {
 }
 
 /// Only the items of `new` that differ from `old`.
-pub fn changed(old: &[EntityDataItem], new: &[EntityDataItem]) -> Vec<EntityDataItem> {
+pub fn changed(old: &[DataItem], new: &[DataItem]) -> Vec<DataItem> {
     new.iter().filter(|n| !old.iter().any(|o| o == *n)).cloned().collect()
 }
 
-fn mob(name: &str, e: &Entity, bot: &Bot, flags: Flag, variants: &Variants) -> Vec<EntityDataItem> {
+fn mob(name: &str, e: &Entity, bot: &Bot, flags: Flag, variants: &Variants) -> Vec<DataItem> {
     let m = &e.metadata;
     let mut out = Vec::new();
     if AGEABLE.contains(&name) {
-        out.push(item(BABY, EntityDataValue::Boolean(flags.contains(Flag::BABY))));
+        out.push(DataItem::new(BABY, DataValue::Boolean(flags.contains(Flag::BABY))));
     }
     if MOUNTS.contains(&name) {
-        out.extend(e.health().map(|h| item(HEALTH, EntityDataValue::Float(h))));
+        out.extend(e.health().map(|h| DataItem::new(HEALTH, DataValue::Float(h))));
     }
     let bedrock_variant = m.int(Key::Variant);
     if matches!(name, "donkey" | "mule" | "llama" | "trader_llama") {
-        out.push(item(CHESTED, EntityDataValue::Boolean(flags.contains(Flag::CHESTED))));
+        out.push(DataItem::new(CHESTED, DataValue::Boolean(flags.contains(Flag::CHESTED))));
     }
     match name {
         "sheep" => {
             let sheared = if flags.contains(Flag::SHEARED) { 0x10 } else { 0 };
-            out.push(item(18, EntityDataValue::Byte((m.color() as u8 & 0xf) | sheared)));
+            out.push(DataItem::new(18, DataValue::Byte((m.color() as u8 & 0xf) | sheared)));
         }
         "cat" | "wolf" => {
             let tamed = flags.contains(Flag::TAMED);
             let tame_bits = u8::from(flags.contains(Flag::SITTING)) | if tamed { 4 } else { 0 };
-            out.push(item(18, EntityDataValue::Byte(tame_bits)));
-            let collar = EntityDataValue::Int(i32::from(m.int(Key::Color2) as i8).max(0));
+            out.push(DataItem::new(18, DataValue::Byte(tame_bits)));
+            let collar = DataValue::Int(i32::from(m.int(Key::Color2) as i8).max(0));
             if name == "cat" {
-                out.extend(variants.cat(bedrock_variant).map(|v| item(20, EntityDataValue::CatVariant(v))));
-                out.extend(tamed.then(|| item(23, collar)));
+                out.extend(variants.cat(bedrock_variant).map(|v| DataItem::new(20, DataValue::Variant(VariantKind::Cat, v))));
+                out.extend(tamed.then(|| DataItem::new(23, collar)));
             } else {
-                out.extend(variants.wolf(bedrock_variant).map(|v| item(23, EntityDataValue::WolfVariant(v))));
-                out.extend(tamed.then(|| item(21, collar)));
+                out.extend(variants.wolf(bedrock_variant).map(|v| DataItem::new(23, DataValue::Variant(VariantKind::Wolf, v))));
+                out.extend(tamed.then(|| DataItem::new(21, collar)));
             }
         }
-        "horse" => out.push(item(19, EntityDataValue::Int(bedrock_variant & 0xff | (m.int(Key::MarkVariant) & 0xff) << 8))),
+        "horse" => out.push(DataItem::new(19, DataValue::Int(bedrock_variant & 0xff | (m.int(Key::MarkVariant) & 0xff) << 8))),
         "armor_stand" => out.extend(armor_stand::data(e)),
-        "fireworks_rocket" => out.extend(attached_rider(e, bot).map(|id| item(ROCKET_ATTACHED, EntityDataValue::OptionalUnsignedInt(OptionalUnsignedInt(Some(id)))))),
-        "rabbit" => out.push(item(18, EntityDataValue::Int(bedrock_variant))),
-        "villager" => out.extend(villagers::data(e).map(|d| item(19, EntityDataValue::VillagerData(d)))),
-        "zombie_villager" => out.extend(villagers::data(e).map(|d| item(20, EntityDataValue::VillagerData(d)))),
+        "fireworks_rocket" => out.extend(attached_rider(e, bot).map(|id| DataItem::new(ROCKET_ATTACHED, DataValue::OptionalUnsignedInt(Some(id))))),
+        "rabbit" => out.push(DataItem::new(18, DataValue::Int(bedrock_variant))),
+        "villager" => out.extend(villagers::data(e).map(|d| DataItem::new(19, DataValue::VillagerData(d)))),
+        "zombie_villager" => out.extend(villagers::data(e).map(|d| DataItem::new(20, DataValue::VillagerData(d)))),
         _ => {}
     }
     out
@@ -154,8 +159,4 @@ pub(super) fn stack(bot: &Bot, s: &acacia_bot::state::ItemStack) -> ItemStack {
         Some(kind) if !s.is_empty() => items::components::apply(ItemStack::Present(ItemStackData::new(kind, s.count.into())), s),
         _ => ItemStack::Empty,
     }
-}
-
-fn item(index: u8, value: EntityDataValue) -> EntityDataItem {
-    EntityDataItem { index, value }
 }

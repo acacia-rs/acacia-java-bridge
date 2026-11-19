@@ -11,7 +11,7 @@ use acacia_java_proto::{
 };
 use azalea_protocol::packets::game::{ClientboundGamePacket, ServerboundGamePacket};
 
-use super::{dimension, io::Outgoing, recorded::Registries};
+use super::{dimension, entity_in::EntityIn, io::Outgoing, recorded::Registries};
 use crate::{
     combat::{self, CombatSync},
     entities::EntitySync,
@@ -71,7 +71,15 @@ impl LevelSync {
     }
 
     pub fn combat_inbound(&mut self, packet: &ServerboundGamePacket, bot: &mut Bot) -> bool {
-        self.combat.inbound(packet, bot, &self.entities)
+        self.combat.inbound(packet, bot)
+    }
+
+    /// Acts on an entity packet: a hotbar selection, or a click, swing or item use.
+    pub fn entity_inbound(&mut self, packet: &EntityIn, bot: &mut Bot) {
+        match packet {
+            EntityIn::SetCarriedItem(p) => self.inventory.select(p.slot, bot),
+            _ => drop(self.combat.entity_inbound(packet, bot, &self.entities)),
+        }
     }
 
     /// Whether `packet` asks the player to leave its vehicle.
@@ -99,11 +107,11 @@ impl LevelSync {
         self.hud = std::mem::take(&mut old.hud);
     }
 
-    pub fn animation(&self, packet: &RawPacket, bot: &Bot) -> Option<ClientboundGamePacket> {
+    pub fn animation(&self, packet: &RawPacket, bot: &Bot) -> Option<Outgoing> {
         combat::animate(packet, bot, &self.entities)
     }
 
-    pub fn pickup(&self, packet: &RawPacket, bot: &Bot) -> Option<ClientboundGamePacket> {
+    pub fn pickup(&self, packet: &RawPacket, bot: &Bot) -> Option<Outgoing> {
         self.entities.pickup(packet, bot)
     }
 

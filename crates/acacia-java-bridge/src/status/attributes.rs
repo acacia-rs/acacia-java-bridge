@@ -3,17 +3,19 @@
 //! client), so Bedrock's finished speed is sent as base speed times one modifier. Absorption is entity data.
 
 use acacia_bot::Bot;
-use azalea_core::attribute_modifier_operation::AttributeModifierOperation;
-use azalea_entity::{EntityDataItem, EntityDataValue, EntityMetadataItems};
-use azalea_inventory::components::AttributeModifier;
-use azalea_protocol::packets::game::{
-    ClientboundGamePacket,
-    c_set_entity_data::ClientboundSetEntityData,
-    c_update_attributes::{AttributeSnapshot, ClientboundUpdateAttributes},
+use acacia_java_proto::{
+    server::play::entities::{
+        data::{DataItem, DataValue},
+        effects::AttributeModifier,
+    },
+    types::AttributeModifierOperation,
 };
-use azalea_registry::{builtin::Attribute, identifier::Identifier};
+use azalea_registry::builtin::Attribute;
 
-use crate::entities::PLAYER_ID;
+use crate::{
+    entities::{PLAYER_ID, packets},
+    java::io::Outgoing,
+};
 
 /// `Player` entity data after `Avatar`'s main hand (15) and skin parts (16): the absorption amount.
 const ABSORPTION: u8 = 17;
@@ -37,7 +39,7 @@ pub struct AttributeSync {
 }
 
 impl AttributeSync {
-    pub fn poll(&mut self, bot: &Bot, absorption: f32) -> Vec<ClientboundGamePacket> {
+    pub fn poll(&mut self, bot: &Bot, absorption: f32) -> Vec<Outgoing> {
         let p = &bot.state().player;
         let sprinting = bot.bedrock().and_then(|b| b.movement()).is_some_and(|m| m.controls.sprint);
         let now = Snapshot { max_health: p.max_health, speed: p.movement_speed, sprinting };
@@ -49,14 +51,13 @@ impl AttributeSync {
         }
         if self.absorption.unwrap_or(0.0) != absorption {
             self.absorption = Some(absorption);
-            let items = vec![EntityDataItem { index: ABSORPTION, value: EntityDataValue::Float(absorption) }];
-            out.push(ClientboundGamePacket::SetEntityData(ClientboundSetEntityData { id: PLAYER_ID, packed_items: EntityMetadataItems(items) }));
+            out.extend(packets::data(PLAYER_ID, vec![DataItem::new(ABSORPTION, DataValue::Float(absorption))]));
         }
         out
     }
 }
 
-fn snapshot_packet(s: Snapshot) -> ClientboundGamePacket {
+fn snapshot_packet(s: Snapshot) -> Outgoing {
     let sprint = if s.sprinting { 1.0 + SPRINT_BONUS } else { 1.0 };
     let rest = f64::from(s.speed) / (f64::from(BASE_SPEED) * sprint) - 1.0;
     let mut speed = Vec::new();
@@ -67,52 +68,60 @@ fn snapshot_packet(s: Snapshot) -> ClientboundGamePacket {
         speed.push(modifier("minecraft:sprinting", SPRINT_BONUS));
     }
     let values = vec![
-        AttributeSnapshot { attribute: Attribute::MaxHealth, base: f64::from(s.max_health), modifiers: Vec::new() },
-        AttributeSnapshot { attribute: Attribute::MovementSpeed, base: f64::from(BASE_SPEED), modifiers: speed },
+        packets::attribute(Attribute::MaxHealth, f64::from(s.max_health), Vec::new()),
+        packets::attribute(Attribute::MovementSpeed, f64::from(BASE_SPEED), speed),
     ];
-    ClientboundGamePacket::UpdateAttributes(ClientboundUpdateAttributes { entity_id: PLAYER_ID, values })
+    packets::update_attributes(PLAYER_ID, values)
 }
 
 fn modifier(id: &str, amount: f64) -> AttributeModifier {
-    AttributeModifier { id: Identifier::new(id), amount, operation: AttributeModifierOperation::AddMultipliedTotal }
+    AttributeModifier { id: id.to_owned(), amount, operation: AttributeModifierOperation::AddMultipliedTotal }
 }
 
 #[cfg(test)]
 mod tests {
-    use azalea_buf::AzBuf;
+    use acacia_java_proto::{Wire, read_varint, server::play::entities::effects::UpdateAttributes};
 
     use super::*;
 
-    fn total(p: &ClientboundGamePacket) -> f64 {
-        let ClientboundGamePacket::UpdateAttributes(p) = p else { unreachable!() };
-        let speed = &p.values[1];
+    fn decoded(out: Outgoing) -> UpdateAttributes {
+        let Outgoing::Frame(frame) = out else { panic!("not a frame") };
+        let mut body = &frame[..];
+        read_varint(&mut body).unwrap();
+        UpdateAttributes::read(&mut body).unwrap()
+    }
+
+    fn total(p: &UpdateAttributes) -> f64 {
+        let speed = &p.attributes[1];
         speed.modifiers.iter().fold(speed.base, |v, m| v * (1.0 + m.amount))
     }
 
     #[test]
     fn the_client_ends_on_bedrocks_speed() {
         for (speed, sprinting) in [(0.1, false), (0.13, true), (0.12, false), (0.156, true)] {
-            let p = snapshot_packet(Snapshot { max_health: 20.0, speed, sprinting });
+            let p = decoded(snapshot_packet(Snapshot { max_health: 20.0, speed, sprinting }));
             assert!((total(&p) - f64::from(speed)).abs() < 1e-6, "{speed} {sprinting}");
         }
     }
 
     #[test]
     fn plain_walking_needs_no_modifier() {
-        let ClientboundGamePacket::UpdateAttributes(p) = snapshot_packet(Snapshot { max_health: 20.0, speed: 0.1, sprinting: false }) else { unreachable!() };
-        assert!(p.values[1].modifiers.is_empty());
+        let p = decoded(snapshot_packet(Snapshot { max_health: 20.0, speed: 0.1, sprinting: false }));
+        assert!(p.attributes[1].modifiers.is_empty());
     }
 
     /// Vanilla 26.3 (javap `AttributeSnapshot.STREAM_CODEC`): attribute registry VarInt, double base, VarInt count
     /// of modifiers (identifier, double amount, operation VarInt).
     #[test]
     fn layout_is_vanillas() {
-        let ClientboundGamePacket::UpdateAttributes(p) = snapshot_packet(Snapshot { max_health: 40.0, speed: 0.1, sprinting: true }) else { unreachable!() };
-        let mut buf = Vec::new();
-        p.values[1].azalea_write(&mut buf).unwrap();
-        assert_eq!(buf[0], 26, "movement_speed");
-        assert_eq!(buf[1..9], f64::from(BASE_SPEED).to_be_bytes());
-        assert_eq!(buf[9], 2, "bedrock factor and sprint");
-        assert_eq!(buf[10] as usize, "acacia_bridge:bedrock_speed".len());
+        let Outgoing::Frame(frame) = snapshot_packet(Snapshot { max_health: 40.0, speed: 0.1, sprinting: true }) else { panic!("not a frame") };
+        let body = &frame[3..];
+        assert_eq!(&frame[..3], [0x86, 0x01, 1], "update_attributes, the player");
+        assert_eq!(body[0], 2, "two snapshots");
+        let speed = &body[1 + 10..];
+        assert_eq!(speed[0], 26, "movement_speed");
+        assert_eq!(speed[1..9], f64::from(BASE_SPEED).to_be_bytes());
+        assert_eq!(speed[9], 2, "bedrock factor and sprint");
+        assert_eq!(speed[10] as usize, "acacia_bridge:bedrock_speed".len());
     }
 }

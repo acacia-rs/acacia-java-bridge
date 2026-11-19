@@ -5,10 +5,9 @@ use std::collections::HashMap;
 
 use acacia_bot::Bot;
 use azalea_core::entity_id::MinecraftEntityId;
-use azalea_protocol::packets::game::ClientboundGamePacket;
 
 use super::{effects::EffectSync, marks::Marks};
-use crate::entities::EntitySync;
+use crate::{entities::EntitySync, java::io::Outgoing};
 
 #[derive(Default)]
 pub struct EntityEffects {
@@ -16,7 +15,7 @@ pub struct EntityEffects {
 }
 
 impl EntityEffects {
-    pub fn poll(&mut self, bot: &Bot, entities: &EntitySync, marks: &Marks) -> Vec<ClientboundGamePacket> {
+    pub fn poll(&mut self, bot: &Bot, entities: &EntitySync, marks: &Marks) -> Vec<Outgoing> {
         self.by_entity.retain(|id, _| entities.contains(*id));
         let mut out = Vec::new();
         for (runtime_id, id) in entities.tracked() {

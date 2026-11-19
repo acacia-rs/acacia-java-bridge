@@ -9,13 +9,12 @@ use acacia_bot::{
     proto::{Packet, RawPacket, packets::{AddEntity, UpdateAttributes}, types::MetadataFlags1 as Flag},
 };
 use azalea_core::entity_id::MinecraftEntityId;
-use azalea_protocol::packets::game::{
-    ClientboundGamePacket,
-    c_update_attributes::{AttributeSnapshot, ClientboundUpdateAttributes},
-};
 use azalea_registry::builtin::Attribute;
 
-use crate::entities::{EntitySync, is_mount};
+use crate::{
+    entities::{EntitySync, is_mount, packets},
+    java::io::Outgoing,
+};
 
 const HEALTH: &str = "minecraft:health";
 
@@ -47,7 +46,7 @@ impl MountHealth {
         }
     }
 
-    pub fn poll(&mut self, bot: &Bot, entities: &EntitySync) -> Vec<ClientboundGamePacket> {
+    pub fn poll(&mut self, bot: &Bot, entities: &EntitySync) -> Vec<Outgoing> {
         let mut out = Vec::new();
         let mut live = Vec::new();
         for (runtime_id, id) in entities.tracked() {
@@ -65,7 +64,6 @@ impl MountHealth {
     }
 }
 
-fn max_health(entity_id: MinecraftEntityId, max: f32) -> ClientboundGamePacket {
-    let values = vec![AttributeSnapshot { attribute: Attribute::MaxHealth, base: f64::from(max), modifiers: Vec::new() }];
-    ClientboundGamePacket::UpdateAttributes(ClientboundUpdateAttributes { entity_id, values })
+fn max_health(entity: MinecraftEntityId, max: f32) -> Outgoing {
+    packets::update_attributes(entity, vec![packets::attribute(Attribute::MaxHealth, f64::from(max), Vec::new())])
 }

@@ -6,11 +6,12 @@
 use std::collections::BTreeMap;
 
 use acacia_bot::{Bot, state::ItemStack as BedrockStack};
+use acacia_java_proto::server::play::entities::data::{DataItem, DataValue};
 use acacia_nbt::{Nbt, Value};
 use azalea_core::{direction::Direction, position::Vec3};
-use azalea_entity::{EntityDataItem, EntityDataValue};
 use azalea_inventory::{ItemStack, ItemStackData};
 
+use super::packets;
 use crate::items;
 
 const DIRECTION: u8 = 8;
@@ -32,11 +33,11 @@ pub struct Frame {
 
 impl Frame {
     /// Entity data 8 (direction), 9 (item) and 10 (rotation).
-    pub fn data(&self) -> Vec<EntityDataItem> {
+    pub fn data(&self) -> Vec<DataItem> {
         vec![
-            EntityDataItem { index: DIRECTION, value: EntityDataValue::Direction(self.direction) },
-            EntityDataItem { index: ITEM, value: EntityDataValue::ItemStack(self.item.clone()) },
-            EntityDataItem { index: ROTATION, value: EntityDataValue::Int(self.rotation) },
+            DataItem::new(DIRECTION, DataValue::Direction(packets::direction(self.direction))),
+            DataItem::new(ITEM, DataValue::ItemStack(packets::stack(&self.item))),
+            DataItem::new(ROTATION, DataValue::Int(self.rotation)),
         ]
     }
 }

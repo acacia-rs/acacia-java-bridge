@@ -23,6 +23,7 @@ use azalea_protocol::packets::game::{
 use crate::{
     drift::{DRIFT, Drift},
     entities::{EntitySync, java_feet, java_yaw},
+    java::io::Outgoing,
 };
 
 /// A `MoveVehicle` this recent means the client is driving the vehicle (it sends one every tick).
@@ -90,8 +91,9 @@ impl RideSync {
 
     /// `SetPassengers` for changed seats, then a `MoveVehicle` if the client's driven vehicle drifted. Run after
     /// the entity poll, so the entities exist on the client. Tells `entities` which positions the client owns.
-    pub fn poll(&mut self, bot: &Bot, entities: &mut EntitySync) -> Vec<ClientboundGamePacket> {
-        let mut out = passengers::changes(&mut self.sent, passengers::current(bot, entities, &self.seats), entities);
+    pub fn poll(&mut self, bot: &Bot, entities: &mut EntitySync) -> Vec<Outgoing> {
+        let seated = passengers::changes(&mut self.sent, passengers::current(bot, entities, &self.seats), entities);
+        let mut out: Vec<Outgoing> = seated.into_iter().map(Outgoing::from).collect();
         let driving = bot.vehicle().filter(|v| v.driver).and_then(|v| v.runtime_id);
         if driving != self.driving {
             (self.driving, self.client) = (driving, None);
@@ -100,7 +102,7 @@ impl RideSync {
         }
         let mut held = passengers::riders(bot, entities);
         if let Some(correction) = driving.and_then(|id| self.compare(bot, id)) {
-            out.push(correction);
+            out.push(correction.into());
         }
         let driven = self.driven();
         if driven != self.was_driven {
@@ -116,7 +118,7 @@ impl RideSync {
         out
     }
 
-    fn match_speed(&mut self, bot: &Bot, entities: &EntitySync, runtime_id: u64) -> Option<ClientboundGamePacket> {
+    fn match_speed(&mut self, bot: &Bot, entities: &EntitySync, runtime_id: u64) -> Option<Outgoing> {
         let kind = &bot.state().entities.get(runtime_id)?.kind;
         self.pace.poll(kind, entities.java_id(runtime_id)?)
     }

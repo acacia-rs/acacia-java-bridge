@@ -3,14 +3,18 @@
 pub mod auth;
 mod config;
 mod dimension;
+pub mod entity_in;
 mod framed;
-mod hand_frames;
 pub mod io;
 mod level;
 mod loadwatch;
 mod login;
 mod play;
 pub mod ported;
+#[cfg(test)]
+mod ported_entity_tests;
+#[cfg(test)]
+mod ported_player_tests;
 #[cfg(test)]
 mod ported_tests;
 #[cfg(test)]

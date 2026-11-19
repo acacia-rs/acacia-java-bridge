@@ -6,11 +6,9 @@
 use std::{collections::HashMap, time::{Duration, Instant}};
 
 use azalea_core::{entity_id::MinecraftEntityId, position::Vec3};
-use azalea_protocol::packets::game::{
-    ClientboundGamePacket,
-    c_update_attributes::{AttributeSnapshot, ClientboundUpdateAttributes},
-};
 use azalea_registry::builtin::Attribute;
+
+use crate::{entities::packets, java::io::Outgoing};
 
 const WINDOW: Duration = Duration::from_millis(1200);
 /// Blocks both sides must have covered in a window before the ratio means anything.
@@ -74,7 +72,7 @@ impl Pace {
     }
 
     /// An `UpdateAttributes` for the vehicle once a window shows the two speeds apart.
-    pub fn poll(&mut self, kind: &str, id: MinecraftEntityId) -> Option<ClientboundGamePacket> {
+    pub fn poll(&mut self, kind: &str, id: MinecraftEntityId) -> Option<Outgoing> {
         let default = default_speed(kind)?;
         if self.since?.elapsed() < WINDOW {
             return None;
@@ -92,8 +90,7 @@ impl Pace {
         let speed = (was * ratio).clamp(default * LIMITS.0, default * LIMITS.1);
         tracing::debug!(target: "ride", client, sim, ratio, speed, "matching the vehicle speed");
         self.sent.insert(id.0, speed);
-        let values = vec![AttributeSnapshot { attribute: Attribute::MovementSpeed, base: speed, modifiers: Vec::new() }];
-        Some(ClientboundGamePacket::UpdateAttributes(ClientboundUpdateAttributes { entity_id: id, values }))
+        Some(packets::update_attributes(id, vec![packets::attribute(Attribute::MovementSpeed, speed, Vec::new())]))
     }
 }
 
@@ -103,6 +100,8 @@ fn flat(a: Vec3, b: Vec3) -> f64 {
 
 #[cfg(test)]
 mod tests {
+    use acacia_java_proto::{Wire, read_varint, server::play::entities::effects::UpdateAttributes};
+
     use super::*;
 
     fn at(x: f64) -> Vec3 {
@@ -119,9 +118,11 @@ mod tests {
         p
     }
 
-    fn speed(p: Option<ClientboundGamePacket>) -> f64 {
-        let Some(ClientboundGamePacket::UpdateAttributes(p)) = p else { panic!("no packet") };
-        p.values[0].base
+    fn speed(p: Option<Outgoing>) -> f64 {
+        let Some(Outgoing::Frame(frame)) = p else { panic!("no packet") };
+        let mut body = &frame[..];
+        read_varint(&mut body).unwrap();
+        UpdateAttributes::read(&mut body).unwrap().attributes[0].base
     }
 
     #[test]

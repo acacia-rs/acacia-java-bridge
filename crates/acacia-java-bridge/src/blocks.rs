@@ -5,13 +5,20 @@
 use std::collections::VecDeque;
 
 use acacia_bot::{ActionError, Bot, interact::Face};
-use azalea_core::{direction::Direction, position::BlockPos};
+use acacia_java_proto::actions::Hand;
+use azalea_core::{direction::Direction, entity_id::MinecraftEntityId, position::BlockPos};
 use azalea_protocol::packets::game::{
     ClientboundGamePacket, ServerboundGamePacket, c_block_changed_ack::ClientboundBlockChangedAck,
     s_interact::InteractionHand, s_player_action::Action as PlayerAction,
 };
 
-use crate::{entities::EntitySync, java::io::Inbox};
+use crate::{
+    entities::EntitySync,
+    java::{
+        entity_in::{EntityIn, Incoming},
+        io::Inbox,
+    },
+};
 
 pub enum Action {
     Break(BlockPos),
@@ -41,13 +48,13 @@ pub fn action(packet: &ServerboundGamePacket) -> Option<(Action, u32)> {
 
 /// A click on an item frame entity: Bedrock's frame is a block, so it becomes a use (an item in, a turn) or a break of
 /// that block, with no sequence to acknowledge (0 is below any the client predicts).
-pub fn frame_action(packet: &ServerboundGamePacket, entities: &EntitySync) -> Option<(Action, u32)> {
+pub fn frame_action(packet: &EntityIn, entities: &EntitySync) -> Option<(Action, u32)> {
     let (id, attack) = match packet {
-        ServerboundGamePacket::Attack(p) => (p.entity_id, true),
-        ServerboundGamePacket::Interact(p) if p.hand == InteractionHand::MainHand => (p.entity_id, false),
+        EntityIn::Attack(p) => (p.entity.0, true),
+        EntityIn::Interact(p) if p.hand == Hand::Main => (p.entity.0, false),
         _ => return None,
     };
-    let (block, facing) = entities.frame_block(id)?;
+    let (block, facing) = entities.frame_block(MinecraftEntityId(id))?;
     let pos = BlockPos::new(block[0], block[1], block[2]);
     Some((if attack { Action::Break(pos) } else { Action::Use(pos, face(facing), [0.5; 3]) }, 0))
 }
@@ -58,7 +65,7 @@ pub async fn run(
     bot: &mut Bot,
     (action, seq): (Action, u32),
     inbox: &mut Inbox,
-    backlog: &mut VecDeque<ServerboundGamePacket>,
+    backlog: &mut VecDeque<Incoming>,
 ) -> ClientboundGamePacket {
     let started = std::time::Instant::now();
     let result = match action {
@@ -70,7 +77,7 @@ pub async fn run(
                 tokio::select! {
                     done = &mut breaking => break done,
                     packet = inbox.recv() => match packet {
-                        Some(Ok(ServerboundGamePacket::PlayerAction(p))) if p.action == PlayerAction::AbortDestroyBlock => break Ok(()),
+                        Some(Ok(Incoming::Packet(ServerboundGamePacket::PlayerAction(p)))) if p.action == PlayerAction::AbortDestroyBlock => break Ok(()),
                         Some(Ok(packet)) => backlog.push_back(packet),
                         // the play loop sees the closed or failed connection on its next read
                         _ => break Ok(()),
