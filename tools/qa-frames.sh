@@ -17,7 +17,7 @@ check_frames() {
   k+=" cmd=tp+Bridge+6.5+-60+3+facing+6.5+-60+8 wait=1.5 shot=$OUT/frames-2-filled.png"
   run frames AFTER_JOIN=1 RUST_LOG=frames=debug BRIDGE_LOG_LINES=300 BDS_GREP="Replaced|ERROR" KEYS="$k"
   verdict frames.placed "$([ "$(plain "$OUT/frames.log" | grep -c 'frames: frame pos')" -ge 2 ]; echo $?)" "$OUT/frames.log"
-  verdict frames.filled "$(plain "$OUT/frames.log" | grep -q 'frame changed.*Diamond'; echo $?)" "read $OUT/frames-1-empty.png $OUT/frames-2-filled.png"
+  verdict frames.filled "$(plain "$OUT/frames.log" | grep -q 'frame changed.*minecraft:diamond'; echo $?)" "read $OUT/frames-1-empty.png $OUT/frames-2-filled.png"
   verdict frames.render "$(gt "$(img diff "$OUT/frames-1-empty.png" "$OUT/frames-2-filled.png" 213,120,1067,600)" 0.002; echo $?)" "$OUT/frames-2-filled.png"
   verdict frames.log "$(client_clean frames; echo $?)" "$OUT/frames.client.log"
 }
@@ -30,7 +30,7 @@ check_framemap() {
   k+=" cmd=tp+Bridge+8.5+-60+3.5+facing+8.5+-60+8 wait=1.5 shot=$OUT/framemap-0-empty.png"
   k+=" cmd=replaceitem+entity+Walker+slot.hotbar+0+map+1 wait=6 cmd=tp+Walker+12.5+-60+3.5 wait=1.5 shot=$OUT/framemap-1-map.png"
   run framemap SCENE=1 WALKER_MAP=8,-59,7 WALKER_STAY=1 AFTER_JOIN=1 RUST_LOG=frames=debug,maps=debug BRIDGE_LOG_LINES=3000 BRIDGE_LOG_WIDTH=2000 BDS_GREP="Replaced|ERROR" KEYS="$k"
-  verdict framemap.sent "$(plain "$OUT/framemap.log" | grep -q 'frame changed.*FilledMap'; echo $?)" "$OUT/framemap.log"
+  verdict framemap.sent "$(plain "$OUT/framemap.log" | grep -q 'frame changed.*minecraft:filled_map'; echo $?)" "$OUT/framemap.log"
   verdict framemap.render "$(gt "$(img diff "$OUT/framemap-0-empty.png" "$OUT/framemap-1-map.png" 213,120,1067,600)" 0.01; echo $?)" "read $OUT/framemap-1-map.png"
   verdict framemap.log "$(client_clean framemap; echo $?)" "$OUT/framemap.client.log"
 }

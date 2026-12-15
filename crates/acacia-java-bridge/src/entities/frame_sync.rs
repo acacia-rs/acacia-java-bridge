@@ -6,7 +6,10 @@ use acacia_bot::Bot;
 use acacia_java_proto::actions::Direction;
 use uuid::Uuid;
 
-use crate::{jtypes::MinecraftEntityId, registry::EntityKind};
+use crate::{
+    jtypes::MinecraftEntityId,
+    registry::{EntityKind, ItemKind},
+};
 
 use super::{
     UUID_PREFIX,
@@ -40,7 +43,8 @@ impl FrameSync {
                 Some((id, sent)) => {
                     let update = metadata::changed(&sent.data(), &frame.data());
                     if !update.is_empty() {
-                        tracing::debug!(target: "frames", ?pos, ?frame, "frame changed");
+                        let item = frame.item.as_ref().and_then(|s| ItemKind::from_id(s.item)).map(ItemKind::name);
+                        tracing::debug!(target: "frames", ?pos, ?item, ?frame, "frame changed");
                     }
                     out.extend(packets::data(*id, update));
                     *sent = frame;
