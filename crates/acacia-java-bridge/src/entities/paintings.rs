@@ -11,9 +11,11 @@ use acacia_java_proto::server::play::entities::{
     data::{DataItem, DataValue},
     data_types::PaintingHolder,
 };
-use azalea_core::{direction::Direction, position::Vec3};
+use acacia_java_proto::actions::Direction;
 
-use super::{packets, painting_sizes};
+use crate::jtypes::Vec3;
+
+use super::painting_sizes;
 use crate::java::recorded::Registries;
 
 const REGISTRY: &str = "minecraft:painting_variant";
@@ -60,7 +62,7 @@ impl Paintings {
                 let name = self.name(&p.title);
                 let position = painting_sizes::anchor([c.x, c.y, c.z], direction, painting_sizes::size(&name).unwrap_or((1, 1)));
                 let data = vec![
-                    DataItem::new(DIRECTION, DataValue::Direction(packets::direction(direction))),
+                    DataItem::new(DIRECTION, DataValue::Direction(direction)),
                     DataItem::new(VARIANT, DataValue::PaintingVariant(self.variant(&name))),
                 ];
                 self.held.insert(p.entity_id_self, Painting { position, direction, data });

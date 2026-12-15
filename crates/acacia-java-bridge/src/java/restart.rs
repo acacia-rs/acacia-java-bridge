@@ -3,9 +3,8 @@
 use acacia_bot::Bot;
 use acacia_java_proto::{
     VarInt,
-    actions::BlockPos,
     server::play::chunks::world::{Login, Respawn, SpawnInfo},
-    types::{GameMode, GlobalPos, OptionalGameMode},
+    types::OptionalGameMode,
 };
 use anyhow::anyhow;
 
@@ -91,14 +90,14 @@ pub fn spawn_info(bot: &Bot, registries: &Registries, status: &Tracker) -> anyho
     let dim = dimension::current(bot);
     Ok(SpawnInfo {
         dimension_type: VarInt(dimension::kind(&dim, registries)? as i32),
-        dimension: dimension::identifier(&dim).to_string(),
+        dimension: dimension::identifier(&dim),
         seed: 0,
-        game_type: GameMode::from_id(i32::from(crate::vitals::game_mode(&bot.state().player.game_mode).to_id()))?,
+        game_type: crate::vitals::game_mode(&bot.state().player.game_mode),
         previous_game_type: OptionalGameMode(None),
         is_debug: false,
         // Java darkens the sky below the horizon (sea level, or the floor when flat); Bedrock never does
         is_flat: true,
-        last_death: status.last_death().map(|d| GlobalPos { dimension: d.dimension.to_string(), pos: BlockPos([d.pos.x, d.pos.y, d.pos.z]) }),
+        last_death: status.last_death().cloned(),
         portal_cooldown: VarInt(0),
         sea_level: VarInt(dimension::sea_level(&dim)),
     })

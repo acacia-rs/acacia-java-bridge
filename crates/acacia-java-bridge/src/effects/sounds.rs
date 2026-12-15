@@ -1,8 +1,6 @@
 //! Bedrock sounds → Java `Sound` packets: `PlaySound` by name, `LevelSoundEvent` by (event, entity or block) and the
 //! sound-only `LevelEvent`s.
 
-use std::str::FromStr;
-
 use acacia_bot::{
     Bot,
     proto::packets::{EntityEvent, EntityEventEventId, LevelEvent, LevelSoundEvent, PlaySound},
@@ -12,12 +10,12 @@ use acacia_java_proto::{
     VarInt,
     server::play::chunks::effects::{Sound, SoundEntity, SoundRef, SoundSource, sound_coord},
 };
-use azalea_core::entity_id::MinecraftEntityId;
-use azalea_registry::{Registry, builtin::SoundEvent};
 
 use crate::{
     entities::{EntitySync, PLAYER_ID},
     java::io::Outgoing,
+    jtypes::MinecraftEntityId,
+    registry::SoundEvent,
 };
 
 use super::{
@@ -101,7 +99,7 @@ fn java_entity(bot: &Bot, entities: &EntitySync, unique_id: i64) -> Option<Minec
 }
 
 fn sound_ref(sound: SoundEvent) -> SoundRef {
-    SoundRef::Id(sound.to_u32() as i32)
+    SoundRef::Id(sound.0)
 }
 
 fn entity_packet(sound: SoundEvent, id: MinecraftEntityId, volume: f32, pitch: f32) -> Outgoing {
@@ -112,7 +110,7 @@ fn entity_packet(sound: SoundEvent, id: MinecraftEntityId, volume: f32, pitch: f
 fn note(data: i32, at: [i32; 3]) -> Outgoing {
     let (instrument, note) = ((data >> 8) as usize, data & 0xFF);
     let name = NOTE_INSTRUMENTS.get(instrument).unwrap_or(&NOTE_INSTRUMENTS[0]);
-    let sound = SoundEvent::from_str(&format!("block.note_block.{name}")).unwrap_or(SoundEvent::BlockNoteBlockHarp);
+    let sound = SoundEvent::from_name(&format!("block.note_block.{name}")).unwrap_or(SoundEvent::named("block.note_block.harp"));
     packet(sound, SoundSource::Records, at, 3.0, 2f32.powf((note - 12) as f32 / 12.0))
 }
 
@@ -134,7 +132,7 @@ fn block_sound(block: &str, event: &str, verb: &str) -> Option<SoundEvent> {
         .blockid
         .get(&(event, block))
         .copied()
-        .or_else(|| SoundEvent::from_str(&format!("block.{}.{verb}", blocks::group(block))).ok())
+        .or_else(|| SoundEvent::from_name(&format!("block.{}.{verb}", blocks::group(block))))
 }
 
 fn packet(sound: SoundEvent, source: SoundSource, [x, y, z]: [i32; 3], volume: f32, pitch: f32) -> Outgoing {

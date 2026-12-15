@@ -3,9 +3,10 @@
 use std::collections::BTreeMap;
 
 use acacia_bot::Bot;
-use azalea_core::{direction::Direction, entity_id::MinecraftEntityId};
-use azalea_registry::builtin::EntityKind;
+use acacia_java_proto::actions::Direction;
 use uuid::Uuid;
+
+use crate::{jtypes::MinecraftEntityId, registry::EntityKind};
 
 use super::{
     UUID_PREFIX,
@@ -74,6 +75,6 @@ impl FrameSync {
 
 fn spawn(id: MinecraftEntityId, pos: [i32; 3], frame: &Frame) -> acacia_java_proto::server::play::entities::spawn::AddEntity {
     let packed = (pos[0] as u64 & 0x3FF_FFFF) << 38 | (pos[2] as u64 & 0x3FF_FFFF) << 12 | (pos[1] as u64 & 0xFFF);
-    let kind = if frame.glow { EntityKind::GlowItemFrame } else { EntityKind::ItemFrame };
+    let kind = EntityKind::named(if frame.glow { "glow_item_frame" } else { "item_frame" });
     add_entity(id, Uuid::from_u64_pair(UUID_PREFIX | 1, packed), kind, &frame.position, [0; 3], data_3d(frame.direction))
 }

@@ -6,9 +6,9 @@
 use acacia_anvil::{column::JavaColumn, mapping};
 use acacia_java_proto::tag::Tag;
 use acacia_nbt::Value;
-use azalea_registry::builtin::BlockEntityKind;
 
 use super::banner;
+use crate::registry::BlockEntityKind;
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct JavaBlockEntity {
@@ -53,7 +53,7 @@ pub fn convert<'a>(col: &JavaColumn, block_entities: impl IntoIterator<Item = ([
         let Some(Value::String(id)) = be.get("id") else { continue };
         let made = match &**id {
             "Sign" | "HangingSign" => sign_kind(name).map(|kind| (kind, sign(be))),
-            "Banner" if name.ends_with("_banner") => Some((BlockEntityKind::Banner, banner::tag(be))),
+            "Banner" if name.ends_with("_banner") => Some((BlockEntityKind::named("banner"), banner::tag(be))),
             _ => None,
         };
         if let Some((kind, tag)) = made {
@@ -67,8 +67,8 @@ pub fn convert<'a>(col: &JavaColumn, block_entities: impl IntoIterator<Item = ([
 fn sign_kind(block: &str) -> Option<BlockEntityKind> {
     match block {
         b if !b.ends_with("_sign") => None,
-        b if b.contains("_hanging_sign") => Some(BlockEntityKind::HangingSign),
-        _ => Some(BlockEntityKind::Sign),
+        b if b.contains("_hanging_sign") => Some(BlockEntityKind::named("hanging_sign")),
+        _ => Some(BlockEntityKind::named("sign")),
     }
 }
 
@@ -118,10 +118,11 @@ mod tests {
 
     #[test]
     fn sign_blocks_pick_their_entity_kind() {
-        assert_eq!(sign_kind("minecraft:oak_sign"), Some(BlockEntityKind::Sign));
-        assert_eq!(sign_kind("minecraft:birch_wall_sign"), Some(BlockEntityKind::Sign));
-        assert_eq!(sign_kind("minecraft:cherry_hanging_sign"), Some(BlockEntityKind::HangingSign));
-        assert_eq!(sign_kind("minecraft:bamboo_wall_hanging_sign"), Some(BlockEntityKind::HangingSign));
+        let (sign, hanging) = (Some(BlockEntityKind::named("sign")), Some(BlockEntityKind::named("hanging_sign")));
+        assert_eq!(sign_kind("minecraft:oak_sign"), sign);
+        assert_eq!(sign_kind("minecraft:birch_wall_sign"), sign);
+        assert_eq!(sign_kind("minecraft:cherry_hanging_sign"), hanging);
+        assert_eq!(sign_kind("minecraft:bamboo_wall_hanging_sign"), hanging);
         assert_eq!(sign_kind("minecraft:stone"), None);
     }
 

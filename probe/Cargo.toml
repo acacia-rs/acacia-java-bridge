@@ -1,0 +1,34 @@
+# The headless Java probe and the config recorder are azalea clients; azalea needs the nightly pinned next to this
+# file, so they live outside the bridge workspace (build with tools/probe-build.sh) and the bridge builds on stable.
+[package]
+name = "acacia-java-probe"
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+publish = false
+
+[workspace]
+
+[[bin]]
+name = "java_probe"
+path = "src/java_probe/main.rs"
+
+[[bin]]
+name = "record_config"
+path = "src/record_config.rs"
+
+[dependencies]
+acacia-java-bridge = { path = "../crates/acacia-java-bridge" }
+anyhow = "1"
+serde_json = "1"
+tokio = { version = "1", features = ["io-util", "macros", "net", "rt-multi-thread", "sync", "time"] }
+uuid = "1"
+azalea-block = { git = "https://github.com/azalea-rs/azalea", rev = "8041a14706fbdb2b8c481d2e8960d7411e850796" }
+azalea-buf = { git = "https://github.com/azalea-rs/azalea", rev = "8041a14706fbdb2b8c481d2e8960d7411e850796" }
+azalea-chat = { git = "https://github.com/azalea-rs/azalea", rev = "8041a14706fbdb2b8c481d2e8960d7411e850796" }
+# bevy_ecs: at this rev game_type.rs imports bevy_ecs without the feature gate
+azalea-core = { git = "https://github.com/azalea-rs/azalea", rev = "8041a14706fbdb2b8c481d2e8960d7411e850796", features = ["bevy_ecs"] }
+azalea-entity = { git = "https://github.com/azalea-rs/azalea", rev = "8041a14706fbdb2b8c481d2e8960d7411e850796" }
+azalea-inventory = { git = "https://github.com/azalea-rs/azalea", rev = "8041a14706fbdb2b8c481d2e8960d7411e850796" }
+azalea-protocol = { git = "https://github.com/azalea-rs/azalea", rev = "8041a14706fbdb2b8c481d2e8960d7411e850796", default-features = false, features = ["connecting"] }
+azalea-registry = { git = "https://github.com/azalea-rs/azalea", rev = "8041a14706fbdb2b8c481d2e8960d7411e850796" }

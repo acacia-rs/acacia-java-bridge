@@ -8,10 +8,9 @@ use acacia_bot::{
     state::ItemStack as BedrockStack,
     workstation::AnvilCost,
 };
-use azalea_registry::builtin::MenuKind;
 
 use super::{beacon, brewing};
-use crate::items::{components::java_enchantment_id, trims};
+use crate::{items::{components::java_enchantment_id, trims}, registry::MenuKind};
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Station {
@@ -62,18 +61,19 @@ impl Station {
     }
 
     pub fn menu(self) -> (MenuKind, &'static str) {
-        match self {
-            Station::Anvil => (MenuKind::Anvil, "container.repair"),
-            Station::Enchanting => (MenuKind::Enchantment, "container.enchant"),
-            Station::Smithing => (MenuKind::Smithing, "container.upgrade"),
-            Station::Grindstone => (MenuKind::Grindstone, "container.grindstone_title"),
-            Station::Stonecutter => (MenuKind::Stonecutter, "container.stonecutter"),
-            Station::Loom => (MenuKind::Loom, "container.loom"),
-            Station::Cartography => (MenuKind::CartographyTable, "container.cartography_table"),
-            Station::Brewing => (MenuKind::BrewingStand, "container.brewing"),
-            Station::Beacon => (MenuKind::Beacon, "block.minecraft.beacon"),
-            Station::Trade => (MenuKind::Merchant, "entity.minecraft.villager"),
-        }
+        let (menu, title) = match self {
+            Station::Anvil => ("anvil", "container.repair"),
+            Station::Enchanting => ("enchantment", "container.enchant"),
+            Station::Smithing => ("smithing", "container.upgrade"),
+            Station::Grindstone => ("grindstone", "container.grindstone_title"),
+            Station::Stonecutter => ("stonecutter", "container.stonecutter"),
+            Station::Loom => ("loom", "container.loom"),
+            Station::Cartography => ("cartography_table", "container.cartography_table"),
+            Station::Brewing => ("brewing_stand", "container.brewing"),
+            Station::Beacon => ("beacon", "block.minecraft.beacon"),
+            Station::Trade => ("merchant", "entity.minecraft.villager"),
+        };
+        (MenuKind::named(menu), title)
     }
 
     /// The acacia slot behind each input slot, in Java's slot order.

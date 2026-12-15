@@ -168,22 +168,6 @@ mod tests {
         frame[1..].to_vec()
     }
 
-    /// What azalea wrote on master: the packet id, then the identifier and the raw body.
-    #[test]
-    fn the_frame_is_what_azalea_wrote() {
-        use azalea_buf::{AzBufVar, UnsizedByteArray};
-        use azalea_protocol::packets::{ProtocolPacket, game::{ClientboundGamePacket, c_custom_payload::ClientboundCustomPayload}};
-        let old = ClientboundGamePacket::CustomPayload(ClientboundCustomPayload {
-            identifier: azalea_registry::identifier::Identifier::new(CHANNEL),
-            data: UnsizedByteArray(br#"{"op":"close"}"#.to_vec()),
-        });
-        let mut want = Vec::new();
-        old.id().azalea_write_var(&mut want).unwrap();
-        old.write(&mut want).unwrap();
-        let Outgoing::Frame(got) = payload(&json!({ "op": "close" }));
-        assert_eq!(got, want);
-    }
-
     /// `CustomPacketPayload.codec`: the identifier string, then the body to the end of the frame.
     #[test]
     fn the_payload_is_an_identifier_then_raw_json() {

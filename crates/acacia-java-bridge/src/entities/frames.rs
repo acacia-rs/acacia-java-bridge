@@ -8,10 +8,9 @@ use std::collections::BTreeMap;
 use acacia_bot::{Bot, state::ItemStack as BedrockStack};
 use acacia_java_proto::server::play::entities::data::{DataItem, DataValue};
 use acacia_nbt::{Nbt, Value};
-use azalea_core::{direction::Direction, position::Vec3};
+use acacia_java_proto::actions::Direction;
 
-use super::packets;
-use crate::items::{self, Stack};
+use crate::{items::{self, Stack}, jtypes::Vec3};
 
 const DIRECTION: u8 = 8;
 const ITEM: u8 = 9;
@@ -34,7 +33,7 @@ impl Frame {
     /// Entity data 8 (direction), 9 (item) and 10 (rotation).
     pub fn data(&self) -> Vec<DataItem> {
         vec![
-            DataItem::new(DIRECTION, DataValue::Direction(packets::direction(self.direction))),
+            DataItem::new(DIRECTION, DataValue::Direction(self.direction)),
             DataItem::new(ITEM, DataValue::ItemStack(self.item.clone())),
             DataItem::new(ROTATION, DataValue::Int(self.rotation)),
         ]
@@ -119,9 +118,8 @@ fn convert(item: &Value) -> Option<(Stack, Option<i64>)> {
 
 #[cfg(test)]
 mod tests {
-    use azalea_registry::{Registry, builtin::ItemKind};
-
     use super::*;
+    use crate::registry::ItemKind;
 
     fn compound(fields: Vec<(&str, Value)>) -> Value {
         Value::Compound(fields.into_iter().map(|(k, v)| (k.into(), v)).collect())
@@ -149,7 +147,7 @@ mod tests {
     fn a_saved_stack_becomes_a_java_stack() {
         let item = compound(vec![("Name", Value::String("minecraft:diamond".into())), ("Count", Value::Byte(1)), ("Damage", Value::Short(0))]);
         let (java, map) = convert(&item).expect("diamond maps");
-        assert_eq!((java.item, map), (ItemKind::Diamond.to_u32() as i32, None));
+        assert_eq!((java.item, map), (ItemKind::named("diamond").0, None));
         assert!(convert(&compound(vec![("Name", Value::String("".into()))])).is_none());
     }
 
@@ -158,6 +156,6 @@ mod tests {
         let tag = compound(vec![("map_uuid", Value::Long(-4_294_967_295))]);
         let item = compound(vec![("Name", Value::String("minecraft:filled_map".into())), ("Count", Value::Byte(1)), ("tag", tag)]);
         let (java, map) = convert(&item).expect("filled map maps");
-        assert_eq!((java.item, map), (ItemKind::FilledMap.to_u32() as i32, Some(-4_294_967_295)));
+        assert_eq!((java.item, map), (ItemKind::named("filled_map").0, Some(-4_294_967_295)));
     }
 }

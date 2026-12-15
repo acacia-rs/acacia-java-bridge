@@ -9,12 +9,10 @@ use acacia_java_proto::{
     VarInt,
     server::play::session::{PropertySet, StonecutterOption, UpdateRecipes},
 };
-use azalea_registry::{Registry, builtin::ItemKind};
-
-use crate::items;
+use crate::{items, registry::ItemKind};
 
 fn id(kind: ItemKind) -> VarInt {
-    VarInt(kind.to_u32() as i32)
+    VarInt(kind.0)
 }
 
 /// Stonecutter options in the book's order, which is the order `Bot::stonecutter_choices` lists them in for
@@ -59,49 +57,10 @@ fn smithing_sets(bot: &Bot) -> Vec<PropertySet> {
 
 #[cfg(test)]
 mod tests {
-    use std::collections::HashMap;
-
-    use azalea_buf::AzBufVar;
-    use azalea_protocol::{
-        common::recipe::{Ingredient as JavaIngredient, ItemSlotDisplay, SlotDisplayData},
-        packets::{
-            ProtocolPacket,
-            game::{
-                ClientboundGamePacket,
-                c_update_recipes::{ClientboundUpdateRecipes, RecipePropertySet, SelectableRecipe, SingleInputEntry},
-            },
-        },
-    };
-    use azalea_registry::{HolderSet, identifier::Identifier};
-
     use super::*;
-    use crate::java::io::Outgoing;
 
-    /// What master sent: azalea's packet, with one property set (a map azalea orders by hash) and two options.
     #[test]
-    fn the_frame_is_what_azalea_wrote() {
-        let (stick, plank, stone) = (ItemKind::Stick, ItemKind::OakPlanks, ItemKind::Stone);
-        let old = ClientboundGamePacket::UpdateRecipes(ClientboundUpdateRecipes {
-            item_sets: HashMap::from([(Identifier::new("minecraft:smithing_base"), RecipePropertySet { items: vec![stick, plank] })]),
-            stonecutter_recipes: [(stone, stick), (plank, stone)]
-                .into_iter()
-                .map(|(input, result)| SingleInputEntry {
-                    input: JavaIngredient { allowed: HolderSet::Direct { contents: vec![input] } },
-                    recipe: SelectableRecipe { option_display: SlotDisplayData::Item(ItemSlotDisplay { item: result }) },
-                })
-                .collect(),
-        });
-        let mut want = Vec::new();
-        old.id().azalea_write_var(&mut want).unwrap();
-        old.write(&mut want).unwrap();
-        let ours = UpdateRecipes {
-            property_sets: vec![PropertySet { key: "minecraft:smithing_base".into(), items: vec![id(stick), id(plank)] }],
-            stonecutter: vec![
-                StonecutterOption { input: vec![id(stone)], result: id(stick) },
-                StonecutterOption { input: vec![id(plank)], result: id(stone) },
-            ],
-        };
-        let Outgoing::Frame(got) = ours.into();
-        assert_eq!(got, want);
+    fn recipe_items_are_item_registry_ids() {
+        assert_eq!((id(ItemKind::named("air")), id(ItemKind::named("stone"))), (VarInt(0), VarInt(1)));
     }
 }

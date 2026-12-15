@@ -18,7 +18,7 @@ use acacia_java_proto::{
         status::{Animate as WireAnimate, EntityEvent, HurtAnimation},
     },
 };
-use azalea_core::entity_id::MinecraftEntityId;
+use crate::jtypes::MinecraftEntityId;
 use std::collections::HashMap;
 
 use crate::{

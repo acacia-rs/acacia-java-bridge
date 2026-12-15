@@ -14,16 +14,6 @@ mod play;
 pub mod play_in;
 pub mod ported;
 #[cfg(test)]
-mod ported_entity_tests;
-#[cfg(test)]
-mod ported_play_tests;
-#[cfg(test)]
-mod ported_player_tests;
-#[cfg(test)]
-mod ported_session_tests;
-#[cfg(test)]
-mod ported_tests;
-#[cfg(test)]
 mod ported_tests_hand;
 pub mod recorded;
 mod restart;
@@ -37,7 +27,7 @@ use self::auth::Token;
 use crate::{bedrock, skins::SkinHost};
 
 /// The Java level name of the dimension the Bedrock player is in.
-pub fn dimension_identifier(bot: &Bot) -> azalea_registry::identifier::Identifier {
+pub fn dimension_identifier(bot: &Bot) -> String {
     dimension::identifier(&dimension::current(bot))
 }
 

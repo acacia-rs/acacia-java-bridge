@@ -1,6 +1,5 @@
 //! A bounds-checked reader for hand-parsed Java frames: what vanilla's `FriendlyByteBuf` reads, with errors rather
-//! than panics. Used where azalea's layout is stale or too strict (docs/PROTOCOL_AUDIT.md) and by the chunk
-//! wire checker.
+//! than panics. Used by the chunk wire checker and the hand-reader tests (docs/PROTOCOL_AUDIT.md).
 
 pub type Result<T> = std::result::Result<T, String>;
 
@@ -62,8 +61,8 @@ impl<'a> Reader<'a> {
         Err("VarInt longer than 5 bytes".into())
     }
 
-    /// A plain-text component as network NBT: a string tag (vanilla's own form) or the `{text: ..}` compound azalea
-    /// writes, which the codec accepts equally.
+    /// A plain-text component as network NBT: a string tag (vanilla's own form) or a `{text: ..}` compound,
+    /// which the codec accepts equally.
     #[cfg(test)]
     pub fn plain_component(&mut self) -> Result<String> {
         let name = |r: &mut Self| -> Result<String> {

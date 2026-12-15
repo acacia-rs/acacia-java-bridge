@@ -1,5 +1,6 @@
 [workspace]
 members = ["crates/*"]
+exclude = ["probe"]
 resolver = "3"
 
 [profile.dev]
@@ -18,16 +19,6 @@ acacia-bot = { git = "https://github.com/acacia-rs/acacia", rev = "97ec4c7ce23e5
 acacia-java-proto = { git = "https://github.com/acacia-rs/acacia", rev = "d610fcde1a87045493b971aed4ec6228c1956453", features = ["zlib"] }
 acacia-nbt = { git = "https://github.com/acacia-rs/acacia", rev = "97ec4c7ce23e5abb7cde1e66026363d3c2e6fbf0" }
 acacia-world = { git = "https://github.com/acacia-rs/acacia", rev = "97ec4c7ce23e5abb7cde1e66026363d3c2e6fbf0" }
-azalea-auth = { git = "https://github.com/azalea-rs/azalea", rev = "8041a14706fbdb2b8c481d2e8960d7411e850796", default-features = false }
-azalea-buf = { git = "https://github.com/azalea-rs/azalea", rev = "8041a14706fbdb2b8c481d2e8960d7411e850796" }
-# bevy_ecs: at this rev game_type.rs imports bevy_ecs without the feature gate
-azalea-core = { git = "https://github.com/azalea-rs/azalea", rev = "8041a14706fbdb2b8c481d2e8960d7411e850796", features = ["bevy_ecs"] }
-azalea-block = { git = "https://github.com/azalea-rs/azalea", rev = "8041a14706fbdb2b8c481d2e8960d7411e850796" }
-azalea-chat ={ git = "https://github.com/azalea-rs/azalea", rev = "8041a14706fbdb2b8c481d2e8960d7411e850796" }
-azalea-entity ={ git = "https://github.com/azalea-rs/azalea", rev = "8041a14706fbdb2b8c481d2e8960d7411e850796" }
-azalea-protocol = { git = "https://github.com/azalea-rs/azalea", rev = "8041a14706fbdb2b8c481d2e8960d7411e850796", default-features = false, features = ["connecting"] }
-azalea-inventory = { git = "https://github.com/azalea-rs/azalea", rev = "8041a14706fbdb2b8c481d2e8960d7411e850796" }
-azalea-registry ={ git = "https://github.com/azalea-rs/azalea", rev = "8041a14706fbdb2b8c481d2e8960d7411e850796" }
 anyhow = "1"
 serde_json = "1"
 indexmap = "2"

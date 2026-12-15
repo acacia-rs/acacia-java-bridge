@@ -8,7 +8,6 @@ mod palette;
 
 use std::{
     collections::{BTreeSet, HashMap},
-    io,
     sync::{Arc, LazyLock},
     time::{Duration, Instant},
 };
@@ -18,8 +17,7 @@ use acacia_bot::{
     proto::{packets::MapInfoRequest, types::MapDecorationType as Bedrock},
     state::{MAP_SIZE, MapImage},
 };
-use acacia_java_proto::Wire;
-use azalea_buf::AzBufVar;
+use acacia_java_proto::{Wire, write_varint};
 
 use crate::{chat, java::io::Outgoing};
 
@@ -27,7 +25,7 @@ pub use self::details::{Details, PACKET as DETAIL_PACKET};
 use self::details::Detail;
 
 /// `play/clientbound` id of `minecraft:map_item_data` in the 26.3 server's reports/packets.json.
-const MAP_ITEM_DATA_ID: u32 = 52;
+const MAP_ITEM_DATA_ID: i32 = 52;
 
 /// The Java map id for a Bedrock map: its low 31 bits (Bedrock's are sequential, Java's id is a VarInt).
 pub fn java_id(bedrock: i64) -> i32 {
@@ -71,7 +69,7 @@ impl MapSync {
             }
             self.sent.insert(id, (image.clone(), detail.revision));
             tracing::debug!(target: "maps", map = id, markers = ?image.markers.iter().map(|m| (decoration(m.kind), m.offset)).collect::<Vec<_>>(), "map frame sent");
-            out.extend(item_data_frame(id, image, &detail).map(Outgoing::Frame));
+            out.push(Outgoing::Frame(item_data_frame(id, image, &detail)));
         }
         out
     }
@@ -91,17 +89,17 @@ impl MapSync {
 /// Vanilla's `ClientboundMapItemDataPacket` (javap 26.3): map id VarInt, scale byte, locked bool, optional
 /// decoration list (type, x, y, rotation, optional name component), optional patch (four unsigned bytes,
 /// VarInt-prefixed colours; a lone zero byte for none).
-fn item_data_frame(bedrock_id: i64, image: &MapImage, detail: &Detail) -> io::Result<Vec<u8>> {
+fn item_data_frame(bedrock_id: i64, image: &MapImage, detail: &Detail) -> Vec<u8> {
     let mut buf = Vec::new();
-    MAP_ITEM_DATA_ID.azalea_write_var(&mut buf)?;
-    (java_id(bedrock_id) as u32).azalea_write_var(&mut buf)?;
+    write_varint(MAP_ITEM_DATA_ID, &mut buf);
+    write_varint(java_id(bedrock_id), &mut buf);
     buf.extend([detail.scale, u8::from(detail.locked)]);
     let markers: Vec<_> =
         image.markers.iter().enumerate().filter_map(|(i, m)| Some((decoration(m.kind)?, m, detail.labels.get(i).filter(|l| !l.is_empty())))).collect();
     buf.push(1);
-    (markers.len() as u32).azalea_write_var(&mut buf)?;
+    write_varint(markers.len() as i32, &mut buf);
     for (kind, m, label) in markers {
-        kind.azalea_write_var(&mut buf)?;
+        write_varint(kind as i32, &mut buf);
         buf.extend([m.offset[0] as u8, m.offset[1] as u8, m.rotation & 15]);
         match label {
             Some(label) => {
@@ -113,9 +111,9 @@ fn item_data_frame(bedrock_id: i64, image: &MapImage, detail: &Detail) -> io::Re
     }
     buf.extend([MAP_SIZE as u8, MAP_SIZE as u8, 0, 0]);
     let colours = palette::quantize(&image.rgba);
-    (colours.len() as u32).azalea_write_var(&mut buf)?;
+    write_varint(colours.len() as i32, &mut buf);
     buf.extend(colours);
-    Ok(buf)
+    buf
 }
 
 /// Bedrock's decoration types → Java's `map_decoration_type` registry ids (reports/registries.json); the `…2` set of
@@ -168,7 +166,7 @@ mod tests {
     #[test]
     fn frame_layout_is_vanillas() {
         let marker = MapMarker { offset: [-10, 20], rotation: 17, kind: Bedrock::MarkerWhite };
-        let frame = item_data_frame(5, &image(vec![marker]), &Detail::default()).unwrap();
+        let frame = item_data_frame(5, &image(vec![marker]), &Detail::default());
         assert_eq!(frame[..9], [52, 5, 0, 0, 1, 1, 0, 246, 20]);
         assert_eq!(frame[9..14], [1, 0, 128, 128, 0]);
         assert_eq!(frame[14], 0, "start y");
@@ -184,7 +182,7 @@ mod tests {
             MapMarker { offset: [3, 4], rotation: 0, kind: Bedrock::MarkerGreen },
         ];
         let detail = Detail { scale: 3, locked: true, labels: vec!["x".into(), "Home".into(), String::new()], revision: 1 };
-        let frame = item_data_frame(5, &image(markers), &detail).unwrap();
+        let frame = item_data_frame(5, &image(markers), &detail);
         assert_eq!(frame[..6], [52, 5, 3, 1, 1, 2], "scale, locked, present, two drawn markers (the NoDraw one is dropped)");
         assert_eq!(frame[6..10], [0, 1, 2, 0], "type, x, y, rotation of the named marker");
         assert_eq!(frame[10], 1, "a name follows");

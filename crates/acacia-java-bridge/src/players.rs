@@ -4,10 +4,9 @@ use std::collections::HashMap;
 
 use acacia_bot::{Bot, proto::manual::Uuid as BedrockUuid};
 use acacia_java_proto::server::{
-    login::ProfileProperty,
+    login::GameProfile,
     play::entities::player_info::{ADD_PLAYER, PlayerInfoEntry, PlayerInfoRemove, PlayerInfoUpdate, UPDATE_LISTED},
 };
-use azalea_auth::game_profile::GameProfile;
 use uuid::Uuid;
 
 use crate::{java::io::Outgoing, skins::SkinHost};
@@ -41,7 +40,7 @@ pub struct PlayerListSync {
 
 impl PlayerListSync {
     pub fn new(me: &GameProfile, skins: SkinHost) -> Self {
-        Self { me: me.uuid, listed: HashMap::new(), skins }
+        Self { me: Uuid::from_u128(me.uuid), listed: HashMap::new(), skins }
     }
 
     pub fn is_listed(&self, uuid: &Uuid) -> bool {
@@ -70,10 +69,7 @@ impl PlayerListSync {
         for (uuid, (name, bedrock_uuid)) in current {
             let textures = state.skins.get(bedrock_uuid).and_then(|skin| self.skins.property(uuid, &name, skin));
             let listed = Listed { name: name.clone(), skin: textures.as_ref().map(|(key, _)| *key) };
-            let properties = textures
-                .map(|(_, p)| ProfileProperty { name: "textures".to_owned(), value: p.value, signature: p.signature })
-                .into_iter()
-                .collect();
+            let properties = textures.map(|(_, p)| p).into_iter().collect();
             if self.listed.get(&uuid) != Some(&listed) {
                 self.listed.insert(uuid, listed);
                 added.push(PlayerInfoEntry { uuid: uuid.as_u128(), name, properties, listed: true, ..PlayerInfoEntry::default() });

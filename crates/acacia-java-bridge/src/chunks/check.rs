@@ -1,6 +1,6 @@
 //! An independent reader of the Java 26.3 chunk section wire format, written from the vanilla classes
 //! (`LevelChunkSection.read`, `PalettedContainer.read`, `Strategy`, `SimpleBitStorage`) and sharing no code with
-//! [`super::encode`] or azalea: it is what the unit tests and the headless probe check the encoder against.
+//! [`super::encode`]: it is what the unit tests and the headless probe check the encoder against.
 //! See docs/PROTOCOL_AUDIT.md.
 
 use std::{collections::HashSet, rc::Rc};

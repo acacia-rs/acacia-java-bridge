@@ -23,7 +23,7 @@ use acacia_bot::{
     state::Entity,
 };
 use acacia_java_proto::server::play::entities::{data::DataItem, spawn::AddEntity};
-use azalea_core::{direction::Direction, entity_id::MinecraftEntityId, position::Vec3};
+use acacia_java_proto::actions::Direction;
 use uuid::Uuid;
 
 pub use self::{
@@ -34,9 +34,10 @@ pub use self::{
 };
 use self::{falling::FallingBlocks, frame_sync::FrameSync, paintings::Paintings, variants::Variants};
 use acacia_bot::proto::RawPacket;
-use azalea_registry::builtin::EntityKind;
 use self::packets::{add_entity, angle};
 use crate::{
+    jtypes::{MinecraftEntityId, Vec3},
+    registry::EntityKind,
     java::{io::Outgoing, recorded::Registries},
     players::{PlayerListSync, java_uuid},
 };
@@ -162,7 +163,7 @@ impl EntitySync {
             self.next_id += 1;
             self.painted.insert(unique_id, id);
             let uuid = Uuid::from_u64_pair(UUID_PREFIX, unique_id as u64);
-            out.push(add_entity(id, uuid, EntityKind::Painting, &painting.position, [0; 3], packets::data_3d(painting.direction)).into());
+            out.push(add_entity(id, uuid, EntityKind::named("painting"), &painting.position, [0; 3], packets::data_3d(painting.direction)).into());
             out.extend(packets::data(id, painting.data.clone()));
         }
         out

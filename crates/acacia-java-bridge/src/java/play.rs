@@ -5,7 +5,7 @@ use std::{
 
 use acacia_bot::{Bot, BotEvent, proto::RawPacket};
 use anyhow::{Context, anyhow};
-use azalea_auth::game_profile::GameProfile;
+use acacia_java_proto::server::login::GameProfile;
 use acacia_java_proto::{
     packets::KeepAlive,
     server::{config::Disconnect, play::session::ClientAction},

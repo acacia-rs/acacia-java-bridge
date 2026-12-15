@@ -23,7 +23,6 @@ use acacia_java_proto::{
     server::play::containers::{ContainerClose, OpenScreen, PLAYER_CONTAINER, SetCursorItem, SetHeldSlot},
     text::Component,
 };
-use azalea_registry::Registry;
 pub use clicks::{Move, run};
 use layout::Layout;
 use merchant::TradeBook;
@@ -250,7 +249,7 @@ impl InventorySync {
         };
         let mut title_nbt = Vec::new();
         title.write(&mut title_nbt);
-        out.push(OpenScreen { container: self.last_java_id, menu: menu_type.to_u32() as i32, title: title_nbt }.into());
+        out.push(OpenScreen { container: self.last_java_id, menu: menu_type.0, title: title_nbt }.into());
         let window = WindowSync::new(self.last_java_id, layout);
         let beacon = container.position.as_ref().and_then(|at| self.beacons.get(&[at.x, at.y, at.z])).copied();
         self.open = Some(Open { bedrock_id: container.window_id, window, picks: Picks { beacon, ..Picks::default() }, offers_sent: None });

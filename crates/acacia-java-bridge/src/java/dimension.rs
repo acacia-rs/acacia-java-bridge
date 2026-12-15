@@ -4,7 +4,6 @@
 use acacia_anvil::dimension::{JavaDimension, java_dimension};
 use acacia_bot::Bot;
 use acacia_world::Dimension;
-use azalea_registry::identifier::Identifier;
 
 use super::recorded::Registries;
 
@@ -28,8 +27,8 @@ pub fn pending(bot: &Bot, known: i32) -> bool {
     bot.state().player.dimension != known
 }
 
-pub fn identifier(dim: &JavaDimension) -> Identifier {
-    Identifier::new(format!("minecraft:{}", dim.name))
+pub fn identifier(dim: &JavaDimension) -> String {
+    format!("minecraft:{}", dim.name)
 }
 
 /// The dimension type's registry id from the configuration sync.

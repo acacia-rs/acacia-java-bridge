@@ -17,8 +17,7 @@ use acacia_java_proto::{
     ids::play::clientbound as id,
     packets::{COMMAND_START_RIDING_JUMP, VehiclePose},
 };
-use azalea_core::position::Vec3;
-use azalea_entity::LookDirection;
+use crate::jtypes::{LookDirection, Vec3};
 
 use crate::{
     drift::{DRIFT, Drift},

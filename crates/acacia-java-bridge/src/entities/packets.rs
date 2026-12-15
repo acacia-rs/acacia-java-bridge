@@ -1,4 +1,4 @@
-//! The entity packets as acacia-java-proto bodies, built from the bridge's azalea-typed game values.
+//! The entity packets as acacia-java-proto bodies, built from the bridge's game values.
 
 use acacia_java_proto::{
     VarInt,
@@ -12,26 +12,17 @@ use acacia_java_proto::{
     },
     server::play::session::SwingAnimation,
 };
-use azalea_core::{direction::Direction, entity_id::MinecraftEntityId, position::Vec3};
-use azalea_entity::LookDirection;
-use azalea_registry::{
-    Registry,
-    builtin::{Attribute, EntityKind},
+use crate::{
+    jtypes::{LookDirection, MinecraftEntityId, Vec3},
+    registry::{Attribute, EntityKind},
 };
 use uuid::Uuid;
 
 use crate::java::io::Outgoing;
 
 /// Java's `Direction.get3DDataValue`, which a hanging entity's spawn packet carries as its data.
-pub fn data_3d(d: Direction) -> i32 {
-    match d {
-        Direction::Down => 0,
-        Direction::Up => 1,
-        Direction::North => 2,
-        Direction::South => 3,
-        Direction::West => 4,
-        Direction::East => 5,
-    }
+pub fn data_3d(d: WireDirection) -> i32 {
+    d as i32
 }
 
 /// Degrees → the protocol's 1/256-turn byte, rounded (`Mth.packDegrees` floors, which moved every angle by up to a step).
@@ -43,7 +34,7 @@ pub fn add_entity(id: MinecraftEntityId, uuid: Uuid, kind: EntityKind, at: &Vec3
     AddEntity {
         id: VarInt(id.0),
         uuid: uuid.as_u128(),
-        entity_type: VarInt(kind.to_u32() as i32),
+        entity_type: VarInt(kind.0),
         x: at.x,
         y: at.y,
         z: at.z,
@@ -74,15 +65,11 @@ pub fn swing(id: MinecraftEntityId) -> Outgoing {
 }
 
 pub fn attribute(attribute: Attribute, base: f64, modifiers: Vec<AttributeModifier>) -> AttributeSnapshot {
-    AttributeSnapshot { attribute: VarInt(attribute.to_u32() as i32), base, modifiers }
+    AttributeSnapshot { attribute: VarInt(attribute.0), base, modifiers }
 }
 
 pub fn update_attributes(id: MinecraftEntityId, attributes: Vec<AttributeSnapshot>) -> Outgoing {
     UpdateAttributes { entity: VarInt(id.0), attributes }.into()
-}
-
-pub fn direction(d: Direction) -> WireDirection {
-    WireDirection::from_index(data_3d(d)).expect("3D data values are directions")
 }
 
 /// `SetEntityData` for the items, none when there are none.

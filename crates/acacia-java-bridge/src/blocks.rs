@@ -10,7 +10,7 @@ use acacia_java_proto::{
     VarInt,
     ids::play::clientbound as id,
 };
-use azalea_core::{direction::Direction, entity_id::MinecraftEntityId};
+use crate::jtypes::MinecraftEntityId;
 
 use crate::{
     entities::EntitySync,
@@ -50,7 +50,7 @@ pub fn frame_action(packet: &EntityIn, entities: &EntitySync) -> Option<(Action,
         _ => return None,
     };
     let (block, facing) = entities.frame_block(MinecraftEntityId(id))?;
-    Some((if attack { Action::Break(block) } else { Action::Use(block, face(facing), [0.5; 3]) }, 0))
+    Some((if attack { Action::Break(block) } else { Action::Use(block, wire_face(facing), [0.5; 3]) }, 0))
 }
 
 /// Runs `action` to the server's answer (or the client's abort), then acknowledges `seq`. Java packets that
@@ -125,17 +125,6 @@ fn wire_face(direction: WireDirection) -> Face {
         WireDirection::South => Face::South,
         WireDirection::West => Face::West,
         WireDirection::East => Face::East,
-    }
-}
-
-fn face(direction: Direction) -> Face {
-    match direction {
-        Direction::Down => Face::Down,
-        Direction::Up => Face::Up,
-        Direction::North => Face::North,
-        Direction::South => Face::South,
-        Direction::West => Face::West,
-        Direction::East => Face::East,
     }
 }
 

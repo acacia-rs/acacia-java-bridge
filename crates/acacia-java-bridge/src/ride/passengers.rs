@@ -3,7 +3,7 @@
 use std::collections::{HashMap, HashSet};
 
 use acacia_bot::{Bot, proto::{Packet, RawPacket, packets::SetEntityLink}};
-use azalea_core::entity_id::MinecraftEntityId;
+use crate::jtypes::MinecraftEntityId;
 use acacia_java_proto::{VarInt, packets::SetPassengers};
 
 use crate::entities::{EntitySync, PLAYER_ID};

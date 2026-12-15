@@ -8,8 +8,7 @@ use acacia_bot::{
     Bot,
     proto::{Packet, RawPacket, packets::{AddEntity, UpdateAttributes}, types::MetadataFlags1 as Flag},
 };
-use azalea_core::entity_id::MinecraftEntityId;
-use azalea_registry::builtin::Attribute;
+use crate::{jtypes::MinecraftEntityId, registry::Attribute};
 
 use crate::{
     entities::{EntitySync, is_mount, packets},
@@ -65,5 +64,5 @@ impl MountHealth {
 }
 
 fn max_health(entity: MinecraftEntityId, max: f32) -> Outgoing {
-    packets::update_attributes(entity, vec![packets::attribute(Attribute::MaxHealth, f64::from(max), Vec::new())])
+    packets::update_attributes(entity, vec![packets::attribute(Attribute::named("max_health"), f64::from(max), Vec::new())])
 }

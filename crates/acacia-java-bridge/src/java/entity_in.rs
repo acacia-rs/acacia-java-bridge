@@ -1,5 +1,5 @@
-//! The serverbound entity packets, decoded by acacia-java-proto before azalea sees the frame, and what the reader
-//! task hands the play loop. Layouts agree with azalea's (javap `ServerboundInteractPacket`, `ServerboundUseItemPacket`).
+//! The serverbound entity packets, decoded by acacia-java-proto in the reader task, and what that task hands the
+//! play loop (javap `ServerboundInteractPacket`, `ServerboundUseItemPacket`).
 
 use acacia_java_proto::{
     Error, Wire,
@@ -45,74 +45,61 @@ impl EntityIn {
 #[cfg(test)]
 mod tests {
     use acacia_java_proto::actions::Hand;
-    use azalea_buf::AzBufVar;
-    use azalea_core::{delta::LpVec3, entity_id::MinecraftEntityId, position::Vec3};
-    use azalea_protocol::packets::{
-        ProtocolPacket,
-        game::{
-            ServerboundGamePacket,
-            s_attack::ServerboundAttack,
-            s_interact::{InteractionHand, ServerboundInteract},
-            s_pick_item_from_entity::ServerboundPickItemFromEntity,
-            s_punch::ServerboundPunch,
-            s_set_carried_item::ServerboundSetCarriedItem,
-            s_use_item::ServerboundUseItem,
-        },
-    };
+    use acacia_java_proto::{entity::LpVec3, write_varint};
 
     use super::*;
 
-    /// azalea's frame for `packet`: its id as a VarInt, then the body.
-    fn azalea(packet: ServerboundGamePacket) -> Vec<u8> {
+    fn frame(packet: i32, body: impl FnOnce(&mut Vec<u8>)) -> Vec<u8> {
         let mut out = Vec::new();
-        packet.id().azalea_write_var(&mut out).unwrap();
-        packet.write(&mut out).unwrap();
+        write_varint(packet, &mut out);
+        body(&mut out);
         out
     }
 
-    fn entity(packet: ServerboundGamePacket) -> EntityIn {
-        EntityIn::decode(&azalea(packet)).expect("an entity packet").expect("decodes")
+    fn entity(frame: &[u8]) -> EntityIn {
+        EntityIn::decode(frame).expect("an entity packet").expect("decodes")
     }
 
     #[test]
-    fn interact_and_attack_read_what_azalea_writes() {
-        let interact = ServerboundInteract {
-            entity_id: MinecraftEntityId(300),
-            hand: InteractionHand::OffHand,
-            location: LpVec3::from(Vec3 { x: 0.25, y: -0.5, z: 0.75 }),
-            using_secondary_action: true,
-        };
-        let EntityIn::Interact(p) = entity(ServerboundGamePacket::Interact(interact)) else { panic!("not an interact") };
+    fn interact_and_attack_follow_vanillas_layouts() {
+        let EntityIn::Interact(p) = entity(&frame(id::INTERACT, |f| {
+            write_varint(300, f);
+            write_varint(1, f);
+            LpVec3([0.25, -0.5, 0.75]).write(f);
+            f.push(1);
+        })) else { panic!("not an interact") };
         assert_eq!((p.entity.0, p.hand, p.using_secondary_action), (300, Hand::Off, true));
         for (got, want) in p.location.0.iter().zip([0.25, -0.5, 0.75]) {
             assert!((got - want).abs() < 1e-3, "{got} {want}");
         }
-        let EntityIn::Attack(p) = entity(ServerboundGamePacket::Attack(ServerboundAttack { entity_id: MinecraftEntityId(70000) })) else { panic!() };
+        let EntityIn::Attack(p) = entity(&frame(id::ATTACK, |f| write_varint(70000, f))) else { panic!() };
         assert_eq!(p.entity.0, 70000);
     }
 
     #[test]
-    fn use_item_carried_item_punch_and_pick_read_what_azalea_writes() {
-        let EntityIn::UseItem(p) = entity(ServerboundGamePacket::UseItem(ServerboundUseItem {
-            hand: InteractionHand::MainHand,
-            seq: 300,
-            y_rot: 90.5,
-            x_rot: -12.25,
+    fn use_item_carried_item_punch_and_pick_decode() {
+        let EntityIn::UseItem(p) = entity(&frame(id::USE_ITEM, |f| {
+            write_varint(0, f);
+            write_varint(300, f);
+            f.extend(90.5f32.to_be_bytes());
+            f.extend((-12.25f32).to_be_bytes());
         })) else {
             panic!("not a use item")
         };
         assert_eq!((p.hand, p.sequence.0, p.y_rot, p.x_rot), (Hand::Main, 300, 90.5, -12.25));
-        let EntityIn::SetCarriedItem(p) = entity(ServerboundGamePacket::SetCarriedItem(ServerboundSetCarriedItem { slot: 8 })) else { panic!() };
+        let EntityIn::SetCarriedItem(p) = entity(&frame(id::SET_CARRIED_ITEM, |f| f.extend(8i16.to_be_bytes()))) else { panic!() };
         assert_eq!(p.slot, 8);
-        assert!(matches!(entity(ServerboundGamePacket::Punch(ServerboundPunch)), EntityIn::Punch(_)));
-        let pick = ServerboundPickItemFromEntity { id: MinecraftEntityId(12), include_data: true };
-        let EntityIn::PickItemFromEntity(p) = entity(ServerboundGamePacket::PickItemFromEntity(pick)) else { panic!() };
+        assert!(matches!(entity(&frame(id::PUNCH, |_| {})), EntityIn::Punch(_)));
+        let EntityIn::PickItemFromEntity(p) = entity(&frame(id::PICK_ITEM_FROM_ENTITY, |f| {
+            write_varint(12, f);
+            f.push(1);
+        })) else { panic!() };
         assert_eq!((p.entity.0, p.include_data), (12, true));
     }
 
     #[test]
-    fn other_frames_are_left_to_azalea() {
-        let frame = azalea(ServerboundGamePacket::Punch(ServerboundPunch));
+    fn other_frames_are_not_entity_packets() {
+        let frame = frame(id::PUNCH, |_| {});
         assert!(EntityIn::decode(&frame).is_some());
         for other in [vec![id::ACCEPT_TELEPORTATION as u8, 1], vec![id::PICK_ITEM_FROM_BLOCK as u8, 0, 0, 0, 0, 0, 0, 0, 0, 0]] {
             assert!(EntityIn::decode(&other).is_none());

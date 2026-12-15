@@ -2,29 +2,29 @@
 //! the beacon has now.
 
 use acacia_bot::{Bot, proto::nbt::Value, workstation::BeaconEffect};
-use azalea_registry::{Registry, builtin::MobEffect};
+
+use crate::registry::MobEffect;
 
 /// A beacon's primary and secondary power.
 pub type Powers = (BeaconEffect, Option<BeaconEffect>);
 
-const POWERS: [(BeaconEffect, MobEffect); 6] = [
-    (BeaconEffect::Speed, MobEffect::Speed),
-    (BeaconEffect::Haste, MobEffect::Haste),
-    (BeaconEffect::Strength, MobEffect::Strength),
-    (BeaconEffect::JumpBoost, MobEffect::JumpBoost),
-    (BeaconEffect::Regeneration, MobEffect::Regeneration),
-    (BeaconEffect::Resistance, MobEffect::Resistance),
+const POWERS: [(BeaconEffect, &str); 6] = [
+    (BeaconEffect::Speed, "speed"),
+    (BeaconEffect::Haste, "haste"),
+    (BeaconEffect::Strength, "strength"),
+    (BeaconEffect::JumpBoost, "jump_boost"),
+    (BeaconEffect::Regeneration, "regeneration"),
+    (BeaconEffect::Resistance, "resistance"),
 ];
 
 /// The Bedrock power for a Java mob effect registry id; the six a beacon offers.
 pub fn effect(java_id: u32) -> Option<BeaconEffect> {
-    let java = MobEffect::try_from(java_id).ok()?;
-    POWERS.iter().find(|p| p.1 == java).map(|p| p.0)
+    POWERS.iter().find(|p| MobEffect::named(p.1).0 as u32 == java_id).map(|p| p.0)
 }
 
 /// Java's data slot value for a power: registry id + 1, 0 for none.
 fn encode(power: Option<BeaconEffect>) -> u16 {
-    power.and_then(|p| POWERS.iter().find(|q| q.0 == p)).map_or(0, |q| q.1.to_u32() as u16 + 1)
+    power.and_then(|p| POWERS.iter().find(|q| q.0 == p)).map_or(0, |q| MobEffect::named(q.1).0 as u16 + 1)
 }
 
 fn from_bedrock(id: i32) -> Option<BeaconEffect> {

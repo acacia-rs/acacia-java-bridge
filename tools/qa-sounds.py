@@ -1,5 +1,5 @@
-"""Sound ids without an audio device (tools/qa-shots.sh): the bridge sends sounds as registry ids from azalea's
-SoundEvent enum, so (1) azalea's order must equal the client's registration order and (2) every Java name the
+"""Sound ids without an audio device (tools/qa-shots.sh): the bridge sends sounds as registry ids from acacia-java-proto's
+sound_event table, so (1) its order must equal the client's registration order and (2) every Java name the
 data tables can produce must be a registered sound. Prints OK or the problems. Needs java's javap on PATH.
 """
 
@@ -20,11 +20,9 @@ def client_order() -> list[str]:
 
 
 def azalea_order() -> list[str]:
-    path = glob.glob(os.path.expanduser("~/.cargo/git/checkouts/azalea-*/8041a14/azalea-registry/src/builtin.rs"))[0]
-    text = open(path).read()
-    body = text[text.index("enum SoundEvent {"):]
-    body = body[: body.index("\n}")]
-    return re.findall(r'=> "([a-z0-9_.]+)"', body)
+    rev = re.search(r'acacia-java-proto = .*rev = "([0-9a-f]{7})', open(os.path.join(DATA, "..", "..", "..", "Cargo.toml")).read()).group(1)
+    path = glob.glob(os.path.expanduser(f"~/.cargo/git/checkouts/acacia-*/{rev}/crates/acacia-java-proto/src/registry/data/sound_event.txt"))[0]
+    return [line.strip().removeprefix("minecraft:") for line in open(path) if line.strip()]
 
 
 def table_names() -> set[str]:

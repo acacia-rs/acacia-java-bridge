@@ -10,14 +10,6 @@ acacia-bot.workspace = true
 acacia-java-proto.workspace = true
 acacia-nbt.workspace = true
 acacia-world.workspace = true
-azalea-auth.workspace = true
-azalea-buf.workspace = true
-azalea-block.workspace = true
-azalea-chat.workspace = true
-azalea-core.workspace = true
-azalea-entity.workspace = true
-azalea-inventory.workspace = true
-azalea-registry.workspace = true
 anyhow.workspace = true
 indexmap.workspace = true
 serde_json.workspace = true
@@ -27,5 +19,4 @@ tracing-subscriber.workspace = true
 uuid.workspace = true
 
 [dev-dependencies]
-azalea-protocol.workspace = true
 bytes = "1"

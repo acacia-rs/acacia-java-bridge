@@ -4,7 +4,7 @@
 use std::collections::HashMap;
 
 use acacia_bot::Bot;
-use azalea_core::entity_id::MinecraftEntityId;
+use crate::jtypes::MinecraftEntityId;
 
 use super::{effects::EffectSync, marks::Marks};
 use crate::{entities::EntitySync, java::io::Outgoing};

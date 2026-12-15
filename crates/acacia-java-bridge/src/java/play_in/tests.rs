@@ -1,87 +1,73 @@
-//! The serverbound packets acacia decodes, against what azalea writes (the frame azalea decoded before) and, for chat,
-//! vanilla's signed layouts built by hand from javap (`ServerboundChatCommandSignedPacket`, `ServerboundChatPacket`,
-//! `ArgumentSignatures`, `LastSeenMessages$Update`, `MessageSignature`, `RemoteChatSession$Data`).
+//! The serverbound packets acacia decodes, from vanilla's layouts built by hand from javap
+//! (`ServerboundContainerClickPacket`, `ServerboundEditBookPacket`, `ServerboundChatCommandSignedPacket`,
+//! `ServerboundChatPacket`, `ArgumentSignatures`, `LastSeenMessages$Update`, `MessageSignature`,
+//! `RemoteChatSession$Data`).
 
 use acacia_java_proto::{
     server::play::containers::{ContainerInput, HashedStack, PLAYER_CONTAINER},
     write_varint,
 };
-use azalea_buf::AzBufVar;
-use azalea_inventory::operations::ClickType;
-use azalea_protocol::packets::{
-    ProtocolPacket,
-    game::{
-        ServerboundGamePacket,
-        s_chat_ack::ServerboundChatAck,
-        s_chat_command::ServerboundChatCommand,
-        s_container_button_click::ServerboundContainerButtonClick,
-        s_container_click::{HashedActualItem, HashedPatchMap, HashedStack as AzaleaHashed, ServerboundContainerClick},
-        s_container_close::ServerboundContainerClose,
-        s_edit_book::ServerboundEditBook,
-        s_rename_item::ServerboundRenameItem,
-        s_select_trade::ServerboundSelectTrade,
-        s_set_beacon::ServerboundSetBeacon,
-    },
-};
-use azalea_registry::builtin::ItemKind;
-use azalea_registry::Registry;
 
 use super::*;
-
-fn azalea(packet: ServerboundGamePacket) -> Vec<u8> {
-    let mut out = Vec::new();
-    packet.id().azalea_write_var(&mut out).unwrap();
-    packet.write(&mut out).unwrap();
-    out
-}
+use crate::registry::ItemKind;
 
 fn play(frame: &[u8]) -> PlayIn {
     PlayIn::decode(frame).expect("a play packet").expect("decodes")
 }
 
+fn string(out: &mut Vec<u8>, s: &str) {
+    write_varint(s.len() as i32, out);
+    out.extend(s.as_bytes());
+}
+
+/// `ServerboundContainerClickPacket`: container VarInt, state id VarInt, slot short, button byte, input VarInt,
+/// changed slots (VarInt count, short slot, optional hashed stack), the hashed carried stack.
 #[test]
-fn container_packets_read_what_azalea_writes() {
-    let click = ServerboundContainerClick {
-        container_id: 0,
-        state_id: 300,
-        slot_num: 36,
-        button_num: 1,
-        click_type: ClickType::QuickCraft,
-        changed_slots: [(36u16, AzaleaHashed(Some(HashedActualItem { kind: ItemKind::Diamond, count: 3, components: HashedPatchMap { added_components: vec![], removed_components: vec![] } })))].into_iter().collect(),
-        carried_item: AzaleaHashed(None),
-    };
-    let PlayIn::ContainerClick(p) = play(&azalea(ServerboundGamePacket::ContainerClick(click))) else { panic!("not a click") };
+fn container_packets_follow_vanillas_layouts() {
+    let diamond = ItemKind::named("diamond").0;
+    let mut f = vec![id::CONTAINER_CLICK as u8, 0];
+    write_varint(300, &mut f);
+    f.extend(36i16.to_be_bytes());
+    f.extend([1, 5]);
+    f.push(1);
+    f.extend(36i16.to_be_bytes());
+    f.push(1);
+    write_varint(diamond, &mut f);
+    f.extend([3, 0, 0]);
+    f.push(0);
+    let PlayIn::ContainerClick(p) = play(&f) else { panic!("not a click") };
     assert_eq!((p.container, p.state_id, p.slot, p.button, p.input), (PLAYER_CONTAINER, 300, 36, 1, ContainerInput::QuickCraft));
-    assert_eq!(p.changed, vec![(36, Some(HashedStack { item: ItemKind::Diamond.to_u32() as i32, count: 3, added: vec![], removed: vec![] }))]);
+    assert_eq!(p.changed, vec![(36, Some(HashedStack { item: diamond, count: 3, added: vec![], removed: vec![] }))]);
     assert_eq!(p.carried, None);
 
-    let PlayIn::ContainerButtonClick(p) = play(&azalea(ServerboundGamePacket::ContainerButtonClick(ServerboundContainerButtonClick { container_id: 4, button_id: 2 }))) else { panic!() };
+    let PlayIn::ContainerButtonClick(p) = play(&[id::CONTAINER_BUTTON_CLICK as u8, 4, 2]) else { panic!() };
     assert_eq!((p.container.0, p.button.0), (4, 2));
-    let PlayIn::ContainerClose(p) = play(&azalea(ServerboundGamePacket::ContainerClose(ServerboundContainerClose { container_id: 4 }))) else { panic!() };
+    let PlayIn::ContainerClose(p) = play(&[id::CONTAINER_CLOSE as u8, 4]) else { panic!() };
     assert_eq!(p.container.0, 4);
-    let PlayIn::SelectTrade(p) = play(&azalea(ServerboundGamePacket::SelectTrade(ServerboundSelectTrade { item: 3 }))) else { panic!() };
+    let PlayIn::SelectTrade(p) = play(&[id::SELECT_TRADE as u8, 3]) else { panic!() };
     assert_eq!(p.offer.0, 3);
-    let beacon = ServerboundSetBeacon { primary: Some(1), secondary: None };
-    let PlayIn::SetBeacon(p) = play(&azalea(ServerboundGamePacket::SetBeacon(beacon))) else { panic!() };
+    let PlayIn::SetBeacon(p) = play(&[id::SET_BEACON as u8, 1, 1, 0]) else { panic!() };
     assert_eq!((p.primary.map(|v| v.0), p.secondary), (Some(1), None));
-    let book = ServerboundEditBook { slot: 3, pages: vec!["one".into(), "two".into()], title: Some("Saga".into()) };
-    let PlayIn::EditBook(p) = play(&azalea(ServerboundGamePacket::EditBook(book))) else { panic!() };
+    let mut book = vec![id::EDIT_BOOK as u8, 3, 2];
+    ["one", "two"].iter().for_each(|page| string(&mut book, page));
+    book.push(1);
+    string(&mut book, "Saga");
+    let PlayIn::EditBook(p) = play(&book) else { panic!() };
     assert_eq!((p.slot.0, p.pages, p.title.as_deref()), (3, vec!["one".to_owned(), "two".into()], Some("Saga")));
-    let PlayIn::RenameItem(p) = play(&azalea(ServerboundGamePacket::RenameItem(ServerboundRenameItem { name: "Excalibur".into() }))) else { panic!() };
+    let mut rename = vec![id::RENAME_ITEM as u8];
+    string(&mut rename, "Excalibur");
+    let PlayIn::RenameItem(p) = play(&rename) else { panic!() };
     assert_eq!(p.name, "Excalibur");
 }
 
 #[test]
-fn chat_packets_read_what_azalea_writes() {
-    let PlayIn::ChatCommand(p) = play(&azalea(ServerboundGamePacket::ChatCommand(ServerboundChatCommand { command: "time set day".into() }))) else { panic!() };
+fn chat_commands_and_acks_decode() {
+    let mut command = vec![id::CHAT_COMMAND as u8];
+    string(&mut command, "time set day");
+    let PlayIn::ChatCommand(p) = play(&command) else { panic!() };
     assert_eq!(p.command, "time set day");
-    let PlayIn::ChatAck(p) = play(&azalea(ServerboundGamePacket::ChatAck(ServerboundChatAck { messages: 5 }))) else { panic!() };
+    let PlayIn::ChatAck(p) = play(&[id::CHAT_ACK as u8, 5]) else { panic!() };
     assert_eq!(p.offset.0, 5);
-}
-
-fn string(out: &mut Vec<u8>, s: &str) {
-    write_varint(s.len() as i32, out);
-    out.extend(s.as_bytes());
 }
 
 /// `ServerboundChatCommandSignedPacket` as javap shows it: STRING_UTF8, INSTANT (long millis), LONG, ArgumentSignatures
@@ -150,7 +136,7 @@ fn layouts_off_vanillas_are_errors_not_panics() {
 }
 
 #[test]
-fn other_frames_are_left_to_azalea() {
+fn other_frames_are_not_play_packets() {
     assert!(PlayIn::decode(&[id::ACCEPT_TELEPORTATION as u8, 1]).is_none());
     let mut plain = vec![id::SET_CARRIED_ITEM as u8];
     plain.extend(1i16.to_be_bytes());

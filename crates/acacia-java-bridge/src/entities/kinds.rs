@@ -1,18 +1,16 @@
 //! Bedrock entity identifiers → Java entity types.
 
-use std::str::FromStr;
-
-use azalea_registry::builtin::EntityKind;
+use crate::registry::EntityKind;
 
 /// `None` for Bedrock-only entities (agent, NPC, camera) and anything this table doesn't know yet. `variant` is
 /// Bedrock's `Variant` metadata, which picks the boat's wood.
 pub fn java(bedrock: &str, variant: i32) -> Option<EntityKind> {
     let name = bedrock.strip_prefix("minecraft:").unwrap_or(bedrock);
     if let Some(boat) = boat(name, variant) {
-        return EntityKind::from_str(&boat).ok();
+        return EntityKind::from_name(&boat);
     }
     let name = RENAMED.iter().find(|(b, _)| *b == name).map_or(name, |(_, j)| j);
-    EntityKind::from_str(name).ok()
+    EntityKind::from_name(name)
 }
 
 /// Bedrock boat variants in order; 7 is the bamboo raft (the pack's `is_variant 7` rule). 8 and 9 were read off
@@ -46,18 +44,19 @@ mod tests {
 
     #[test]
     fn newer_woods_keep_their_type() {
-        assert_eq!(java("minecraft:boat", 8), Some(EntityKind::CherryBoat));
-        assert_eq!(java("minecraft:boat", 9), Some(EntityKind::PaleOakBoat));
-        assert_eq!(java("minecraft:chest_boat", 9), Some(EntityKind::PaleOakChestBoat));
-        assert_eq!(java("minecraft:boat", 7), Some(EntityKind::BambooRaft));
-        assert_eq!(java("minecraft:chest_boat", 7), Some(EntityKind::BambooChestRaft));
-        assert_eq!(java("minecraft:boat", 6), Some(EntityKind::MangroveBoat));
+        let kind = |name| Some(EntityKind::named(name));
+        assert_eq!(java("minecraft:boat", 8), kind("cherry_boat"));
+        assert_eq!(java("minecraft:boat", 9), kind("pale_oak_boat"));
+        assert_eq!(java("minecraft:chest_boat", 9), kind("pale_oak_chest_boat"));
+        assert_eq!(java("minecraft:boat", 7), kind("bamboo_raft"));
+        assert_eq!(java("minecraft:chest_boat", 7), kind("bamboo_chest_raft"));
+        assert_eq!(java("minecraft:boat", 6), kind("mangrove_boat"));
     }
 
     #[test]
     fn unknown_variants_are_oak() {
-        assert_eq!(java("minecraft:boat", 42), Some(EntityKind::OakBoat));
-        assert_eq!(java("minecraft:chest_boat", -1), Some(EntityKind::OakChestBoat));
+        assert_eq!(java("minecraft:boat", 42), Some(EntityKind::named("oak_boat")));
+        assert_eq!(java("minecraft:chest_boat", -1), Some(EntityKind::named("oak_chest_boat")));
     }
 }
 

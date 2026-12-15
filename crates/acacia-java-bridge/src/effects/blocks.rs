@@ -35,9 +35,8 @@ mod tests {
 
     #[test]
     fn every_group_has_java_sounds() {
-        use azalea_registry::builtin::SoundEvent;
-        use std::str::FromStr;
-        let bad: Vec<_> = RULES.iter().map(|r| r.2).filter(|g| SoundEvent::from_str(&format!("block.{g}.break")).is_err()).collect();
+        use crate::registry::SoundEvent;
+        let bad: Vec<_> = RULES.iter().map(|r| r.2).filter(|g| SoundEvent::from_name(&format!("block.{g}.break")).is_none()).collect();
         assert!(bad.is_empty(), "no Java sounds for {bad:?}");
     }
 

@@ -15,8 +15,7 @@ use acacia_java_proto::{
         entities::movement::SetEntityMotion,
     },
 };
-use azalea_core::position::Vec3;
-use azalea_entity::LookDirection;
+use crate::jtypes::{LookDirection, Vec3, distance};
 
 use crate::{
     drift::{DRIFT, Drift},
@@ -48,7 +47,7 @@ impl MovementSync {
         self.awaiting = Some(id);
         let (pos, look) = (simulated(bot), LookDirection::new(me.yaw, me.pitch));
         // a client teleported at rest in the air starts its fall or glide over and lags acacia from then on
-        let delta = if airborne(bot) { self.drift.velocity() } else { Vec3::ZERO };
+        let delta = if airborne(bot) { self.drift.velocity() } else { Vec3::default() };
         PlayerPosition {
             id: VarInt(id as i32),
             change: PositionMoveRotation {
@@ -123,7 +122,7 @@ impl MovementSync {
         let client = self.client.filter(|_| self.awaiting.is_none())?;
         let limit = if bot.is_gliding() { self.drift.limit() } else { DRIFT };
         let (err, correct) = self.drift.check_within(client, simulated, limit);
-        tracing::trace!(err, raw = client.distance_to(simulated), "movement error");
+        tracing::trace!(err, raw = distance(client, simulated), "movement error");
         if !correct {
             return None;
         }

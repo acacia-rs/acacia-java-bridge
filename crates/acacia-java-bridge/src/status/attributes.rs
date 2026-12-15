@@ -10,7 +10,7 @@ use acacia_java_proto::{
     },
     types::AttributeModifierOperation,
 };
-use azalea_registry::builtin::Attribute;
+use crate::registry::Attribute;
 
 use crate::{
     entities::{PLAYER_ID, packets},
@@ -68,8 +68,8 @@ fn snapshot_packet(s: Snapshot) -> Outgoing {
         speed.push(modifier("minecraft:sprinting", SPRINT_BONUS));
     }
     let values = vec![
-        packets::attribute(Attribute::MaxHealth, f64::from(s.max_health), Vec::new()),
-        packets::attribute(Attribute::MovementSpeed, f64::from(BASE_SPEED), speed),
+        packets::attribute(Attribute::named("max_health"), f64::from(s.max_health), Vec::new()),
+        packets::attribute(Attribute::named("movement_speed"), f64::from(BASE_SPEED), speed),
     ];
     packets::update_attributes(PLAYER_ID, values)
 }

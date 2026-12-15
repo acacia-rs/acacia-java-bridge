@@ -1,5 +1,5 @@
 //! Bedrock entity metadata → Java entity data: flags, names, item stacks, babies and variants.
-//! Indices are Java 26.3's, counted down each type's superclass chain (azalea's generated `metadata.rs`).
+//! Indices are Java 26.3's, counted down each type's superclass chain.
 
 use acacia_bot::{
     Bot,

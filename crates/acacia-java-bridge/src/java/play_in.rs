@@ -1,5 +1,5 @@
-//! The serverbound container, chat and book packets, decoded by acacia-java-proto in the reader task before azalea sees
-//! the frame (see `entity_in.rs`). Chat frames keep their signatures here but only the text is used.
+//! The serverbound container, chat and book packets, decoded by acacia-java-proto in the reader task
+//! (see `entity_in.rs`). Chat frames keep their signatures here but only the text is used.
 
 use acacia_java_proto::{
     Error, Wire,

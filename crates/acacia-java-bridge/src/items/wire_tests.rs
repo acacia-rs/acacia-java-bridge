@@ -5,13 +5,18 @@ use std::collections::HashMap;
 
 use acacia_bot::state::ItemStack as BedrockStack;
 use acacia_java_proto::{
+    Wire,
     item::typed::{BannerLayer, BannerPatterns, DyedColor, GlintOverride, Lore, StoredEnchantments},
     text::Component,
 };
-use azalea_registry::builtin::ItemKind;
+use super::{Stack, components::apply};
+use crate::{registry::ItemKind, wire::Reader};
 
-use super::{Stack, azalea_tests::wire_bytes, components::apply};
-use crate::wire::Reader;
+fn wire_bytes(stack: &Stack) -> Vec<u8> {
+    let mut out = Vec::new();
+    Some(stack.clone()).write(&mut out);
+    out
+}
 
 /// `minecraft:data_component_type` protocol ids in reports/registries.json of 26.3.
 const DAMAGE: u32 = 3;
@@ -75,7 +80,7 @@ fn read_stack(stack: &Stack) -> (u32, HashMap<u32, Value>) {
 }
 
 fn sword() -> Stack {
-    super::stack(ItemKind::DiamondSword, 1)
+    super::stack(ItemKind::named("diamond_sword"), 1)
 }
 
 #[test]
@@ -105,7 +110,7 @@ fn the_components_the_bridge_sets_use_vanilla_widths() {
 #[test]
 fn lore_stops_at_the_client_list_limit() {
     let bedrock = BedrockStack { network_id: 1, count: 1, lore: (0..300).map(|i| i.to_string()).collect(), ..Default::default() };
-    let (_, c) = read_stack(&apply(ItemKind::DiamondSword, 1, &bedrock));
+    let (_, c) = read_stack(&apply(ItemKind::named("diamond_sword"), 1, &bedrock));
     let Value::Texts(lines) = &c[&LORE] else { panic!("no lore") };
     assert_eq!(lines.len(), 256);
 }

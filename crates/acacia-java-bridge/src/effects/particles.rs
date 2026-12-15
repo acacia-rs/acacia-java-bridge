@@ -15,8 +15,7 @@ use acacia_java_proto::{
     actions::BlockPos,
     server::play::chunks::{effects::LevelEvent as WireLevelEvent, particles::{LevelParticles, RANDOMIZATION_DEFAULT}},
 };
-use azalea_block::BlockState;
-use azalea_entity::particle::{BlockParticle, Particle};
+use acacia_java_proto::server::play::chunks::particles::Particle;
 
 use super::{
     java_particle,
@@ -45,7 +44,7 @@ impl Burst {
 
 pub fn named(p: &SpawnParticleEffect) -> Result<Outgoing, Miss> {
     let kind = *TABLES.pid.get(p.particle_name.as_str()).ok_or_else(|| format!("particle {}", p.particle_name))?;
-    particle(Particle::from(kind), &p.position, Burst::ONE)
+    particle(java_particle::convert(kind)?, &p.position, Burst::ONE)
 }
 
 /// `None` for level events that are not particles or block breaks.
@@ -65,7 +64,7 @@ pub fn level_event(bot: &Bot, p: &LevelEvent) -> Option<Result<Outgoing, Miss>> 
         None => (TABLES.lparticle.get(name.as_str()), false),
     };
     match kind {
-        Some(kind) => Some(particle(Particle::from(*kind), &p.position, Burst::ONE)),
+        Some(kind) => Some(java_particle::convert(*kind).and_then(|java| particle(java, &p.position, Burst::ONE))),
         None => wanted.then(|| Err(format!("level event {name}"))),
     }
 }
@@ -82,15 +81,14 @@ fn chips(event: &str) -> Option<Burst> {
 }
 
 /// The Java state of the block the server's id names.
-fn java_state(bot: &Bot, wire: i32) -> Result<BlockState, Miss> {
+fn java_state(bot: &Bot, wire: i32) -> Result<i32, Miss> {
     let name = block_name(bot, wire).ok_or("block event: unknown block")?;
-    let state = mapping::java().state(&name, &[]).and_then(|s| BlockState::try_from(u32::from(s)).ok());
+    let state = mapping::java().state(&name, &[]).map(i32::from);
     state.ok_or_else(|| format!("block event {name}"))
 }
 
 fn block_chips(bot: &Bot, p: &LevelEvent, burst: Burst) -> Result<Outgoing, Miss> {
-    let block_state = java_state(bot, p.data)?;
-    particle(Particle::Block(BlockParticle { block_state }), &p.position, burst)
+    particle(java_particle::block(java_state(bot, p.data)?), &p.position, burst)
 }
 
 fn block_of(at: &Vec3f) -> BlockPos {
@@ -107,13 +105,13 @@ fn potion_splash(p: &LevelEvent) -> Outgoing {
 }
 
 fn block_break(bot: &Bot, p: &LevelEvent) -> Result<Outgoing, Miss> {
-    Ok(level_event_packet(BLOCK_BREAK, &p.position, i32::from(java_state(bot, p.data)?.id())))
+    Ok(level_event_packet(BLOCK_BREAK, &p.position, java_state(bot, p.data)?))
 }
 
 pub fn particle(particle: Particle, at: &Vec3f, burst: Burst) -> Result<Outgoing, Miss> {
     let max_speed = if burst.count > 1 { 0.05 } else { 0.0 };
     Ok(LevelParticles {
-        particle: java_particle::convert(&particle)?,
+        particle,
         override_limiter: false,
         always_show: false,
         x: at.x.into(),

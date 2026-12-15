@@ -6,9 +6,9 @@ use acacia_bot::proto::{
     packets::{LevelEventEvent, LevelEventGeneric},
     types::Vec3f,
 };
-use azalea_entity::particle::Particle;
 
 use super::{
+    java_particle,
     particles::{Burst, particle},
     sounds::Miss,
     table::TABLES,
@@ -22,7 +22,7 @@ pub fn translate(p: &LevelEventGeneric) -> Result<Outgoing, Miss> {
     let name = format!("{:?}", LevelEventEvent::from_raw(id));
     let kind = *TABLES.lgeneric.get(name.as_str()).ok_or_else(|| format!("generic {name} ({id})"))?;
     let at = position(&p.nbt).ok_or_else(|| format!("generic {name} without a position"))?;
-    particle(Particle::from(kind), &at, GENERIC_BURST)
+    particle(java_particle::convert(kind)?, &at, GENERIC_BURST)
 }
 
 /// acacia reads the id as a plain varint, but the wire carries it zigzag-encoded (9801 shows as 19602).

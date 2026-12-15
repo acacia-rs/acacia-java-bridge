@@ -8,7 +8,6 @@ use acacia_java_proto::{
     server::play::chunks::{chunk_packet::BlockEntity, heightmap::Heightmap, light::LightData},
     tag::Tag,
 };
-use azalea_registry::Registry;
 
 use super::blockentity::JavaBlockEntity;
 use crate::java::io::Outgoing;
@@ -36,7 +35,7 @@ fn network_nbt(tag: &Tag) -> Vec<u8> {
 fn chunk_entry(be: &JavaBlockEntity) -> Vec<u8> {
     let [x, y, z] = be.pos;
     let mut out = Vec::new();
-    BlockEntity::new(x, y, z, be.kind.to_u32() as i32, None).write(&mut out);
+    BlockEntity::new(x, y, z, be.kind.0, None).write(&mut out);
     out.pop();
     out.extend(network_nbt(&be.tag));
     out
@@ -64,55 +63,41 @@ pub fn chunk_frame(body: &[u8]) -> Outgoing {
 pub fn block_entity_data(be: &JavaBlockEntity) -> Outgoing {
     let mut out = Vec::new();
     BlockPos(be.pos).write(&mut out);
-    VarInt(be.kind.to_u32() as i32).write(&mut out);
+    VarInt(be.kind.0).write(&mut out);
     out.extend(network_nbt(&be.tag));
     Outgoing::acacia(id::BLOCK_ENTITY_DATA, &Body(&out))
 }
 
 #[cfg(test)]
 mod tests {
-    use azalea_core::position::BlockPos as AzaleaPos;
-    use azalea_protocol::{
-        packets::{
-            ProtocolPacket,
-            game::{ClientboundGamePacket, c_block_entity_data::ClientboundBlockEntityData},
-        },
-        simdnbt::owned::{BaseNbt, Nbt, NbtCompound, NbtList},
-    };
-    use azalea_registry::builtin::BlockEntityKind;
-
     use super::*;
+    use crate::registry::BlockEntityKind;
 
     /// A chunk list entry ends in the same single-root NBT: type byte 10 once, then the entries.
     #[test]
     fn chunk_entry_has_one_root_byte() {
         let tag = Tag::Compound(vec![("a".into(), Tag::Byte(1))]);
-        let be = JavaBlockEntity { pos: [1, 2, 3], kind: BlockEntityKind::Sign, tag };
+        let be = JavaBlockEntity { pos: [1, 2, 3], kind: BlockEntityKind::named("sign"), tag };
         let entry = chunk_entry(&be);
         assert_eq!(entry[entry.len() - 7..], [10, 1, 0, 1, 97, 1, 0]);
     }
 
-    /// What master sent: azalea's `ClientboundBlockEntityData` (id and body), simdnbt writing the tag.
+    /// Vanilla's frame: id, `BlockPos` long, type VarInt, then the nameless compound with modified UTF-8 strings
+    /// (NUL as C0 80, the emoji as two surrogates).
     #[test]
-    fn block_entity_data_is_what_azalea_wrote() {
-        for (kind, pos) in [(BlockEntityKind::Sign, [-45, 70, 115]), (BlockEntityKind::Banner, [3, -60, -9])] {
-            let mut simd = NbtCompound::new();
-            simd.insert("messages", NbtList::from(vec!["é😀\0x".to_owned()]));
-            simd.insert("is_waxed", 1i8);
-            let tag = Tag::Compound(vec![
-                ("messages".into(), Tag::List(vec![Tag::String("é😀\0x".into())])),
-                ("is_waxed".into(), Tag::Byte(1)),
-            ]);
-            let be = JavaBlockEntity { pos, kind, tag };
-            let packet = ClientboundGamePacket::BlockEntityData(ClientboundBlockEntityData {
-                pos: AzaleaPos::new(pos[0], pos[1], pos[2]),
-                block_entity_type: kind,
-                tag: Nbt::Some(BaseNbt::new("", simd)),
-            });
-            let mut want = vec![packet.id() as u8];
-            packet.write(&mut want).unwrap();
-            let Outgoing::Frame(got) = block_entity_data(&be);
-            assert_eq!(got, want, "{kind:?}");
-        }
+    fn block_entity_data_is_the_vanilla_frame() {
+        let (kind, pos) = (BlockEntityKind::named("sign"), [-45, 70, 115]);
+        let tag = Tag::Compound(vec![
+            ("messages".into(), Tag::List(vec![Tag::String("é😀\0x".into())])),
+            ("is_waxed".into(), Tag::Byte(1)),
+        ]);
+        let mut want = vec![id::BLOCK_ENTITY_DATA as u8];
+        BlockPos(pos).write(&mut want);
+        VarInt(kind.0).write(&mut want);
+        want.extend([10, 9, 0, 8, b'm', b'e', b's', b's', b'a', b'g', b'e', b's', 8, 0, 0, 0, 1, 0, 11]);
+        want.extend([0xC3, 0xA9, 0xED, 0xA0, 0xBD, 0xED, 0xB8, 0x80, 0xC0, 0x80, b'x']);
+        want.extend([1, 0, 8, b'i', b's', b'_', b'w', b'a', b'x', b'e', b'd', 1, 0]);
+        let Outgoing::Frame(got) = block_entity_data(&JavaBlockEntity { pos, kind, tag });
+        assert_eq!(got, want);
     }
 }

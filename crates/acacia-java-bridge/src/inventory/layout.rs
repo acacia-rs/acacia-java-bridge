@@ -7,9 +7,9 @@ use acacia_bot::{
     proto::types::WindowType,
     state::Container,
 };
-use azalea_registry::builtin::MenuKind;
 
 use super::station::Station;
+use crate::registry::MenuKind;
 
 /// The craft result's slot in both crafting layouts.
 pub const RESULT: i16 = 0;
@@ -86,17 +86,17 @@ pub fn menu(container: &Container) -> Option<(MenuKind, Layout, &'static str)> {
     let container_of = |size| Layout::Container { size };
     Some(match container.window_type {
         WindowType::Container | WindowType::MinecartChest | WindowType::ChestBoat => match container.slots.len() {
-            54 => (MenuKind::Generic9x6, container_of(54), "container.chestDouble"),
-            27 => (MenuKind::Generic9x3, container_of(27), "container.chest"),
+            54 => (MenuKind::named("generic_9x6"), container_of(54), "container.chestDouble"),
+            27 => (MenuKind::named("generic_9x3"), container_of(27), "container.chest"),
             _ => return None,
         },
-        WindowType::Workbench => (MenuKind::Crafting, Layout::Table, "container.crafting"),
-        WindowType::Hopper | WindowType::MinecartHopper => (MenuKind::Hopper, container_of(5), "container.hopper"),
-        WindowType::Dispenser => (MenuKind::Generic3x3, container_of(9), "container.dispenser"),
-        WindowType::Dropper => (MenuKind::Generic3x3, container_of(9), "container.dropper"),
-        WindowType::Furnace => (MenuKind::Furnace, container_of(3), "container.furnace"),
-        WindowType::BlastFurnace => (MenuKind::BlastFurnace, container_of(3), "container.blast_furnace"),
-        WindowType::Smoker => (MenuKind::Smoker, container_of(3), "container.smoker"),
+        WindowType::Workbench => (MenuKind::named("crafting"), Layout::Table, "container.crafting"),
+        WindowType::Hopper | WindowType::MinecartHopper => (MenuKind::named("hopper"), container_of(5), "container.hopper"),
+        WindowType::Dispenser => (MenuKind::named("generic_3x3"), container_of(9), "container.dispenser"),
+        WindowType::Dropper => (MenuKind::named("generic_3x3"), container_of(9), "container.dropper"),
+        WindowType::Furnace => (MenuKind::named("furnace"), container_of(3), "container.furnace"),
+        WindowType::BlastFurnace => (MenuKind::named("blast_furnace"), container_of(3), "container.blast_furnace"),
+        WindowType::Smoker => (MenuKind::named("smoker"), container_of(3), "container.smoker"),
         _ => return None,
     })
 }
@@ -119,16 +119,11 @@ mod tests {
     use super::*;
 
     #[test]
-    fn azalea_and_acacia_number_the_menus_alike() {
-        use azalea_registry::Registry;
-        for (kind, name) in [
-            (MenuKind::Generic9x6, "generic_9x6"), (MenuKind::Generic9x3, "generic_9x3"), (MenuKind::Crafting, "crafting"), (MenuKind::Hopper, "hopper"),
-            (MenuKind::Generic3x3, "generic_3x3"), (MenuKind::Furnace, "furnace"), (MenuKind::BlastFurnace, "blast_furnace"), (MenuKind::Smoker, "smoker"),
-            (MenuKind::Anvil, "anvil"), (MenuKind::Enchantment, "enchantment"), (MenuKind::Smithing, "smithing"), (MenuKind::Grindstone, "grindstone"),
-            (MenuKind::Stonecutter, "stonecutter"), (MenuKind::Loom, "loom"), (MenuKind::CartographyTable, "cartography_table"),
-            (MenuKind::BrewingStand, "brewing_stand"), (MenuKind::Beacon, "beacon"), (MenuKind::Merchant, "merchant"),
-        ] {
-            assert_eq!(acacia_java_proto::registry::MENU.id_lenient(name), Some(kind.to_u32() as i32), "{name}");
+    fn every_window_type_has_a_menu() {
+        use WindowType::{BlastFurnace, Dispenser, Dropper, Furnace, Hopper, Smoker, Workbench};
+        for window_type in [WindowType::Container, Workbench, Hopper, Dispenser, Dropper, Furnace, BlastFurnace, Smoker] {
+            let container = Container { window_id: 1, window_type, position: None, entity: None, title: None, slots: vec![Default::default(); 27] };
+            assert!(menu(&container).is_some(), "{window_type:?}");
         }
     }
 

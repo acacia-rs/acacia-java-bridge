@@ -1,7 +1,6 @@
 //! acacia's HUD packets written, then read back by hand the way vanilla 26.3's codecs do (javap on each
 //! `Clientbound*Packet`: boss event `write`/`*Operation.write`, `SetObjective.write`, `SetScore.STREAM_CODEC`, ...).
-//! acacia's own reader would accept anything it wrote, so only a hand reader proves the layout; the frames against
-//! azalea's are in `java/ported_play_tests.rs`.
+//! acacia's own reader would accept anything it wrote, so only a hand reader proves the layout.
 
 use acacia_java_proto::{
     VarInt, Wire,

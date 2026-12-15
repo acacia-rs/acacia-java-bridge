@@ -16,7 +16,7 @@ use std::{
 };
 
 use acacia_bot::state::PlayerSkin;
-use azalea_auth::game_profile::ProfilePropertyValue;
+use acacia_java_proto::server::login::ProfileProperty;
 use serde_json::{Value, json};
 use tokio::net::TcpListener;
 use uuid::Uuid;
@@ -31,7 +31,7 @@ use self::{
 /// must not grow this.
 const MAX_CACHED: usize = 512;
 
-type Built = Option<(u64, ProfilePropertyValue)>;
+type Built = Option<(u64, ProfileProperty)>;
 
 pub struct SkinHost {
     port: u16,
@@ -56,7 +56,7 @@ impl SkinHost {
     /// Hosts what Java can draw of `skin` and returns the profile property pointing at it, plus a hash that changes
     /// with the pictures. `None` when there is nothing (custom geometry without a cape, blank or odd-sized images):
     /// the client then draws the default skin for the UUID.
-    pub fn property(&self, uuid: Uuid, name: &str, skin: &Arc<PlayerSkin>) -> Option<(u64, ProfilePropertyValue)> {
+    pub fn property(&self, uuid: Uuid, name: &str, skin: &Arc<PlayerSkin>) -> Option<(u64, ProfileProperty)> {
         let mut cache = self.built.lock().ok()?;
         if cache.len() > MAX_CACHED {
             cache.clear();
@@ -71,7 +71,7 @@ impl SkinHost {
         }
     }
 
-    fn build(&self, uuid: Uuid, name: &str, skin: &PlayerSkin) -> Option<(u64, ProfilePropertyValue)> {
+    fn build(&self, uuid: Uuid, name: &str, skin: &PlayerSkin) -> Option<(u64, ProfileProperty)> {
         let model = geometry::model(skin);
         let mut body = (model != Model::Custom).then(|| image::java_skin(&skin.texture)).flatten();
         if let (Some(body), Some(face)) = (body.as_mut(), skin.face.as_ref()) {
@@ -88,7 +88,7 @@ impl SkinHost {
         let value = base64(payload.to_string().as_bytes());
         let mut hasher = DefaultHasher::new();
         value.hash(&mut hasher);
-        Some((hasher.finish(), ProfilePropertyValue { value, signature: None }))
+        Some((hasher.finish(), ProfileProperty { name: "textures".to_owned(), value, signature: None }))
     }
 
     fn host(&self, image: Image) -> String {

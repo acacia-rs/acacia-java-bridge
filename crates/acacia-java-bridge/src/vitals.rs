@@ -11,7 +11,7 @@ use acacia_java_proto::{
         containers::SetExperience,
     },
 };
-use azalea_core::game_type::GameMode;
+use acacia_java_proto::types::GameMode;
 
 /// `Abilities` flag bits: invulnerable, flying, may fly, instabuild.
 const INVULNERABLE: u8 = 1;
@@ -58,7 +58,7 @@ impl VitalsSync {
         let mut out: Vec<Outgoing> = Vec::new();
         let mode = game_mode(&p.game_mode);
         if self.mode.replace(mode) != Some(mode) {
-            out.push(GameEvent { event: game_event::CHANGE_GAME_MODE, param: f32::from(mode.to_id()) }.into());
+            out.push(GameEvent { event: game_event::CHANGE_GAME_MODE, param: f32::from(mode.id()) }.into());
             out.push(abilities(mode).into());
         }
         let health = (if p.alive { p.health } else { 0.0 }, p.hunger.round() as u32, p.saturation);

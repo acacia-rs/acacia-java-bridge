@@ -1,7 +1,9 @@
 //! Width and height in blocks of each Java painting variant (`PaintingVariants.bootstrap`, read with javap on the 26.3
 //! jar). Bedrock names the painting by its centre, Java by an anchor block that depends on this size.
 
-use azalea_core::{direction::Direction, position::Vec3};
+use acacia_java_proto::actions::Direction;
+
+use crate::jtypes::Vec3;
 
 /// Variant name, width, height.
 const SIZES: [(&str, i32, i32); 51] = [

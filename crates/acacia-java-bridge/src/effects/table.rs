@@ -4,11 +4,10 @@
 
 use std::{
     collections::{HashMap, HashSet},
-    str::FromStr,
     sync::LazyLock,
 };
 
-use azalea_registry::builtin::{ParticleKind, SoundEvent};
+use crate::registry::{ParticleKind, SoundEvent};
 
 pub static TABLES: LazyLock<Tables> = LazyLock::new(|| {
     Tables::parse([include_str!("../../data/effects.tsv"), include_str!("../../data/effects_hand.tsv")])
@@ -47,7 +46,7 @@ impl Tables {
     }
 
     fn insert(&mut self, kind: &str, a: &'static str, b: &'static str, java: &'static str) {
-        let (sound, particle) = (SoundEvent::from_str(java).ok(), ParticleKind::from_str(java).ok());
+        let (sound, particle) = (SoundEvent::from_name(java), ParticleKind::from_name(java));
         match (kind, sound, particle) {
             ("mute", ..) => drop(self.mute.insert((a, b))),
             ("lgeneric", _, Some(p)) => drop(self.lgeneric.insert(a, p)),
@@ -74,14 +73,14 @@ mod tests {
     use super::*;
 
     #[test]
-    fn every_java_name_is_known_to_azalea() {
-        assert!(TABLES.unparsed.is_empty(), "not in azalea's 26.3 registries: {:?}", TABLES.unparsed);
+    fn every_java_name_is_in_the_registries() {
+        assert!(TABLES.unparsed.is_empty(), "not in the 26.3 registries: {:?}", TABLES.unparsed);
     }
 
     #[test]
     fn inverts_geyser() {
         let t = &*TABLES;
-        assert_eq!(t.named.get("mob.cow.hurt"), Some(&SoundEvent::from_str("entity.cow.hurt").unwrap()));
+        assert_eq!(t.named.get("mob.cow.hurt"), Some(&SoundEvent::named("entity.cow.hurt")));
         assert!(t.entity.contains_key(&("hurt", "minecraft:zombie")));
         assert!(t.pid.contains_key("minecraft:villager_angry"));
     }

@@ -8,11 +8,9 @@ use acacia_java_proto::{
     item::typed::{BannerLayer, BannerPatterns, DyedColor, GlintOverride, Lore, MAX_LORE_LINES, StoredEnchantments},
     text::Component,
 };
-use azalea_inventory::{components::MaxDamage, default_components::get_default_component};
-use azalea_registry::builtin::ItemKind;
 
-use super::{Stack, books, potions, stew, trims};
-use crate::{chunks::banner, java::recorded::Registries, maps};
+use super::{Stack, books, durability, potions, stew, trims};
+use crate::{chunks::banner, java::recorded::Registries, maps, registry::ItemKind};
 
 /// Java enchantment names by Bedrock enchantment id (0-40).
 const ENCHANTMENTS: [&str; 41] = [
@@ -54,16 +52,16 @@ pub fn apply(kind: ItemKind, count: i32, bedrock: &BedrockStack) -> Stack {
     if let Some([r, g, b]) = bedrock.custom_color() {
         c.set(&DyedColor(i32::from_be_bytes([0, r, g, b])));
     }
-    c.map_id = bedrock.map_id().filter(|_| kind == ItemKind::FilledMap).map(|id| maps::java_id(id));
-    let potion = match kind {
-        ItemKind::Potion | ItemKind::SplashPotion | ItemKind::LingeringPotion => potions::contents(bedrock.metadata),
-        ItemKind::TippedArrow => potions::arrow(bedrock.metadata),
+    c.map_id = bedrock.map_id().filter(|_| kind.name() == "minecraft:filled_map").map(|id| maps::java_id(id));
+    let potion = match kind.name() {
+        "minecraft:potion" | "minecraft:splash_potion" | "minecraft:lingering_potion" => potions::contents(bedrock.metadata),
+        "minecraft:tipped_arrow" => potions::arrow(bedrock.metadata),
         _ => None,
     };
     if let Some(contents) = potion {
         c.set(&contents);
     }
-    if let Some(effects) = stew::effects(bedrock.metadata).filter(|_| kind == ItemKind::SuspiciousStew) {
+    if let Some(effects) = stew::effects(bedrock.metadata).filter(|_| kind.name() == "minecraft:suspicious_stew") {
         c.set(&effects);
     }
     books::apply(&mut stack, kind, bedrock);
@@ -79,7 +77,7 @@ pub fn apply(kind: ItemKind, count: i32, bedrock: &BedrockStack) -> Stack {
     if levels.is_empty() {
         return stack;
     }
-    if kind == ItemKind::EnchantedBook {
+    if kind.name() == "minecraft:enchanted_book" {
         c.set(&StoredEnchantments(levels));
         c.set(&GlintOverride(true));
     } else {
@@ -90,7 +88,7 @@ pub fn apply(kind: ItemKind, count: i32, bedrock: &BedrockStack) -> Stack {
 
 /// The damage Java shows: only for items Java gives durability, and never the broken value.
 fn damage(kind: ItemKind, damage: i32) -> Option<i32> {
-    let max = get_default_component::<MaxDamage>(kind)?.amount;
+    let max = durability::max_damage(kind)?;
     (damage > 0).then(|| damage.min(max - 1))
 }
 

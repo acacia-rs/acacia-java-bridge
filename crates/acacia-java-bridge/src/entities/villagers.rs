@@ -27,22 +27,12 @@ pub fn data(e: &Entity) -> Option<VillagerData> {
 
 #[cfg(test)]
 mod tests {
-    use std::str::FromStr;
-
-    use azalea_registry::{
-        Registry,
-        builtin::{VillagerKind, VillagerProfession},
-    };
-
     use super::*;
 
     #[test]
-    fn every_name_is_a_java_registry_entry_with_the_id_azalea_has() {
-        for p in PROFESSIONS {
-            assert_eq!(VILLAGER_PROFESSION.require(p).ok(), Some(VillagerProfession::from_str(p).unwrap().to_u32() as i32), "{p}");
-        }
-        for k in KINDS {
-            assert_eq!(VILLAGER_TYPE.require(k).ok(), Some(VillagerKind::from_str(k).unwrap().to_u32() as i32), "{k}");
-        }
+    fn every_name_is_a_java_registry_entry() {
+        assert!(PROFESSIONS.iter().all(|p| VILLAGER_PROFESSION.require(p).is_ok()));
+        assert!(KINDS.iter().all(|k| VILLAGER_TYPE.require(k).is_ok()));
+        assert_eq!(VILLAGER_PROFESSION.len(), PROFESSIONS.len());
     }
 }

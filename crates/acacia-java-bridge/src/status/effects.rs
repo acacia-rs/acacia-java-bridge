@@ -1,7 +1,7 @@
 //! Mob effects of the player: acacia's `PlayerState::effects` diffed into `UpdateMobEffect` / `RemoveMobEffect`
 //! (HUD icons and timers), plus the effect particle list the Java client reads from entity data.
 
-use std::{collections::HashMap, str::FromStr, sync::LazyLock};
+use std::{collections::HashMap, sync::LazyLock};
 
 use acacia_bot::state::Effect;
 use acacia_java_proto::{
@@ -12,13 +12,13 @@ use acacia_java_proto::{
         particle::{Particle, ParticleOptions},
     },
 };
-use azalea_core::entity_id::MinecraftEntityId;
-use azalea_registry::{Registry, builtin::MobEffect};
 
 use super::marks::Marks;
 use crate::{
     entities::{PLAYER_ID, packets},
     java::io::Outgoing,
+    jtypes::MinecraftEntityId,
+    registry::MobEffect,
 };
 
 /// `LivingEntity` entity data: the particle list (effect colours) and whether every effect is ambient.
@@ -50,7 +50,7 @@ static COLORS: LazyLock<HashMap<&'static str, u32>> = LazyLock::new(|| {
 
 fn java_effect(bedrock: i32) -> Option<(MobEffect, u32)> {
     let name = BEDROCK.iter().find(|(id, _)| *id == bedrock)?.1;
-    Some((MobEffect::from_str(&format!("minecraft:{name}")).ok()?, COLORS.get(name).copied().unwrap_or(0xFF_FFFF)))
+    Some((MobEffect::from_name(name)?, COLORS.get(name).copied().unwrap_or(0xFF_FFFF)))
 }
 
 /// What the client was last told about one Java entity, to diff against. Each effect is kept with its `Marks` count.
@@ -78,7 +78,7 @@ impl EffectSync {
         let mut out = Vec::new();
         for (gone, _) in self.sent.iter().filter(|(s, _)| !now.iter().any(|(e, _)| e.id == s.id)) {
             if let Some((effect, _)) = java_effect(gone.id) {
-                out.push(RemoveMobEffect { entity: VarInt(self.entity.0), effect: VarInt(effect.to_u32() as i32) }.into());
+                out.push(RemoveMobEffect { entity: VarInt(self.entity.0), effect: VarInt(effect.0) }.into());
             }
         }
         for (effect, mark) in now.iter().filter(|(e, m)| !self.sent.iter().any(|(s, sm)| s == *e && sm == m)) {
@@ -115,7 +115,7 @@ fn update(entity: MinecraftEntityId, e: &Effect) -> Option<Outgoing> {
     Some(
         UpdateMobEffect {
             entity: VarInt(entity.0),
-            effect: VarInt(effect.to_u32() as i32),
+            effect: VarInt(effect.0),
             amplifier: VarInt(e.amplifier),
             duration: VarInt(e.duration),
             flags,
@@ -188,37 +188,12 @@ mod tests {
         assert_eq!((packet_id(&out[0]), frame(&out[0])[2]), (id::UPDATE_MOB_EFFECT, 9));
     }
 
-    /// Against the azalea packets this module sent before: the whole frame, id included.
     #[test]
-    fn frames_are_unchanged_from_azalea() {
-        use azalea_buf::{AzBuf, AzBufVar};
-        use azalea_protocol::packets::{
-            ProtocolPacket,
-            game::{
-                ClientboundGamePacket, c_remove_mob_effect::ClientboundRemoveMobEffect, c_update_mob_effect::ClientboundUpdateMobEffect,
-            },
-        };
-
-        let azalea = |packet: ClientboundGamePacket| {
-            let mut out = Vec::new();
-            packet.id().azalea_write_var(&mut out).unwrap();
-            packet.write(&mut out).unwrap();
-            out
-        };
+    fn a_removal_names_the_effect() {
         let mut sync = EffectSync::default();
-        let out = poll(&mut sync, &[(1, 1, false), (22, 0, true), (11, 300, false)]);
-        for (i, (java, amplifier, ambient)) in [(MobEffect::Speed, 1u32, false), (MobEffect::Absorption, 0, true), (MobEffect::Resistance, 300, false)].into_iter().enumerate() {
-            let mut wire = Vec::new();
-            amplifier.azalea_write_var(&mut wire).unwrap();
-            600u32.azalea_write_var(&mut wire).unwrap();
-            wire.push(u8::from(ambient) | 2 | 4);
-            let data = azalea_entity::MobEffectData::azalea_read(&mut std::io::Cursor::new(&wire[..])).unwrap();
-            let old = azalea(ClientboundGamePacket::UpdateMobEffect(ClientboundUpdateMobEffect { entity_id: PLAYER_ID, mob_effect: java, data }));
-            assert_eq!(frame(&out[i]), old, "{java:?}");
-        }
+        poll(&mut sync, &[(1, 0, false)]);
         let gone = poll(&mut sync, &[]);
-        let old = azalea(ClientboundGamePacket::RemoveMobEffect(ClientboundRemoveMobEffect { entity_id: PLAYER_ID, effect: MobEffect::Speed }));
-        assert_eq!(frame(&gone[0]), old);
+        assert_eq!(frame(&gone[0]), [id::REMOVE_MOB_EFFECT as u8, 1, 0]);
     }
 
     #[test]

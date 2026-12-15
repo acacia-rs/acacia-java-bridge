@@ -1,9 +1,8 @@
 //! Bedrock suspicious stew (its aux value picks the flower) → Java's `suspicious_stew_effects`.
 
-use std::str::FromStr;
-
 use acacia_java_proto::item::typed::SuspiciousStewEffects;
-use azalea_registry::{Registry, builtin::MobEffect};
+
+use crate::registry::MobEffect;
 
 /// Aux → Java effect and ticks, as BDS 1.26 applied them on eating (2026-11-10, `stew_probe` in acacia): 5, 6 and
 /// everything from 13 gave no effect (a saturation effect did not even raise saturation), so they have no row.
@@ -15,21 +14,13 @@ const EFFECTS: [(u32, &str, i32); 11] = [
 
 pub fn effects(aux: u32) -> Option<SuspiciousStewEffects> {
     let &(_, name, duration) = EFFECTS.iter().find(|e| e.0 == aux)?;
-    let effect = MobEffect::from_str(&format!("minecraft:{name}")).ok()?;
-    Some(SuspiciousStewEffects(vec![(effect.to_u32() as i32, duration)]))
+    let effect = MobEffect::from_name(name)?;
+    Some(SuspiciousStewEffects(vec![(effect.0, duration)]))
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn azalea_and_acacia_number_the_effects_alike() {
-        for (_, name, _) in EFFECTS {
-            let azalea = MobEffect::from_str(&format!("minecraft:{name}")).unwrap().to_u32() as i32;
-            assert_eq!(acacia_java_proto::registry::MOB_EFFECT.id_lenient(name), Some(azalea), "{name}");
-        }
-    }
 
     #[test]
     fn every_row_is_a_java_effect() {
@@ -41,7 +32,7 @@ mod tests {
     #[test]
     fn poison_lasts_eleven_seconds_and_unlisted_values_have_no_effect() {
         let poison = effects(4).unwrap();
-        assert_eq!(poison.0, [(MobEffect::Poison.to_u32() as i32, 220)]);
+        assert_eq!(poison.0, [(MobEffect::named("poison").0, 220)]);
         assert!(effects(5).is_none() && effects(13).is_none());
     }
 }

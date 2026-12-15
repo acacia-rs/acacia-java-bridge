@@ -1,5 +1,5 @@
-//! The seam between azalea's play packets and acacia-java-proto's. Kinds acacia covers are built as its types and
-//! written as raw frames; everything else is still an azalea packet. A packet type joins the seam with one line below.
+//! The seam between the bridge's packet values and acacia-java-proto's: each kind is built as acacia's type and
+//! written as a raw frame. A packet type joins the seam with one line below.
 
 use acacia_java_proto::{
     Wire,

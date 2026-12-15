@@ -3,7 +3,7 @@
 
 use std::collections::VecDeque;
 
-use azalea_core::position::Vec3;
+use crate::jtypes::Vec3;
 
 /// Blocks between the client and every recent simulated position before it is corrected.
 pub const DRIFT: f64 = 0.6;
@@ -53,7 +53,7 @@ impl Drift {
             .map(step)
             .filter(|v| len(v) <= MAX_STEP * MAX_STEP)
             .min_by(|a, b| len(a).total_cmp(&len(b)))
-            .unwrap_or(Vec3::ZERO)
+            .unwrap_or(Vec3::default())
     }
 
     /// `DRIFT`, or more at speed: a gap of a tick and a half of travel is poll timing, not a desync (a glider

@@ -52,18 +52,14 @@ pub async fn configure(mut conn: ConfigConn) -> anyhow::Result<GameConn> {
 
 #[cfg(test)]
 mod tests {
-    use azalea_protocol::{connect::Connection, packets::config::{
-        ClientboundConfigPacket, ServerboundConfigPacket, s_finish_configuration::ServerboundFinishConfiguration,
-        s_select_known_packs::{KnownPack as AzKnownPack, ServerboundSelectKnownPacks},
-    }};
     use tokio::net::{TcpListener, TcpStream};
 
     use super::*;
 
-    /// Drives `configure` with an azalea client: the known-packs round trip, every recorded frame decoding, the
-    /// brand, and the acknowledgement handing the socket on.
+    /// Drives `configure` as a client: the known-packs round trip, every recorded frame arriving, the brand, and the
+    /// acknowledgement handing the socket on.
     #[tokio::test]
-    async fn azalea_client_completes_configuration() {
+    async fn a_client_completes_configuration() {
         let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
         let addr = listener.local_addr().unwrap();
         let server = tokio::spawn(async move {
@@ -71,24 +67,26 @@ mod tests {
             configure(Framed::new(stream)).await.map(|_| ())
         });
         let stream = TcpStream::connect(addr).await.unwrap();
-        let mut client: Connection<ClientboundConfigPacket, ServerboundConfigPacket> = Connection::wrap(stream);
-        let ClientboundConfigPacket::SelectKnownPacks(packs) = client.read().await.unwrap() else { panic!("known packs first") };
-        let core = AzKnownPack { namespace: "minecraft".into(), id: "core".into(), version: VERSION_NAME.into() };
-        assert_eq!(packs.known_packs, vec![core.clone()]);
-        client.write(ServerboundSelectKnownPacks { known_packs: vec![core] }).await.unwrap();
+        let mut client = Framed::new(stream);
+        let (id, body) = client.read().await.unwrap();
+        assert_eq!(id, clientbound::SELECT_KNOWN_PACKS, "known packs first");
+        let core = KnownPack { namespace: "minecraft".into(), id: "core".into(), version: VERSION_NAME.into() };
+        assert_eq!(decode::<SelectKnownPacks>(&body).unwrap().packs, vec![core.clone()]);
+        client.write(serverbound::SELECT_KNOWN_PACKS, &SelectKnownPacks { packs: vec![core] }).await.unwrap();
         let (mut recorded_frames, mut brand_seen) = (0, false);
         loop {
-            match client.read().await.unwrap() {
-                ClientboundConfigPacket::FinishConfiguration(_) => break,
-                ClientboundConfigPacket::CustomPayload(p) if p.identifier.to_string() == "minecraft:brand" && p.data.0.ends_with(BRAND.as_bytes()) => {
+            let (id, body) = client.read().await.unwrap();
+            match id {
+                clientbound::FINISH_CONFIGURATION => break,
+                clientbound::CUSTOM_PAYLOAD if decode::<CustomPayload>(&body).unwrap().channel == "minecraft:brand" && body.ends_with(BRAND.as_bytes()) => {
                     brand_seen = true;
                 }
                 _ => recorded_frames += 1,
             }
         }
         assert!(brand_seen);
-        assert_eq!(recorded_frames, recorded::frames(recorded::CONFIG).count(), "every recorded frame arrives and decodes");
-        client.write(ServerboundFinishConfiguration).await.unwrap();
+        assert_eq!(recorded_frames, recorded::frames(recorded::CONFIG).count(), "every recorded frame arrives");
+        client.write(serverbound::FINISH_CONFIGURATION, &Empty {}).await.unwrap();
         server.await.unwrap().unwrap();
     }
 }

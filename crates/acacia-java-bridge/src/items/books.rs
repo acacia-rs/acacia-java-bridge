@@ -7,9 +7,9 @@ use acacia_java_proto::{
     text::Component,
     types::Filterable,
 };
-use azalea_registry::builtin::ItemKind;
 
 use super::Stack;
+use crate::registry::ItemKind;
 
 fn filterable<T>(raw: T) -> Filterable<T> {
     Filterable { raw, filtered: None }
@@ -32,9 +32,9 @@ pub fn pages(bedrock: &BedrockStack) -> Vec<String> {
 
 /// Gives `stack` (a `kind`) the book contents its Bedrock item carries; other items are left alone.
 pub fn apply(stack: &mut Stack, kind: ItemKind, bedrock: &BedrockStack) {
-    match kind {
-        ItemKind::WritableBook => stack.components.set(&WritableBook(pages(bedrock).into_iter().map(filterable).collect())),
-        ItemKind::WrittenBook => {
+    match kind.name() {
+        "minecraft:writable_book" => stack.components.set(&WritableBook(pages(bedrock).into_iter().map(filterable).collect())),
+        "minecraft:written_book" => {
             let nbt = bedrock.nbt.as_ref().map(|n| &n.value);
             let generation = match nbt.and_then(|v| v.get("generation")) {
                 Some(Value::Int(g)) => *g,
@@ -76,7 +76,7 @@ mod tests {
     #[test]
     fn a_book_and_quill_carries_its_pages() {
         let stack = book(vec![("pages", Value::List(List { tag: 10, items: vec![page("one"), page("two")] }))]);
-        let content = with(ItemKind::WritableBook, &stack).components.get::<WritableBook>().unwrap().unwrap();
+        let content = with(ItemKind::named("writable_book"), &stack).components.get::<WritableBook>().unwrap().unwrap();
         let raw: Vec<_> = content.0.iter().map(|p| p.raw.as_str()).collect();
         assert_eq!(raw, ["one", "two"]);
     }
@@ -88,7 +88,7 @@ mod tests {
             ("title", Value::String("Saga".into())),
             ("author", Value::String("Me".into())),
         ]);
-        let content = with(ItemKind::WrittenBook, &stack).components.get::<WrittenBook>().unwrap().unwrap();
+        let content = with(ItemKind::named("written_book"), &stack).components.get::<WrittenBook>().unwrap().unwrap();
         assert_eq!((content.title.raw.as_str(), content.author.as_str(), content.pages.len()), ("Saga", "Me", 1));
     }
 }

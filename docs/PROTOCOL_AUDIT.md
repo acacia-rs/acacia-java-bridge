@@ -102,8 +102,9 @@ Verdicts where they differ:
 | Registry ids | agree | azalea's potion, mob effect and menu numbering against acacia's registries (`azalea_and_acacia_number_*_alike` tests) |
 
 Gaps in acacia: `PlaceGhostRecipe` keeps its display as raw bytes (unused). `UpdateRecipes` (items only), `SwingAnimation`
-and `ClientCommand` are in `server/play/session.rs`; azalea is out of the connection, play and chunk paths (it remains
-in tests and the java_probe/record_config examples, which are azalea clients).
+and `ClientCommand` are in `server/play/session.rs`; azalea is out of the bridge crate entirely (registries, types, auth and
+the oracle tests that compared frames with azalea's are gone; hand-built vanilla-layout frames replace them). It remains
+only in `probe/` (java_probe, record_config), an excluded workspace with its own nightly pin.
 
 Play packets moved off azalea in `play-rest`: `java/control_in.rs` decodes movement, input, abilities, vehicle, block action,
 plugin message and client command frames; `java/framed.rs` is the play transport. Where azalea disagreed: `PlayerAction`

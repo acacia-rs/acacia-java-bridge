@@ -5,8 +5,7 @@
 
 use std::{collections::HashMap, time::{Duration, Instant}};
 
-use azalea_core::{entity_id::MinecraftEntityId, position::Vec3};
-use azalea_registry::builtin::Attribute;
+use crate::{jtypes::{MinecraftEntityId, Vec3}, registry::Attribute};
 
 use crate::{entities::packets, java::io::Outgoing};
 
@@ -90,7 +89,7 @@ impl Pace {
         let speed = (was * ratio).clamp(default * LIMITS.0, default * LIMITS.1);
         tracing::debug!(target: "ride", client, sim, ratio, speed, "matching the vehicle speed");
         self.sent.insert(id.0, speed);
-        Some(packets::update_attributes(id, vec![packets::attribute(Attribute::MovementSpeed, speed, Vec::new())]))
+        Some(packets::update_attributes(id, vec![packets::attribute(Attribute::named("movement_speed"), speed, Vec::new())]))
     }
 }
 

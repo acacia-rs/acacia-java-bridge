@@ -6,13 +6,11 @@ use acacia_java_proto::{
     VarInt,
     server::play::entities::status::{EquipmentSlot as WireSlot, SetEquipment},
 };
-use azalea_core::entity_id::MinecraftEntityId;
-use azalea_inventory::components::EquipmentSlot;
-use azalea_registry::builtin::ItemKind;
 
 use super::metadata::stack;
-use crate::{items::{self, Stack}, java::io::Outgoing};
+use crate::{items::{self, Stack}, java::io::Outgoing, jtypes::MinecraftEntityId, registry::ItemKind};
 
+type EquipmentSlot = WireSlot;
 pub type Slots = Vec<(EquipmentSlot, Option<Stack>)>;
 
 /// Every slot Bedrock reports for `e`, empty ones included so a removed item is cleared.
@@ -21,8 +19,8 @@ pub fn of(e: &Entity, bot: &Bot) -> Slots {
     if let Some(eq) = e.equipment.as_deref() {
         let [head, chest, legs, feet] = &eq.armor;
         slots = [
-            (EquipmentSlot::Mainhand, &eq.main_hand),
-            (EquipmentSlot::Offhand, &eq.off_hand),
+            (EquipmentSlot::MainHand, &eq.main_hand),
+            (EquipmentSlot::OffHand, &eq.off_hand),
             (EquipmentSlot::Head, head),
             (EquipmentSlot::Chest, chest),
             (EquipmentSlot::Legs, legs),
@@ -40,7 +38,7 @@ pub fn of(e: &Entity, bot: &Bot) -> Slots {
 }
 
 fn saddle(worn: bool) -> Option<Stack> {
-    worn.then(|| items::stack(ItemKind::Saddle, 1))
+    worn.then(|| items::stack(ItemKind::named("saddle"), 1))
 }
 
 /// The packet for the slots of `new` that differ from `old` (a slot `old` never held counts as empty).
@@ -55,19 +53,5 @@ pub fn changed(id: MinecraftEntityId, old: &Slots, new: &Slots) -> Option<Outgoi
     }
     let saddle = slots.iter().any(|(s, i)| *s == EquipmentSlot::Saddle && i.is_some());
     tracing::debug!(target: "ride", id = id.0, slots = slots.len(), saddle, "equipment changed");
-    let slots = slots.into_iter().map(|(slot, item)| (wire_slot(slot), item)).collect();
     Some(SetEquipment { entity: VarInt(id.0), slots }.into())
-}
-
-fn wire_slot(slot: EquipmentSlot) -> WireSlot {
-    match slot {
-        EquipmentSlot::Mainhand => WireSlot::MainHand,
-        EquipmentSlot::Offhand => WireSlot::OffHand,
-        EquipmentSlot::Feet => WireSlot::Feet,
-        EquipmentSlot::Legs => WireSlot::Legs,
-        EquipmentSlot::Chest => WireSlot::Chest,
-        EquipmentSlot::Head => WireSlot::Head,
-        EquipmentSlot::Body => WireSlot::Body,
-        EquipmentSlot::Saddle => WireSlot::Saddle,
-    }
 }

@@ -22,7 +22,7 @@ Java 26.3 client ──Java protocol 777 (127.0.0.1:<port>)──► bridge (Rus
 | Shipping | Mod downloads the platform binary from GitHub releases on first run, checks SHA-256 | Small jar; mod version pins bridge version |
 | Repo | Separate repo; acacia crates by git rev | Acacia keeps Java as a non-goal; bumps are deliberate |
 | Licence | MIT only | Matches acacia. ViaBedrock (GPL) is a test oracle, never shipped |
-| Java protocol | azalea-protocol/-buf/-registry/-block at a pinned commit on azalea's `26.3` branch; own server state machine | Only maintained MIT crate on 26.3. Pumpkin (GPL) is read as reference only |
+| Java protocol | acacia-java-proto (codecs, registries); own server state machine. azalea survives only in `probe/` (the headless test client) | Pumpkin (GPL) is read as reference only |
 | Movement | Java key state → acacia Bedrock physics; correct the client only past a drift threshold | Bedrock-exact movement, no anticheat flags. ViaBedrock trusts Java positions instead |
 | Mappings | Blocks/biomes from acacia-anvil (Geyser, MIT); items, entities, sounds inverted from GeyserMC/mappings at build time | Geyser maps Java → Bedrock and is many-to-one; see Mappings |
 
@@ -78,7 +78,7 @@ Java 26.3 client ──Java protocol 777 (127.0.0.1:<port>)──► bridge (Rus
 
 - States: handshake → login (offline mode, no encryption, compression on, token query before `LoginFinished`) → configuration → play.
 - Configuration: offer known pack `minecraft:core` 26.3, then replay `data/config.bin`: a vanilla 26.3 server's
-  registries (ids only), tags and features, recorded by `examples/record_config.rs`. Network ids of registry
+  registries (ids only), tags and features, recorded by `probe/src/record_config.rs`. Network ids of registry
   entries (dimension type, biomes) are looked up in that recording.
 - azalea's encoding is checked against the 26.3 jar (`javap` on the unobfuscated classes, down to the codec
   class). Where it differs, `java/packets.rs` and `java/particles.rs` write the packet itself (Login: optional game
@@ -89,7 +89,8 @@ Java 26.3 client ──Java protocol 777 (127.0.0.1:<port>)──► bridge (Rus
   `report::particle_frame` reads LevelParticles by hand, and the real client (`tools/qa-shots.sh`) is the check for
   any packet that only azalea has encoded. The per-packet table is `docs/PROTOCOL_AUDIT.md`.
 - Login sends `is_flat: true` always: Java darkens the sky below sea level otherwise, Bedrock never does.
-- Toolchain: azalea's `26.3` branch needs an old nightly (`rust-toolchain.toml`); newer ones fail or ICE.
+- Toolchain: the bridge builds on stable. Only `probe/` (own workspace, `tools/probe-build.sh`) needs azalea's old
+  nightly (`probe/rust-toolchain.toml`); newer ones fail or ICE.
 - Movement (`movement.rs`): `PlayerInput` keys, sprint commands, flying and rotation set acacia's controls;
   acacia's physics walks the Bedrock player on its own ticks. The client's positions are only compared.
 - Correction: teleport the client to acacia's position when the two disagree by more than 0.6 blocks against
@@ -884,7 +885,7 @@ the server. The bridge adds only the Java side:
 
 - `tools/smoke.sh`: builds only the bridge and the probe (plus the walker with `SCENE=1`; `TIMES=1` prints
   per-phase seconds; dev profile keeps line tables only, no debuginfo for dependencies), leases a BDS from acacia's `tools/bds-pool.sh`, runs the bridge and
-  `examples/java_probe` (headless Java client) and prints the packets it got.
+  `probe/src/java_probe` (headless Java client) and prints the packets it got.
 - `tools/client-shot.sh <png>`: the real modded client under Xvfb, quick-playing into the bridge, screenshotted.
   `mod/run/options.txt` must have the first-launch screens off (`onboardAccessibility:false`).
 - `SCENE=1` on either: mobs from `tools/scene.txt` via the BDS console, plus `examples/bedrock_walker` as a
@@ -936,7 +937,7 @@ the server. The bridge adds only the Java side:
   and it only reaches the client when the position changes; `xkeys.py` `down=Shift_L` holds sneak across steps (the stand
   cycle); test hooks are env vars on the bridge (`JAVA_BRIDGE_TEST_SKIP_WAIT`, `JAVA_BRIDGE_TEST_INSECURE_CHAT`).
 - Sounds have no audio device here (OpenAL fails to open, so the client never warns about an unknown id):
-  `tools/qa-sounds.py` checks the Java names in the data tables against azalea's registry, and azalea's order
+  `tools/qa-sounds.py` checks the Java names in the data tables against acacia-java-proto's sound table, and its order
   against the client's registration order (ids go out as registry numbers).
 - Client facts: window 854x480 at (213,120) in the 1280x720 display, GUI scale 2; mouse sensitivity 100 px = 15 degrees.
   The harness starts the BDS commands from the keys, not a timer; BDS drops console lines written back to back

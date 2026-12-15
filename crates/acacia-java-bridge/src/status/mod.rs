@@ -14,11 +14,7 @@ use acacia_bot::{
         packets::{MobEffect, SetSpawnPosition, SetSpawnPositionSpawnType, UpdateAttributes},
     },
 };
-use acacia_java_proto::{
-    actions::BlockPos as WireBlockPos, server::play::chunks::world::SetDefaultSpawnPosition, types::GlobalPos as WireGlobalPos,
-};
-use azalea_core::position::{BlockPos, GlobalPos};
-use azalea_registry::identifier::Identifier;
+use acacia_java_proto::{actions::BlockPos, server::play::chunks::world::SetDefaultSpawnPosition, types::GlobalPos};
 
 use crate::{java::io::Outgoing, maps::{self, Details}};
 pub use self::entity_effects::EntityEffects;
@@ -44,7 +40,7 @@ impl Tracker {
     /// `StartGame` names the world spawn, which acacia keeps in `spawn_position` until a bed overrides it.
     pub fn new(bot: &Bot) -> Self {
         let spawn = bot.state().player.spawn_position.as_ref().filter(|s| s.x != UNSET);
-        Self { world_spawn: spawn.map(|s| BlockPos::new(s.x, s.y, s.z)), absorption: 0.0,
+        Self { world_spawn: spawn.map(|s| BlockPos([s.x, s.y, s.z])), absorption: 0.0,
             marks: Marks::default(),
             map_details: Details::default(),
             alive: true,
@@ -71,7 +67,7 @@ impl Tracker {
         if self.alive && !player.alive {
             let at = &player.position;
             let dimension = dimension_id(bot);
-            self.death = Some(GlobalPos { dimension, pos: BlockPos::new(at.x.floor() as i32, at.y.floor() as i32, at.z.floor() as i32) });
+            self.death = Some(GlobalPos { dimension, pos: BlockPos([at.x.floor() as i32, at.y.floor() as i32, at.z.floor() as i32]) });
             tracing::debug!(target: "status", death = ?self.death, "died");
         }
         self.alive = player.alive;
@@ -85,7 +81,7 @@ impl Tracker {
                 let Ok(p) = packet.decode::<SetSpawnPosition>() else { return };
                 if p.spawn_type == SetSpawnPositionSpawnType::World {
                     let at = p.player_position;
-                    self.world_spawn = Some(BlockPos::new(at.x, at.y, at.z));
+                    self.world_spawn = Some(BlockPos([at.x, at.y, at.z]));
                 }
             }
             UpdateAttributes::ID => {
@@ -121,12 +117,11 @@ impl StatusSync {
     }
 }
 
-fn dimension_id(bot: &Bot) -> Identifier {
+fn dimension_id(bot: &Bot) -> String {
     crate::java::dimension_identifier(bot)
 }
 
 /// Bedrock's compass only points in the overworld, which is also where Java's does: the position is named there.
 fn spawn_packet(pos: BlockPos) -> Outgoing {
-    let pos = WireBlockPos([pos.x, pos.y, pos.z]);
-    SetDefaultSpawnPosition { pos: WireGlobalPos { dimension: "minecraft:overworld".into(), pos }, yaw: 0.0, pitch: 0.0 }.into()
+    SetDefaultSpawnPosition { pos: GlobalPos { dimension: "minecraft:overworld".into(), pos }, yaw: 0.0, pitch: 0.0 }.into()
 }
