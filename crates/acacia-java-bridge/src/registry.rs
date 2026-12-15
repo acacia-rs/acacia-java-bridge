@@ -44,6 +44,10 @@ macro_rules! kind {
                 Self::from_name(name).unwrap_or_else(|| panic!("no {} named {name}", stringify!($name)))
             }
 
+            pub fn all() -> impl Iterator<Item = Self> {
+                (0..Self::index().names.len() as i32).map(Self)
+            }
+
             pub fn from_id(id: i32) -> Option<Self> {
                 usize::try_from(id).ok().filter(|i| *i < Self::index().names.len()).map(|_| Self(id))
             }
