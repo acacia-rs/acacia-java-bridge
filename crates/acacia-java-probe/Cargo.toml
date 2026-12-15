@@ -1,0 +1,22 @@
+[package]
+name = "acacia-java-probe"
+version = "0.1.0"
+edition.workspace = true
+license.workspace = true
+publish = false
+
+[[bin]]
+name = "java_probe"
+path = "src/java_probe/main.rs"
+
+[[bin]]
+name = "record_config"
+path = "src/record_config.rs"
+
+[dependencies]
+acacia-java-bridge = { path = "../acacia-java-bridge" }
+acacia-java-client.workspace = true
+acacia-java-proto.workspace = true
+anyhow.workspace = true
+serde_json.workspace = true
+tokio.workspace = true

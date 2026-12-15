@@ -1,9 +1,7 @@
 //! Shift-clicks on a station's result slot (the bridge's `all`): what lands in the inventory and what the inputs
 //! keep. A screen's hotbar slot n is its own slot count + 27 + n.
 
-use azalea_inventory::operations::ClickType;
-
-use super::{Script, Step};
+use super::{ClickType, Script, Step};
 
 /// The scenario for a `shift...` probe name.
 pub fn named(name: &str) -> Script {

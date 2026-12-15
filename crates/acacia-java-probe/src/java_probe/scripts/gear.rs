@@ -1,8 +1,6 @@
 //! Book text, armor trims, tipped arrows, the trade result on the cursor and the beacon's active powers.
 
-use azalea_inventory::operations::ClickType;
-
-use super::{Script, Step};
+use super::{ClickType, Script, Step};
 
 /// A book and quill in the dirt's hotbar slot (Java 36, selected): two pages written, then signed.
 pub const BOOK: Script = &[

@@ -1,6 +1,6 @@
 //! Scripted probe scenarios: seconds after play starts → action.
 
-use azalea_inventory::operations::ClickType;
+pub use acacia_java_proto::container::ContainerInput as ClickType;
 
 mod chat;
 mod click;

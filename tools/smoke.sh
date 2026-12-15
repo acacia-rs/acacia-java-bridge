@@ -1,6 +1,6 @@
 #!/bin/bash
 # End-to-end smoke test: lease a pooled BDS, start the bridge against it, join with java_probe.
-# Builds first (only what the run needs; the probe via tools/probe-build.sh), under HEAVY_LOCK like tools/check.sh. Usage: tools/smoke.sh [probe seconds];
+# Builds first (only what the run needs), under HEAVY_LOCK like tools/check.sh. Usage: tools/smoke.sh [probe seconds];
 # SCENE=1 as client-shot.sh; PROBE_ARGS=walk runs the probe's movement script; TIMES=1 prints per-phase seconds.
 R=$(cd "$(dirname "$0")/.." && pwd)
 . "$R/tools/lib.sh"
@@ -8,9 +8,8 @@ t0=$(now)
 log=$(mktemp)
 examples=()
 [ -z "$SCENE" ] || examples+=(--example bedrock_walker)
-(cd "$R" && flock -o "${HEAVY_LOCK:-/tmp/acacia-java-bridge-heavy.lock}" cargo build -j 2 --bin acacia-java-bridge "${examples[@]}" > "$log" 2>&1)
+(cd "$R" && flock -o "${HEAVY_LOCK:-/tmp/acacia-java-bridge-heavy.lock}" cargo build -j 2 --bin acacia-java-bridge --bin java_probe "${examples[@]}" > "$log" 2>&1)
 status=$?
-[ $status != 0 ] || { bash "$R/tools/probe-build.sh" --bin java_probe >> "$log" 2>&1; status=$?; }
 grep -E "error|warning|Finished" "$log" | cut -c1-300 | head -30
 [ $status = 0 ] || exit 1
 [ -z "$TIMES" ] || phase build "$t0"
@@ -28,7 +27,7 @@ exec bash "$POOL" run bash -c '
   phase bridge-ready "$t"; t=$(now)
   port=$(grep -o "\"port\":[0-9]*" "$out" | cut -d: -f2)
   [ -n "$port" ] && scene_start "$repo" "$out"
-  [ -n "$port" ] && timeout "${PROBE_TIMEOUT:-60}" "$repo/probe/target/debug/java_probe" "127.0.0.1:$port" "$seconds" $PROBE_ARGS
+  [ -n "$port" ] && timeout "${PROBE_TIMEOUT:-60}" "$repo/target/debug/java_probe" "127.0.0.1:$port" "$seconds" $PROBE_ARGS
   phase probe "$t"
   scene_stop "$out"
   kill $bridge 2>/dev/null; wait $bridge 2>/dev/null

@@ -1,8 +1,6 @@
 //! Container and workstation scenarios.
 
-use azalea_inventory::operations::ClickType;
-
-use super::{Script, Step};
+use super::{ClickType, Script, Step};
 
 /// A damaged, enchanted sword in hotbar 0: the window dump shows Damage and Enchantments components.
 pub const ITEMS: Script = &[

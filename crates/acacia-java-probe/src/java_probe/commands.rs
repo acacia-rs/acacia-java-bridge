@@ -1,8 +1,7 @@
 //! `ClientboundCommands` read back from javap's layout of vanilla 26.3, independent of the bridge's writer, and the
-//! `ChatCommandSigned` frame a client with a profile key sends.
+//! `ChatCommandSigned` body a client with a profile key sends.
 
-const COMMANDS: u32 = 16;
-const CHAT_COMMAND_SIGNED: u8 = 8;
+use acacia_java_proto::ids::play::clientbound::COMMANDS;
 
 struct R<'a>(&'a [u8]);
 
@@ -39,7 +38,7 @@ struct Node {
 }
 
 /// A one-line summary for the commands frame (`None` for any other), with the check results on it.
-pub fn tree_frame(id: u32, frame: &[u8]) -> Option<String> {
+pub fn tree_frame(id: i32, frame: &[u8]) -> Option<String> {
     if id != COMMANDS {
         return None;
     }
@@ -48,7 +47,6 @@ pub fn tree_frame(id: u32, frame: &[u8]) -> Option<String> {
 
 fn parse(frame: &[u8]) -> Option<Vec<Node>> {
     let mut r = R(frame);
-    r.var()?;
     let mut nodes = Vec::new();
     for _ in 0..r.var()? {
         let flags = r.take(1)?[0];
@@ -82,8 +80,8 @@ fn summary(frame: &[u8]) -> Option<String> {
 }
 
 /// `ServerboundChatCommandSignedPacket`: command, instant, salt, argument signatures (name, 256 bytes), last seen.
-pub fn signed_frame(command: &str, signatures: u32) -> Vec<u8> {
-    let mut out = vec![CHAT_COMMAND_SIGNED, command.len() as u8];
+pub fn signed_body(command: &str, signatures: u32) -> Vec<u8> {
+    let mut out = vec![command.len() as u8];
     out.extend(command.as_bytes());
     out.extend(1_700_000_000_000u64.to_be_bytes());
     out.extend(0x5EED_u64.to_be_bytes());

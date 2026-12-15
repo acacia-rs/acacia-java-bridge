@@ -1,9 +1,7 @@
 //! Brewing stand, trading and beacon scenarios. Java window ids start at 1; a screen's inventory slots follow its
 //! own (brewing 5, trade 3, beacon 1), main inventory first, so hotbar slot n is `own + 27 + n`.
 
-use azalea_inventory::operations::ClickType;
-
-use super::{Script, Step};
+use super::{ClickType, Script, Step};
 
 /// A stand two blocks south loaded by command (awkward and water potions, golden carrot, blaze powder): the brew
 /// starts, so the screen's brew time and fuel properties count. Needs a 25 s probe.

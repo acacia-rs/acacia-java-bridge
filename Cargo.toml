@@ -1,6 +1,5 @@
 [workspace]
 members = ["crates/*"]
-exclude = ["probe"]
 resolver = "3"
 
 [profile.dev]
@@ -16,7 +15,8 @@ license = "MIT"
 [workspace.dependencies]
 acacia-anvil = { git = "https://github.com/acacia-rs/acacia", rev = "97ec4c7ce23e5abb7cde1e66026363d3c2e6fbf0" }
 acacia-bot = { git = "https://github.com/acacia-rs/acacia", rev = "97ec4c7ce23e5abb7cde1e66026363d3c2e6fbf0" }
-acacia-java-proto = { git = "https://github.com/acacia-rs/acacia", rev = "d610fcde1a87045493b971aed4ec6228c1956453", features = ["zlib"] }
+acacia-java-client = { git = "https://github.com/acacia-rs/acacia", rev = "cd61ee956a3a9000178ae6cd2839c2a956fbaf71" }
+acacia-java-proto = { git = "https://github.com/acacia-rs/acacia", rev = "cd61ee956a3a9000178ae6cd2839c2a956fbaf71", features = ["zlib"] }
 acacia-nbt = { git = "https://github.com/acacia-rs/acacia", rev = "97ec4c7ce23e5abb7cde1e66026363d3c2e6fbf0" }
 acacia-world = { git = "https://github.com/acacia-rs/acacia", rev = "97ec4c7ce23e5abb7cde1e66026363d3c2e6fbf0" }
 anyhow = "1"

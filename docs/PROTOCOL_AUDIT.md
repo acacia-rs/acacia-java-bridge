@@ -1,7 +1,8 @@
 # Protocol audit: azalea 8041a14 against vanilla 26.3
 
-azalea's `26.3` branch can lag the real protocol, and the headless probe cannot see it: it decodes with azalea, which
-reads back what azalea wrote. Every packet the bridge sends or reads through azalea was compared with the vanilla
+azalea's `26.3` branch can lag the real protocol. The headless probe used to decode with azalea and so could not see it;
+it now decodes with acacia-java-proto, which reads back what the bridge wrote (same blind spot, so Login, Respawn,
+LevelParticles, MapItemData and the command tree stay hand-read in the probe). Every packet the bridge sends or reads through azalea was compared with the vanilla
 26.3 codec (`~/.jdks/temurin-25/bin/javap -p -c` on `minecraft-merged.jar`, down to the nested codec classes).
 
 Method and sources:
@@ -103,8 +104,8 @@ Verdicts where they differ:
 
 Gaps in acacia: `PlaceGhostRecipe` keeps its display as raw bytes (unused). `UpdateRecipes` (items only), `SwingAnimation`
 and `ClientCommand` are in `server/play/session.rs`; azalea is out of the bridge crate entirely (registries, types, auth and
-the oracle tests that compared frames with azalea's are gone; hand-built vanilla-layout frames replace them). It remains
-only in `probe/` (java_probe, record_config), an excluded workspace with its own nightly pin.
+the oracle tests that compared frames with azalea's are gone; hand-built vanilla-layout frames replace them). It is gone
+from the repo: the probe (java_probe, record_config) is `crates/acacia-java-probe`, on acacia-java-client.
 
 Play packets moved off azalea in `play-rest`: `java/control_in.rs` decodes movement, input, abilities, vehicle, block action,
 plugin message and client command frames; `java/framed.rs` is the play transport. Where azalea disagreed: `PlayerAction`

@@ -24,7 +24,33 @@ dependencies = [
  "base64 0.22.1",
  "hex",
  "httpdate",
- "md-5",
+ "md-5 0.11.0",
+ "p256",
+ "p384",
+ "rand_core 0.6.4",
+ "reqwest",
+ "rsa",
+ "serde",
+ "serde_json",
+ "sha2",
+ "thiserror",
+ "time",
+ "tokio",
+ "tracing",
+ "url",
+ "uuid",
+]
+
+[[package]]
+name = "acacia-auth"
+version = "0.1.0"
+source = "git+https://github.com/acacia-rs/acacia?rev=cd61ee956a3a9000178ae6cd2839c2a956fbaf71#cd61ee956a3a9000178ae6cd2839c2a956fbaf71"
+dependencies = [
+ "async-trait",
+ "base64 0.22.1",
+ "hex",
+ "httpdate",
+ "md-5 0.11.0",
  "p256",
  "p384",
  "rand_core 0.6.4",
@@ -49,7 +75,7 @@ dependencies = [
  "acacia-client",
  "acacia-molang",
  "acacia-physics",
- "acacia-registry",
+ "acacia-registry 0.1.0 (git+https://github.com/acacia-rs/acacia?rev=97ec4c7ce23e5abb7cde1e66026363d3c2e6fbf0)",
  "acacia-world",
  "async-trait",
  "bytes",
@@ -70,7 +96,7 @@ name = "acacia-client"
 version = "0.1.0"
 source = "git+https://github.com/acacia-rs/acacia?rev=97ec4c7ce23e5abb7cde1e66026363d3c2e6fbf0#97ec4c7ce23e5abb7cde1e66026363d3c2e6fbf0"
 dependencies = [
- "acacia-auth",
+ "acacia-auth 0.1.0 (git+https://github.com/acacia-rs/acacia?rev=97ec4c7ce23e5abb7cde1e66026363d3c2e6fbf0)",
  "acacia-nethernet",
  "acacia-session",
  "bytes",
@@ -109,9 +135,47 @@ dependencies = [
 ]
 
 [[package]]
+name = "acacia-java-client"
+version = "0.1.0"
+source = "git+https://github.com/acacia-rs/acacia?rev=cd61ee956a3a9000178ae6cd2839c2a956fbaf71#cd61ee956a3a9000178ae6cd2839c2a956fbaf71"
+dependencies = [
+ "acacia-auth 0.1.0 (git+https://github.com/acacia-rs/acacia?rev=cd61ee956a3a9000178ae6cd2839c2a956fbaf71)",
+ "acacia-java-physics",
+ "acacia-java-proto",
+ "acacia-registry 0.1.0 (git+https://github.com/acacia-rs/acacia?rev=cd61ee956a3a9000178ae6cd2839c2a956fbaf71)",
+ "aes",
+ "flate2",
+ "md-5 0.10.6",
+ "rsa",
+ "sha1 0.10.7",
+ "thiserror",
+ "tokio",
+]
+
+[[package]]
+name = "acacia-java-physics"
+version = "0.1.0"
+source = "git+https://github.com/acacia-rs/acacia?rev=cd61ee956a3a9000178ae6cd2839c2a956fbaf71#cd61ee956a3a9000178ae6cd2839c2a956fbaf71"
+dependencies = [
+ "acacia-registry 0.1.0 (git+https://github.com/acacia-rs/acacia?rev=cd61ee956a3a9000178ae6cd2839c2a956fbaf71)",
+]
+
+[[package]]
+name = "acacia-java-probe"
+version = "0.1.0"
+dependencies = [
+ "acacia-java-bridge",
+ "acacia-java-client",
+ "acacia-java-proto",
+ "anyhow",
+ "serde_json",
+ "tokio",
+]
+
+[[package]]
 name = "acacia-java-proto"
 version = "0.1.0"
-source = "git+https://github.com/acacia-rs/acacia?rev=d610fcde1a87045493b971aed4ec6228c1956453#d610fcde1a87045493b971aed4ec6228c1956453"
+source = "git+https://github.com/acacia-rs/acacia?rev=cd61ee956a3a9000178ae6cd2839c2a956fbaf71#cd61ee956a3a9000178ae6cd2839c2a956fbaf71"
 dependencies = [
  "crc",
  "flate2",
@@ -144,7 +208,7 @@ dependencies = [
  "bytes",
  "crc",
  "hmac",
- "md-5",
+ "md-5 0.11.0",
  "p384",
  "rand_core 0.6.4",
  "rcgen",
@@ -192,11 +256,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "acacia-registry"
+version = "0.1.0"
+source = "git+https://github.com/acacia-rs/acacia?rev=cd61ee956a3a9000178ae6cd2839c2a956fbaf71#cd61ee956a3a9000178ae6cd2839c2a956fbaf71"
+
+[[package]]
 name = "acacia-session"
 version = "0.1.0"
 source = "git+https://github.com/acacia-rs/acacia?rev=97ec4c7ce23e5abb7cde1e66026363d3c2e6fbf0#97ec4c7ce23e5abb7cde1e66026363d3c2e6fbf0"
 dependencies = [
- "acacia-auth",
+ "acacia-auth 0.1.0 (git+https://github.com/acacia-rs/acacia?rev=97ec4c7ce23e5abb7cde1e66026363d3c2e6fbf0)",
  "acacia-proto",
  "acacia-raknet",
  "aes",
@@ -216,7 +285,7 @@ version = "0.1.0"
 source = "git+https://github.com/acacia-rs/acacia?rev=97ec4c7ce23e5abb7cde1e66026363d3c2e6fbf0#97ec4c7ce23e5abb7cde1e66026363d3c2e6fbf0"
 dependencies = [
  "acacia-proto",
- "acacia-registry",
+ "acacia-registry 0.1.0 (git+https://github.com/acacia-rs/acacia?rev=97ec4c7ce23e5abb7cde1e66026363d3c2e6fbf0)",
  "bytes",
  "parking_lot",
  "rustc-hash",
@@ -1416,6 +1485,16 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "d1525a2a28c7f4fa0fc98bb91ae755d1e2d1505079e05539e35bc876b5d65ae9"
 dependencies = [
  "regex-automata",
+]
+
+[[package]]
+name = "md-5"
+version = "0.10.6"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "d89e7ee0cfbedfc4da3340218492196241d89eefb6dab27de5df917a6d2e78cf"
+dependencies = [
+ "cfg-if",
+ "digest 0.10.7",
 ]
 
 [[package]]

@@ -22,7 +22,7 @@ Java 26.3 client ──Java protocol 777 (127.0.0.1:<port>)──► bridge (Rus
 | Shipping | Mod downloads the platform binary from GitHub releases on first run, checks SHA-256 | Small jar; mod version pins bridge version |
 | Repo | Separate repo; acacia crates by git rev | Acacia keeps Java as a non-goal; bumps are deliberate |
 | Licence | MIT only | Matches acacia. ViaBedrock (GPL) is a test oracle, never shipped |
-| Java protocol | acacia-java-proto (codecs, registries); own server state machine. azalea survives only in `probe/` (the headless test client) | Pumpkin (GPL) is read as reference only |
+| Java protocol | acacia-java-proto (codecs, registries); own server state machine. The headless test client (`crates/acacia-java-probe`) is built on acacia-java-client | Pumpkin (GPL) is read as reference only |
 | Movement | Java key state → acacia Bedrock physics; correct the client only past a drift threshold | Bedrock-exact movement, no anticheat flags. ViaBedrock trusts Java positions instead |
 | Mappings | Blocks/biomes from acacia-anvil (Geyser, MIT); items, entities, sounds inverted from GeyserMC/mappings at build time | Geyser maps Java → Bedrock and is many-to-one; see Mappings |
 
@@ -78,19 +78,19 @@ Java 26.3 client ──Java protocol 777 (127.0.0.1:<port>)──► bridge (Rus
 
 - States: handshake → login (offline mode, no encryption, compression on, token query before `LoginFinished`) → configuration → play.
 - Configuration: offer known pack `minecraft:core` 26.3, then replay `data/config.bin`: a vanilla 26.3 server's
-  registries (ids only), tags and features, recorded by `probe/src/record_config.rs`. Network ids of registry
+  registries (ids only), tags and features, recorded by `crates/acacia-java-probe/src/record_config.rs`. Network ids of registry
   entries (dimension type, biomes) are looked up in that recording.
 - azalea's encoding is checked against the 26.3 jar (`javap` on the unobfuscated classes, down to the codec
   class). Where it differs, `java/packets.rs` and `java/particles.rs` write the packet itself (Login: optional game
   mode is a VarInt, not an i8; LevelParticles: particle first, three max speeds, VarInt count and a randomization
   type, plus vanilla's particle options; ForgetLevelChunk: azalea sign-extends x; all re-encoded in
   `Outgoing::from`), and `java/serverbound.rs` renumbers serverbound `PlayerAction` before azalea decodes it. The
-  probe decodes with azalea, which reads back what azalea wrote, so it cannot see a stale layout:
-  `report::particle_frame` reads LevelParticles by hand, and the real client (`tools/qa-shots.sh`) is the check for
-  any packet that only azalea has encoded. The per-packet table is `docs/PROTOCOL_AUDIT.md`.
+  probe now decodes with acacia-java-proto, the crate the bridge writes with, so it reads back what the bridge wrote
+  and cannot see a stale layout: `frames.rs` reads Login, Respawn, LevelParticles and MapItemData by hand (and
+  `commands.rs` the command tree, `wirecheck` the chunks), and the real client (`tools/qa-shots.sh`) is the check for
+  any other packet. A decode failure prints `UNDECODED`. The per-packet table is `docs/PROTOCOL_AUDIT.md`.
 - Login sends `is_flat: true` always: Java darkens the sky below sea level otherwise, Bedrock never does.
-- Toolchain: the bridge builds on stable. Only `probe/` (own workspace, `tools/probe-build.sh`) needs azalea's old
-  nightly (`probe/rust-toolchain.toml`); newer ones fail or ICE.
+- Toolchain: everything, the probe included, builds on stable; there is no azalea in the tree.
 - Movement (`movement.rs`): `PlayerInput` keys, sprint commands, flying and rotation set acacia's controls;
   acacia's physics walks the Bedrock player on its own ticks. The client's positions are only compared.
 - Correction: teleport the client to acacia's position when the two disagree by more than 0.6 blocks against
@@ -885,7 +885,7 @@ the server. The bridge adds only the Java side:
 
 - `tools/smoke.sh`: builds only the bridge and the probe (plus the walker with `SCENE=1`; `TIMES=1` prints
   per-phase seconds; dev profile keeps line tables only, no debuginfo for dependencies), leases a BDS from acacia's `tools/bds-pool.sh`, runs the bridge and
-  `probe/src/java_probe` (headless Java client) and prints the packets it got.
+  `crates/acacia-java-probe/src/java_probe` (headless Java client, `target/debug/java_probe`) and prints the packets it got.
 - `tools/client-shot.sh <png>`: the real modded client under Xvfb, quick-playing into the bridge, screenshotted.
   `mod/run/options.txt` must have the first-launch screens off (`onboardAccessibility:false`).
 - `SCENE=1` on either: mobs from `tools/scene.txt` via the BDS console, plus `examples/bedrock_walker` as a

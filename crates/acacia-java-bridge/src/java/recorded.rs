@@ -1,6 +1,6 @@
 //! `data/config.bin`: a vanilla 26.3 server's configuration packets (registries without NBT for a
 //! client that knows `minecraft:core`, all tags, enabled features), recorded by
-//! `examples/record_config.rs`. Each frame is `u32 LE length ++ packet bytes`, id included.
+//! `record_config` (crates/acacia-java-probe). Each frame is `u32 LE length ++ packet bytes`, id included.
 
 use std::collections::HashMap;
 
@@ -54,7 +54,7 @@ impl Registries {
             }
         }
         if ids.is_empty() {
-            bail!("data/config.bin holds no registries; run examples/record_config.rs");
+            bail!("data/config.bin holds no registries; run the record_config bin of acacia-java-probe");
         }
         Ok(Self { ids })
     }
