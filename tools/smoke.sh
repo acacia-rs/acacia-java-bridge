@@ -10,7 +10,7 @@ examples=()
 [ -z "$SCENE" ] || examples+=(--example bedrock_walker)
 (cd "$R" && flock -o "${HEAVY_LOCK:-/tmp/acacia-java-bridge-heavy.lock}" cargo build -j 2 --bin acacia-java-bridge "${examples[@]}" > "$log" 2>&1)
 status=$?
-[ $status != 0 ] || { "$R/tools/probe-build.sh" --bin java_probe >> "$log" 2>&1; status=$?; }
+[ $status != 0 ] || { bash "$R/tools/probe-build.sh" --bin java_probe >> "$log" 2>&1; status=$?; }
 grep -E "error|warning|Finished" "$log" | cut -c1-300 | head -30
 [ $status = 0 ] || exit 1
 [ -z "$TIMES" ] || phase build "$t0"
