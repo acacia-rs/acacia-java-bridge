@@ -17,7 +17,6 @@ azalea-chat.workspace = true
 azalea-core.workspace = true
 azalea-entity.workspace = true
 azalea-inventory.workspace = true
-azalea-protocol.workspace = true
 azalea-registry.workspace = true
 anyhow.workspace = true
 indexmap.workspace = true
@@ -28,4 +27,5 @@ tracing-subscriber.workspace = true
 uuid.workspace = true
 
 [dev-dependencies]
+azalea-protocol.workspace = true
 bytes = "1"

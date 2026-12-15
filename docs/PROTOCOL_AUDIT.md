@@ -46,10 +46,9 @@ The chunk, block and world packets are acacia's (`java/ported.rs`); outputs were
 writers on every case tried (whole chunk packets with palettes of every width, light, heightmaps, all 26.3 particle kinds).
 Open items, to fix in acacia:
 
-- `Tag` writes strings as plain UTF-8; vanilla's `StringTag` uses `DataOutput.writeUTF` (javap), modified UTF-8, which
-  differs for NUL and supplementary characters (a sign with an emoji would fail the client's decode). simdnbt is right.
-  `chunks/nbt_packets.rs` therefore writes the two NBT-carrying packets (`level_chunk_with_light`, `block_entity_data`)
-  with simdnbt around acacia's own writers; `BlockEntity`/`BlockEntityData` are unused until `Tag` is fixed.
+- Fixed (acacia `java/server-play2`): `Tag` strings are modified UTF-8 (`writeUTF`: NUL as C0 80, supplementary characters
+  as two three-byte surrogates), tested against vanilla bytes there and against simdnbt in `chunks/nbt_packets.rs`.
+  Block entity NBT is built as `Tag`s (`chunks/blockentity.rs`, `banner.rs`); `text.rs` and its token patching are gone.
 - No codec for `ChunksBiomes` (id only); the bridge does not send it. No inbound `ChunkBatchReceived` use either.
 - `Widths::BLOCK_STATES_26_3` is a constant 16; the bridge asserts 35723 states in a test.
 - `BlockEntity` writes an empty tag as TAG_End; azalea wrote an empty compound. Same decode, not hit by the bridge.
@@ -64,9 +63,7 @@ Open items, to fix in acacia:
 (`java/entity_in.rs`) before azalea sees the frame. Full frames, id included, equal azalea's in `ported_entity_tests`,
 `ported_player_tests` and `status::effects`, except where noted. Open items:
 
-- Entity data `Component` values go through acacia's `Tag`, which writes plain UTF-8 where vanilla needs modified UTF-8
-  (NUL, supplementary characters; same gap as above). `entities/packets.rs` `data` sends a custom name with either as
-  an azalea `SetEntityData` of its own (azalea's simdnbt is right) and everything else as acacia's.
+- Entity data names with NUL or emoji are acacia's like any other (the `Tag` gap above is fixed; no azalea fallback).
 - A plain name is not byte-identical: azalea writes `{text: "Rex"}`, acacia the string tag vanilla's
   `tryCollapseToString` writes. The client's codec reads both; acacia's reader gives the same component for each.
 - Item stacks everywhere (entity data, equipment, frames, windows, offers): acacia's `Components` types name, lore,
@@ -94,18 +91,24 @@ Verdicts where they differ:
 
 | Item | Verdict | Evidence / handling |
 |---|---|---|
-| `FilterMask::Partially` | acacia wrong | vanilla's `FilterMask.STREAM_CODEC` dispatches on `Type` (VarInt) and writes `ByteBufCodecs.BIT_SET` for partial masks, which is `BitSet.toByteArray()` as a byte array (VarInt byte count, little-endian bytes: javap of `ByteBufCodecs$15`); acacia writes a VarInt-prefixed long array. Unused: the bridge never sends `PlayerChat`. Fix in acacia before anyone does |
+| `FilterMask::Partially` | acacia wrong, fixed in `java/server-play2` | vanilla's `FilterMask.STREAM_CODEC` dispatches on `Type` (VarInt) and writes `ByteBufCodecs.BIT_SET` for partial masks, which is `BitSet.toByteArray()` as a byte array (VarInt byte count, little-endian bytes: javap of `ByteBufCodecs$15`); acacia writes a VarInt-prefixed long array. Unused: the bridge never sends `PlayerChat`. Fix in acacia before anyone does |
 | `SetExperience` field order | acacia right | javap `ClientboundSetExperiencePacket.write`: progress float, level VarInt, total VarInt (the Java constructor takes total before level) |
 | `HashedStack::of` | limited, unused | hashes only max stack size, max damage, damage, unbreakable, custom name (plain) and enchantments. The bridge never compares hashes: every click resends the window (`WindowSync::resend`), so prediction, anvil and trade screens do not depend on it |
 | Text components | not byte-identical, same component | azalea writes `{text: ..}`, acacia vanilla's collapsed string tag (`tryCollapseToString`); both decode to one component. Legacy `§` codes: azalea left them in the text for the client's font, `text::legacy` turns them into styles (`legacy_codes_become_the_styles_the_client_draws`) |
-| Modified UTF-8 | acacia wrong (`Tag`) | a chat line, title, boss name, score, container title, item name, lore or book page with NUL or a supplementary character (emoji) needs `DataOutput.writeUTF` bytes. `text::fix` replaces such a string by a token before the body is written and `text::patch` rewrites the NBT string (and its length) in the finished frame (`Clientbound::TEXT` packets, map labels); tested against simdnbt's bytes in `text/tests.rs`. Goes away when `Tag` is fixed |
+| Modified UTF-8 | acacia wrong (`Tag`) | a chat line, title, boss name, score, container title, item name, lore or book page with NUL or a supplementary character (emoji) needs `DataOutput.writeUTF` bytes. Fixed in acacia `java/server-play2` (`Tag`'s string writer); the bridge's token patching (`text.rs`) was deleted |
 | Several components on one stack | same set, other order | acacia writes the patch sorted by component id, azalea in map order; vanilla reads a map. Compared as decoded stacks (`every_stack_decodes_to_what_azalea_wrote`); every single-component stack is byte for byte azalea's |
 | Enchantment order | now by id | azalea held them in a `HashMap`, so the order was arbitrary |
 | Offer with an unmapped result | now skipped | azalea wrote an empty stack, which the client's non-optional `ItemStack` codec rejects |
 | Registry ids | agree | azalea's potion, mob effect and menu numbering against acacia's registries (`azalea_and_acacia_number_*_alike` tests) |
 
-Gaps in acacia kept as workarounds: the modified UTF-8 above; `PlaceGhostRecipe` keeps its display as raw bytes (unused);
-no `UpdateRecipes`, so the stonecutter and smithing data still go out as azalea's packet.
+Gaps in acacia: `PlaceGhostRecipe` keeps its display as raw bytes (unused). `UpdateRecipes` (items only), `SwingAnimation`
+and `ClientCommand` are in `server/play/session.rs`; azalea is out of the connection, play and chunk paths (it remains
+in tests and the java_probe/record_config examples, which are azalea clients).
+
+Play packets moved off azalea in `play-rest`: `java/control_in.rs` decodes movement, input, abilities, vehicle, block action,
+plugin message and client command frames; `java/framed.rs` is the play transport. Where azalea disagreed: `PlayerAction`
+numbering (azalea lacks `CHANGE_DESTROY_DIRECTION`, vanilla wins), `MoveVehicle` on-ground byte (vanilla), unstyled text
+collapsed to a string tag in `Disconnect` and entity names (vanilla, azalea writes `{text}`).
 
 ## Clientbound packets the bridge sends (play)
 
