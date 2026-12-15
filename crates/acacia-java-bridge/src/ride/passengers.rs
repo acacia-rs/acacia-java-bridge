@@ -4,7 +4,7 @@ use std::collections::{HashMap, HashSet};
 
 use acacia_bot::{Bot, proto::{Packet, RawPacket, packets::SetEntityLink}};
 use azalea_core::entity_id::MinecraftEntityId;
-use azalea_protocol::packets::game::{ClientboundGamePacket, c_set_passengers::ClientboundSetPassengers};
+use acacia_java_proto::{VarInt, packets::SetPassengers};
 
 use crate::entities::{EntitySync, PLAYER_ID};
 
@@ -71,21 +71,14 @@ pub fn current(bot: &Bot, entities: &EntitySync, seats: &Seats) -> Lists {
 
 /// Packets for the vehicles whose riders changed since `sent`, which becomes `now`. A vehicle the client no longer
 /// has needs none: it drops its riders when the entity goes.
-pub fn changes(sent: &mut Lists, now: Lists, entities: &EntitySync) -> Vec<ClientboundGamePacket> {
-    let packet = |vehicle: i32, riders: &[i32]| {
-        ClientboundGamePacket::SetPassengers(ClientboundSetPassengers {
-            vehicle: MinecraftEntityId(vehicle),
-            passengers: riders.iter().map(|id| MinecraftEntityId(*id)).collect(),
-        })
-    };
+pub fn changes(sent: &mut Lists, now: Lists, entities: &EntitySync) -> Vec<SetPassengers> {
+    let packet = |vehicle: i32, riders: &[i32]| SetPassengers { vehicle: VarInt(vehicle), passengers: riders.iter().map(|id| VarInt(*id)).collect() };
     let changed = now.iter().filter(|(vehicle, riders)| sent.get(vehicle) != Some(riders)).map(|(vehicle, riders)| packet(*vehicle, riders));
     let emptied = sent.keys().filter(|vehicle| !now.contains_key(vehicle) && entities.contains(MinecraftEntityId(**vehicle))).map(|vehicle| packet(*vehicle, &[]));
     let out: Vec<_> = changed.chain(emptied).collect();
-    for packet in &out {
-        if let ClientboundGamePacket::SetPassengers(p) = packet {
-            let riders: Vec<i32> = p.passengers.iter().map(|id| id.0).collect();
-            tracing::debug!(target: "ride", vehicle = p.vehicle.0, ?riders, "passengers");
-        }
+    for p in &out {
+        let riders: Vec<i32> = p.passengers.iter().map(|id| id.0).collect();
+        tracing::debug!(target: "ride", vehicle = p.vehicle.0, ?riders, "passengers");
     }
     *sent = now;
     out

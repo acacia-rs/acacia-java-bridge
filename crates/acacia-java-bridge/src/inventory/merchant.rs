@@ -15,7 +15,6 @@ use acacia_bot::{
 use acacia_java_proto::{server::play::containers::{MerchantOffer, MerchantOffers}, text::Component};
 
 use super::{stacks::Stacks, trade_cost};
-use crate::text;
 
 /// Experience a villager needs for each level: the first value of Java's level thresholds.
 const LEVEL_XP: [u32; 5] = [0, 10, 70, 150, 250];
@@ -111,7 +110,7 @@ pub fn title(bedrock: &str) -> Component {
         "entity.wandering_trader.name" => "entity.minecraft.wandering_trader".to_owned(),
         _ => match bedrock.strip_prefix("entity.villager.") {
             Some(job) => format!("entity.minecraft.villager.{job}"),
-            None => return text::legacy(bedrock),
+            None => return Component::from_legacy(bedrock),
         },
     };
     Component::translate(key, Vec::new())

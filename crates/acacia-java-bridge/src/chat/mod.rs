@@ -15,7 +15,7 @@ use acacia_java_proto::{
 };
 use keys::{Plan, java_colours};
 
-use crate::{java::play_in::PlayIn, text};
+use crate::java::play_in::PlayIn;
 
 /// Sends the client's chat line or command on; false for any other packet. Signatures and the chat session are of no
 /// use to Bedrock: only the text is kept.
@@ -56,7 +56,7 @@ pub fn outbound(m: &ChatMessage) -> SystemChat {
 
 /// Bedrock text with `§` codes as a Java component.
 pub fn coloured(text: &str) -> Component {
-    text::legacy(&java_colours(text))
+    Component::from_legacy(&java_colours(text))
 }
 
 /// Boss names: Bedrock sends a bare lang key for vanilla bosses (`entity.wither.name`), anything else is text.
@@ -94,9 +94,8 @@ fn translated(key: &str, params: &[String]) -> Component {
     component(keys::plan(key, params))
 }
 
-/// A plan as a component; its text is `text::fix`ed once, at the end.
 fn component(plan: Plan) -> Component {
-    text::fix(build(plan))
+    build(plan)
 }
 
 fn build(plan: Plan) -> Component {

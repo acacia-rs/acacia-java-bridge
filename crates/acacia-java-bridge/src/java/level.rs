@@ -9,9 +9,7 @@ use acacia_java_proto::{
         world::{GameEvent, game_event},
     },
 };
-use azalea_protocol::packets::game::ServerboundGamePacket;
-
-use super::{dimension, entity_in::EntityIn, io::Outgoing, recorded::Registries};
+use super::{control_in::Control, dimension, entity_in::EntityIn, io::Outgoing, recorded::Registries};
 use crate::{
     combat::{self, CombatSync},
     entities::EntitySync,
@@ -70,7 +68,7 @@ impl LevelSync {
         self.entities.adopt_paintings(&old.entities);
     }
 
-    pub fn combat_inbound(&mut self, packet: &ServerboundGamePacket, bot: &mut Bot) -> bool {
+    pub fn combat_inbound(&mut self, packet: &Control, bot: &mut Bot) -> bool {
         self.combat.inbound(packet, bot)
     }
 
@@ -83,7 +81,7 @@ impl LevelSync {
     }
 
     /// Whether `packet` asks the player to leave its vehicle.
-    pub fn ride_inbound(&mut self, packet: &ServerboundGamePacket, bot: &Bot) -> bool {
+    pub fn ride_inbound(&mut self, packet: &Control, bot: &Bot) -> bool {
         self.ride.inbound(packet, bot)
     }
 

@@ -6,16 +6,14 @@ use std::{
 use acacia_bot::{Bot, BotEvent, proto::RawPacket};
 use anyhow::{Context, anyhow};
 use azalea_auth::game_profile::GameProfile;
-use azalea_protocol::{
-    packets::game::{
-        ClientboundGamePacket, ServerboundGamePacket, c_disconnect::ClientboundDisconnect,
-        c_keep_alive::ClientboundKeepAlive, s_client_command::Action as ClientCommand,
-    },
-    read::ReadPacketError,
+use acacia_java_proto::{
+    packets::KeepAlive,
+    server::{config::Disconnect, play::session::ClientAction},
 };
 
 use super::{
     config::GameConn,
+    control_in::Control,
     dimension,
     entity_in::Incoming,
     io::{self, Outgoing},
@@ -78,13 +76,13 @@ pub async fn play(conn: GameConn, profile: GameProfile, mut bot: Bot, registries
                     tracing::debug!("the Java client closed the connection");
                     break;
                 };
-                if let Incoming::Packet(p) = &packet && level.ride_inbound(p, &bot) {
+                if let Incoming::Control(p) = &packet && level.ride_inbound(p, &bot) {
                     if let Err(e) = bot.dismount().await {
                         tracing::debug!(error = %e, "dismount refused");
                     }
                 }
                 let action = match &packet {
-                    Incoming::Packet(p) => blocks::action(p),
+                    Incoming::Control(p) => blocks::action(p),
                     Incoming::Entity(e) => blocks::frame_action(e, level.entities()),
                     Incoming::Play(_) => None,
                 };
@@ -95,12 +93,12 @@ pub async fn play(conn: GameConn, profile: GameProfile, mut bot: Bot, registries
                     send(ack.into())?;
                 } else if let Incoming::Entity(e) = &packet {
                     level.entity_inbound(e, &mut bot);
-                } else if matches!(packet, Incoming::Packet(ServerboundGamePacket::PlayerLoaded(_))) {
+                } else if matches!(packet, Incoming::Control(Control::Loaded)) {
                     watch.loaded(Instant::now());
-                } else if let Incoming::Packet(ServerboundGamePacket::CustomPayload(p)) = &packet {
+                } else if let Incoming::Control(Control::Payload(p)) = &packet {
                     forms::inbound(p, &mut bot);
-                } else if let Incoming::Packet(ServerboundGamePacket::ClientCommand(p)) = &packet {
-                    if p.action == ClientCommand::PerformRespawn {
+                } else if let Incoming::Control(Control::Client(p)) = &packet {
+                    if p.action == ClientAction::PerformRespawn {
                         bot.respawn();
                     }
                 } else if let Incoming::Play(p) = &packet {
@@ -124,7 +122,7 @@ pub async fn play(conn: GameConn, profile: GameProfile, mut bot: Bot, registries
                         Inbound::Handled | Inbound::NotMine => {}
                     }
                 } else {
-                    let Incoming::Packet(packet) = packet else { continue };
+                    let Incoming::Control(packet) = packet else { continue };
                     if !level.combat_inbound(&packet, &mut bot) {
                         movement.inbound(&packet, &mut bot);
                     }
@@ -133,7 +131,7 @@ pub async fn play(conn: GameConn, profile: GameProfile, mut bot: Bot, registries
             event = bot.next() => match event {
                 Some(BotEvent::Disconnected(reason)) => {
                     let reason = format!("Bedrock server closed the connection: {reason:?}");
-                    send(ClientboundGamePacket::Disconnect(ClientboundDisconnect { reason: reason.as_str().into() }).into())?;
+                    send(Disconnect::text(&reason).into())?;
                     break;
                 }
                 Some(BotEvent::Respawned) => {
@@ -209,7 +207,7 @@ pub async fn play(conn: GameConn, profile: GameProfile, mut bot: Bot, registries
             }
             _ = keep_alive.tick() => {
                 let id = std::time::UNIX_EPOCH.elapsed()?.as_millis() as u64;
-                send(ClientboundGamePacket::KeepAlive(ClientboundKeepAlive { id }).into())?;
+                send(KeepAlive { id: id as i64 }.into())?;
             }
         }
     }
@@ -230,7 +228,7 @@ fn poll_chunks(chunks: &mut chunks::ChunkFeed, bot: &Bot, level_dimension: i32) 
 async fn next_inbound(
     backlog: &mut VecDeque<Incoming>,
     inbox: &mut io::Inbox,
-) -> Option<Result<Incoming, Box<ReadPacketError>>> {
+) -> Option<anyhow::Result<Incoming>> {
     match backlog.pop_front() {
         Some(packet) => Some(Ok(packet)),
         None => inbox.recv().await,

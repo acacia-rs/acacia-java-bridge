@@ -5,17 +5,18 @@ use acacia_bot::{Bot, proto::types::GameMode as BedrockGameMode};
 use crate::java::io::Outgoing;
 use acacia_java_proto::{
     VarInt,
-    packets::SetHealth,
+    packets::{ClientboundAbilities, SetHealth},
     server::play::{
         chunks::world::{GameEvent, game_event},
         containers::SetExperience,
     },
 };
 use azalea_core::game_type::GameMode;
-use azalea_protocol::packets::game::{
-    ClientboundGamePacket,
-    c_player_abilities::{ClientboundPlayerAbilities, PlayerAbilitiesFlags},
-};
+
+/// `Abilities` flag bits: invulnerable, flying, may fly, instabuild.
+const INVULNERABLE: u8 = 1;
+const MAY_FLY: u8 = 1 << 2;
+const INSTABUILD: u8 = 1 << 3;
 
 pub fn game_mode(mode: &BedrockGameMode) -> GameMode {
     match mode {
@@ -30,14 +31,11 @@ pub fn game_mode(mode: &BedrockGameMode) -> GameMode {
 
 /// What vanilla sends with a game mode change: the client's `instabuild` (which screens like the anvil read) comes
 /// only from the abilities packet. Not flying; the speeds are Java's defaults.
-fn abilities(mode: GameMode) -> ClientboundGamePacket {
+fn abilities(mode: GameMode) -> ClientboundAbilities {
     let creative = matches!(mode, GameMode::Creative);
-    let spectator = matches!(mode, GameMode::Spectator);
-    ClientboundGamePacket::PlayerAbilities(ClientboundPlayerAbilities {
-        flags: PlayerAbilitiesFlags { invulnerable: creative || spectator, flying: false, can_fly: creative || spectator, instant_break: creative },
-        flying_speed: 0.05,
-        walking_speed: 0.1,
-    })
+    let flier = creative || matches!(mode, GameMode::Spectator);
+    let flags = [(flier, INVULNERABLE), (flier, MAY_FLY), (creative, INSTABUILD)].iter().fold(0, |flags, (on, bit)| flags | if *on { *bit } else { 0 });
+    ClientboundAbilities { flags, flying_speed: 0.05, walking_speed: 0.1 }
 }
 
 #[derive(Default)]

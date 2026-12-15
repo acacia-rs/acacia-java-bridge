@@ -4,12 +4,15 @@
 use std::{collections::HashMap, sync::LazyLock};
 
 use acacia_bot::state::ItemStack as BedrockStack;
-use acacia_java_proto::item::typed::{BannerLayer, BannerPatterns, DyedColor, GlintOverride, Lore, MAX_LORE_LINES, StoredEnchantments};
+use acacia_java_proto::{
+    item::typed::{BannerLayer, BannerPatterns, DyedColor, GlintOverride, Lore, MAX_LORE_LINES, StoredEnchantments},
+    text::Component,
+};
 use azalea_inventory::{components::MaxDamage, default_components::get_default_component};
 use azalea_registry::builtin::ItemKind;
 
 use super::{Stack, books, potions, stew, trims};
-use crate::{chunks::banner, java::recorded::Registries, maps, text};
+use crate::{chunks::banner, java::recorded::Registries, maps};
 
 /// Java enchantment names by Bedrock enchantment id (0-40).
 const ENCHANTMENTS: [&str; 41] = [
@@ -42,10 +45,10 @@ pub fn apply(kind: ItemKind, count: i32, bedrock: &BedrockStack) -> Stack {
     let mut stack = super::stack(kind, count);
     let c = &mut stack.components;
     if let Some(name) = &bedrock.custom_name {
-        c.set_custom_name(&text::legacy(name));
+        c.set_custom_name(&Component::from_legacy(name));
     }
     if !bedrock.lore.is_empty() {
-        c.set(&Lore(bedrock.lore.iter().take(MAX_LORE_LINES).map(|l| text::legacy(l)).collect()));
+        c.set(&Lore(bedrock.lore.iter().take(MAX_LORE_LINES).map(|l| Component::from_legacy(l)).collect()));
     }
     c.damage = damage(kind, bedrock.damage());
     if let Some([r, g, b]) = bedrock.custom_color() {

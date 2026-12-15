@@ -48,7 +48,6 @@ fn azalea(packet: ClientboundGamePacket) -> Vec<u8> {
 fn frame(out: impl Into<Outgoing>) -> Vec<u8> {
     match out.into() {
         Outgoing::Frame(frame) => frame,
-        Outgoing::Packet(_) => panic!("not a frame"),
     }
 }
 

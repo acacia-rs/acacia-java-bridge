@@ -4,6 +4,7 @@
 use acacia_java_proto::{
     Wire,
     ids::play::clientbound as id,
+    packets::{ClientboundAbilities, KeepAlive, SetPassengers, VehiclePose},
     server::{
         Empty,
         frame::encode_packet,
@@ -16,6 +17,8 @@ use acacia_java_proto::{
             world::{GameEvent, Login, PlayerPosition, Respawn, SetDefaultSpawnPosition, SetTime},
             world_border::{InitializeBorder, SetBorderCenter, SetBorderLerpSize, SetBorderSize, SetBorderWarningDelay, SetBorderWarningDistance},
         },
+        config::{CustomPayload, Disconnect},
+        play::session::{SwingAnimation, UpdateRecipes},
         play::containers::{
             BossEvent, ClearTitles, Commands, ContainerClose, ContainerSetContent, ContainerSetData, ContainerSetSlot, DeleteChat, DisguisedChat,
             MerchantOffers, OpenScreen, PlayerChat, ResetScore, SetActionBarText, SetCursorItem, SetDisplayObjective, SetExperience, SetHeldSlot,
@@ -33,13 +36,10 @@ use acacia_java_proto::{
 };
 
 use super::io::Outgoing;
-use crate::text;
 
 /// A body with its own `play/clientbound` id. Types shared by several packets (`Empty`) have none: see [`Outgoing::acacia`].
 pub trait Clientbound: Wire {
     const ID: i32;
-    /// Carries text components or item stacks, whose NBT strings `text::patch` rewrites.
-    const TEXT: bool = false;
 }
 
 macro_rules! clientbound {
@@ -50,16 +50,15 @@ macro_rules! clientbound {
     };
 }
 
-macro_rules! clientbound_text {
-    ($($ty:ty => $id:ident),* $(,)?) => {
-        $(impl Clientbound for $ty {
-            const ID: i32 = id::$id;
-            const TEXT: bool = true;
-        })*
-    };
-}
-
-clientbound_text! {
+clientbound! {
+    Disconnect => DISCONNECT,
+    CustomPayload => CUSTOM_PAYLOAD,
+    KeepAlive => KEEP_ALIVE,
+    ClientboundAbilities => PLAYER_ABILITIES,
+    SetPassengers => SET_PASSENGERS,
+    VehiclePose => MOVE_VEHICLE,
+    SwingAnimation => SWING_ANIMATION,
+    UpdateRecipes => UPDATE_RECIPES,
     SetEntityData => SET_ENTITY_DATA,
     SetEquipment => SET_EQUIPMENT,
     OpenScreen => OPEN_SCREEN,
@@ -79,9 +78,6 @@ clientbound_text! {
     SetObjective => SET_OBJECTIVE,
     SetScore => SET_SCORE,
     SetPlayerTeam => SET_PLAYER_TEAM,
-}
-
-clientbound! {
     ContainerSetData => CONTAINER_SET_DATA,
     ContainerClose => CONTAINER_CLOSE,
     SetHeldSlot => SET_HELD_SLOT,
@@ -144,11 +140,7 @@ clientbound! {
 
 impl<P: Clientbound> From<P> for Outgoing {
     fn from(packet: P) -> Self {
-        let out = Outgoing::acacia(P::ID, &packet);
-        match out {
-            Outgoing::Frame(frame) if P::TEXT => Outgoing::Frame(text::patch(frame)),
-            other => other,
-        }
+        Outgoing::acacia(P::ID, &packet)
     }
 }
 

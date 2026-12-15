@@ -4,12 +4,12 @@
 use acacia_bot::{proto::nbt::Value, state::ItemStack as BedrockStack};
 use acacia_java_proto::{
     item::typed::{WritableBook, WrittenBook},
+    text::Component,
     types::Filterable,
 };
 use azalea_registry::builtin::ItemKind;
 
 use super::Stack;
-use crate::text;
 
 fn filterable<T>(raw: T) -> Filterable<T> {
     Filterable { raw, filtered: None }
@@ -44,7 +44,7 @@ pub fn apply(stack: &mut Stack, kind: ItemKind, bedrock: &BedrockStack) {
                 title: filterable(nbt.and_then(|v| string(v, "title")).unwrap_or_default()),
                 author: nbt.and_then(|v| string(v, "author")).unwrap_or_default(),
                 generation,
-                pages: pages(bedrock).iter().map(|p| filterable(text::legacy(p))).collect(),
+                pages: pages(bedrock).iter().map(|p| filterable(Component::from_legacy(p))).collect(),
                 resolved: true,
             });
         }

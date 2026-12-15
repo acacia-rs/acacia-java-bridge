@@ -31,7 +31,7 @@ use azalea_registry::{
 };
 
 use super::{Stack, components::{self, apply}};
-use crate::{chunks::banner, java::recorded::Registries, text};
+use crate::{chunks::banner, java::recorded::Registries};
 
 pub struct Case {
     pub label: &'static str,
@@ -167,11 +167,11 @@ pub fn azalea_bytes(stack: &AzaleaStack) -> Vec<u8> {
     bytes
 }
 
-/// The stack as the bridge writes it, token-free.
+/// The stack as the bridge writes it.
 pub fn wire_bytes(stack: &Stack) -> Vec<u8> {
     let mut out = Vec::new();
     Some(stack.clone()).write(&mut out);
-    text::patch(out)
+    out
 }
 
 fn read(bytes: &[u8]) -> Stack {
@@ -220,7 +220,7 @@ fn a_stack_without_text_is_written_byte_for_byte() {
 #[test]
 fn text_is_written_as_vanilla_does_with_modified_utf8_intact() {
     let case = cases().into_iter().find(|c| c.label == "name").unwrap();
-    let mutf8 = text::mutf8("Blade \u{1F600} \u{e9}");
+    let mutf8 = [b"Blade ".as_slice(), &[0xED, 0xA0, 0xBD, 0xED, 0xB8, 0x80], b" ", &[0xC3, 0xA9]].concat();
     let contains = |bytes: &[u8]| bytes.windows(mutf8.len()).any(|w| w == mutf8);
     assert!(contains(&azalea_bytes(&case.azalea)) && contains(&wire_bytes(&case.wire)));
 }

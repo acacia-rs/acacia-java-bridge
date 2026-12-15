@@ -138,7 +138,6 @@ mod tests {
     fn frame(out: &Outgoing) -> &[u8] {
         match out {
             Outgoing::Frame(frame) => frame,
-            Outgoing::Packet(_) => panic!("not a frame"),
         }
     }
 

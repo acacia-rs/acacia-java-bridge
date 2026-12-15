@@ -2,31 +2,20 @@
 //! run the missed ticks in a burst with the current controls, which desyncs movement (a key released during
 //! the stall also cancels the ticks before it).
 
-use std::io::Cursor;
-
-use azalea_protocol::{
-    packets::game::ClientboundGamePacket,
-    read::{ReadPacketError, deserialize_packet},
-};
+use acacia_java_proto::Error;
 use tokio::{sync::mpsc, task::JoinHandle};
 
 use super::{
     config::GameConn,
+    control_in::Control,
     entity_in::{EntityIn, Incoming},
+    framed::ConnectionClosed,
     play_in::PlayIn,
-    serverbound,
 };
 
+/// An encoded packet for the client: id, then body (see `java/ported.rs`).
 pub enum Outgoing {
-    Packet(ClientboundGamePacket),
-    /// Already encoded: id and body (see `java/ported.rs`).
     Frame(Vec<u8>),
-}
-
-impl From<ClientboundGamePacket> for Outgoing {
-    fn from(packet: ClientboundGamePacket) -> Self {
-        Self::Packet(packet)
-    }
 }
 
 /// Packets for the client, written in order; cheap to clone (the chunk worker holds one).
@@ -42,7 +31,20 @@ impl Outbox {
     }
 }
 
-pub type Inbox = mpsc::Receiver<Result<Incoming, Box<ReadPacketError>>>;
+pub type Inbox = mpsc::Receiver<anyhow::Result<Incoming>>;
+
+impl Incoming {
+    /// `None` for a frame the bridge has no use for.
+    fn decode(frame: &[u8]) -> Option<Result<Self, Error>> {
+        if let Some(entity) = EntityIn::decode(frame) {
+            return Some(entity.map(Self::Entity));
+        }
+        if let Some(play) = PlayIn::decode(frame) {
+            return Some(play.map(Self::Play));
+        }
+        Control::decode(frame).map(|control| control.map(Self::Control))
+    }
+}
 
 /// The writer ends once every `Outbox` is dropped and drained.
 pub fn split(conn: GameConn) -> (Inbox, Outbox, JoinHandle<anyhow::Result<()>>) {
@@ -50,34 +52,28 @@ pub fn split(conn: GameConn) -> (Inbox, Outbox, JoinHandle<anyhow::Result<()>>) 
     let (packets, inbox) = mpsc::channel(256);
     tokio::spawn(async move {
         loop {
-            let packet = match reader.raw.read().await {
-                Ok(frame) => match serverbound::prepare(frame) {
-                    Some(frame) => match (EntityIn::decode(&frame), PlayIn::decode(&frame)) {
-                        (Some(Ok(entity)), _) => Ok(Incoming::Entity(entity)),
-                        (_, Some(Ok(play))) => Ok(Incoming::Play(play)),
-                        (Some(Err(e)), _) | (_, Some(Err(e))) => {
-                            tracing::debug!(error = %e, "serverbound frame dropped");
-                            continue;
-                        }
-                        (None, None) => deserialize_packet(&mut Cursor::new(&frame[..])).map(Incoming::Packet),
-                    },
+            let packet = match reader.read().await {
+                Ok(frame) => match Incoming::decode(&frame) {
+                    Some(Ok(incoming)) => Ok(incoming),
+                    Some(Err(e)) => {
+                        tracing::debug!(error = %e, "serverbound frame dropped");
+                        continue;
+                    }
                     None => continue,
                 },
                 Err(e) => Err(e),
             };
-            let closed = matches!(&packet, Err(e) if matches!(**e, ReadPacketError::ConnectionClosed));
-            if closed || packets.send(packet).await.is_err() {
+            let ended = matches!(&packet, Err(e) if e.is::<ConnectionClosed>());
+            let failed = packet.is_err();
+            if ended || packets.send(packet).await.is_err() || failed {
                 return;
             }
         }
     });
     let (outbox, mut queue) = mpsc::unbounded_channel();
     let writing = tokio::spawn(async move {
-        while let Some(out) = queue.recv().await {
-            match out {
-                Outgoing::Packet(packet) => writer.write(packet).await?,
-                Outgoing::Frame(frame) => writer.raw.write(&frame).await?,
-            }
+        while let Some(Outgoing::Frame(frame)) = queue.recv().await {
+            writer.write_packet(&frame).await?;
         }
         Ok(())
     });

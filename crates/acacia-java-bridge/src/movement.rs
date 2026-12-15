@@ -9,6 +9,7 @@ use acacia_bot::{
 use acacia_java_proto::{
     VarInt,
     entity::LpVec3,
+    packets::{COMMAND_START_FALL_FLYING, COMMAND_START_SPRINTING, COMMAND_STOP_SPRINTING},
     server::play::{
         chunks::world::{PlayerPosition, PositionMoveRotation},
         entities::movement::SetEntityMotion,
@@ -16,15 +17,14 @@ use acacia_java_proto::{
 };
 use azalea_core::position::Vec3;
 use azalea_entity::LookDirection;
-use azalea_protocol::packets::{
-    ProtocolPacket,
-    game::{ServerboundGamePacket, s_player_command::Action},
-};
 
 use crate::{
     drift::{DRIFT, Drift},
     entities::PLAYER_ID,
-    java::io::Outgoing,
+    java::{
+        control_in::{Control, Keys, flying},
+        io::Outgoing,
+    },
 };
 
 pub struct MovementSync {
@@ -65,11 +65,11 @@ impl MovementSync {
         }
     }
 
-    pub fn inbound(&mut self, packet: &ServerboundGamePacket, bot: &mut Bot) {
+    pub fn inbound(&mut self, packet: &Control, bot: &mut Bot) {
         // a seated client sends rotation only; its position is the vehicle's (`ride`)
         let accepted = match packet {
-            ServerboundGamePacket::AcceptTeleportation(p) => {
-                if self.awaiting == Some(p.id) {
+            Control::Teleported(p) => {
+                if self.awaiting == Some(p.id.0 as u32) {
                     self.awaiting = None;
                 }
                 return;
@@ -81,29 +81,30 @@ impl MovementSync {
             return;
         };
         match packet {
-            ServerboundGamePacket::PlayerInput(p) => {
-                controls.forward = axis(p.forward, p.backward);
-                controls.strafe = axis(p.left, p.right);
-                controls.jump = p.jump;
-                controls.sneak = p.shift;
+            Control::Input(p) => {
+                let keys = Keys::new(p);
+                controls.forward = axis(keys.forward(), keys.backward());
+                controls.strafe = axis(keys.left(), keys.right());
+                controls.jump = keys.jump();
+                controls.sneak = keys.shift();
             }
-            ServerboundGamePacket::PlayerCommand(p) => match p.action {
-                Action::StartSprinting => controls.sprint = true,
-                Action::StopSprinting => controls.sprint = false,
+            Control::Command(p) => match p.action.0 {
+                COMMAND_START_SPRINTING => controls.sprint = true,
+                COMMAND_STOP_SPRINTING => controls.sprint = false,
                 // acacia opens the elytra only airborne with one worn, and clears the flag itself when it does not
-                Action::StartFallFlying => {
+                COMMAND_START_FALL_FLYING => {
                     controls.glide = true;
                     tracing::debug!(client = ?self.client.map(|c| c.y), "client starts gliding");
                 }
                 _ => {}
             },
-            ServerboundGamePacket::PlayerAbilities(p) => controls.fly = p.is_flying,
-            ServerboundGamePacket::MovePlayerRot(p) => look(controls, &p.look_direction),
-            ServerboundGamePacket::MovePlayerPosRot(p) => {
-                look(controls, &p.look_direction);
-                self.client = Some(p.pos).filter(|_| accepted);
+            Control::Abilities(p) => controls.fly = flying(p),
+            Control::Rot(p) => look(controls, p.y_rot, p.x_rot),
+            Control::PosRot(p) => {
+                look(controls, p.y_rot, p.x_rot);
+                self.client = Some(Vec3 { x: p.x, y: p.y, z: p.z }).filter(|_| accepted);
             }
-            ServerboundGamePacket::MovePlayerPos(p) => self.client = Some(p.pos).filter(|_| accepted),
+            Control::Pos(p) => self.client = Some(Vec3 { x: p.x, y: p.y, z: p.z }).filter(|_| accepted),
             _ => {}
         }
     }
@@ -160,6 +161,7 @@ fn axis(positive: bool, negative: bool) -> f32 {
     positive as i8 as f32 - negative as i8 as f32
 }
 
-fn look(controls: &mut acacia_bot::movement::Controls, dir: &LookDirection) {
+fn look(controls: &mut acacia_bot::movement::Controls, y_rot: f32, x_rot: f32) {
+    let dir = LookDirection::new(y_rot, x_rot);
     (controls.yaw, controls.pitch) = (dir.y_rot(), dir.x_rot());
 }

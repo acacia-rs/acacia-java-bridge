@@ -1,9 +1,9 @@
 //! Bedrock banner NBT → Java banner block entity data.
 
+use acacia_java_proto::tag::Tag;
 use acacia_nbt::Value;
-use azalea_protocol::simdnbt::owned::{NbtCompound, NbtList};
 
-use super::blockentity::DYES;
+use super::blockentity::{DYES, compound};
 
 /// Bedrock pattern code → Java banner pattern id.
 pub(crate) const PATTERNS: [(&str, &str); 38] = [
@@ -63,19 +63,12 @@ pub(crate) fn layers(nbt: &Value) -> Vec<(&'static str, usize)> {
 }
 
 /// The base colour is in the block (see acacia-anvil's `blockentity`); only the layers are data.
-pub fn tag(be: &Value) -> NbtCompound {
-    let mut layers = Vec::new();
-    for (pattern, dye) in self::layers(be) {
-        let mut entry = NbtCompound::new();
-        entry.insert("pattern", format!("minecraft:{pattern}").as_str());
-        entry.insert("color", DYES[dye].0);
-        layers.push(entry);
-    }
-    let mut tag = NbtCompound::new();
-    if !layers.is_empty() {
-        tag.insert("patterns", NbtList::from(layers));
-    }
-    tag
+pub fn tag(be: &Value) -> Tag {
+    let layers: Vec<Tag> = self::layers(be)
+        .into_iter()
+        .map(|(pattern, dye)| compound([("pattern", Tag::String(format!("minecraft:{pattern}"))), ("color", Tag::String(DYES[dye].0.to_owned()))]))
+        .collect();
+    Tag::Compound(if layers.is_empty() { Vec::new() } else { vec![("patterns".to_owned(), Tag::List(layers))] })
 }
 
 #[cfg(test)]
@@ -93,8 +86,8 @@ mod tests {
             Value::List(acacia_nbt::List { tag: 10, items: vec![layer] }),
         )]);
         let tag = tag(&be);
-        let layers = tag.list("patterns").and_then(|l| l.compounds()).expect("patterns");
-        assert_eq!(layers[0].string("pattern").unwrap().to_string(), "minecraft:cross");
-        assert_eq!(layers[0].string("color").unwrap().to_string(), "red");
+        let Some(Tag::List(layers)) = tag.get("patterns") else { panic!("no patterns") };
+        assert_eq!(layers[0].get("pattern"), Some(&Tag::String("minecraft:cross".into())));
+        assert_eq!(layers[0].get("color"), Some(&Tag::String("red".into())));
     }
 }

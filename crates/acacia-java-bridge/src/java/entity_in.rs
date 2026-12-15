@@ -7,9 +7,7 @@ use acacia_java_proto::{
     read_varint,
     server::play::entities::serverbound::{Attack, Interact, PickItemFromEntity, Punch, SetCarriedItem, UseItem},
 };
-use azalea_protocol::packets::game::ServerboundGamePacket;
-
-use super::play_in::PlayIn;
+use super::{control_in::Control, play_in::PlayIn};
 
 pub enum EntityIn {
     Interact(Interact),
@@ -20,9 +18,9 @@ pub enum EntityIn {
     PickItemFromEntity(PickItemFromEntity),
 }
 
-/// What the client sent: a packet acacia decoded, or anything else as azalea's.
+/// What the client sent that the bridge acts on, as acacia-java-proto decoded it.
 pub enum Incoming {
-    Packet(ServerboundGamePacket),
+    Control(Control),
     Entity(EntityIn),
     Play(PlayIn),
 }
@@ -52,6 +50,7 @@ mod tests {
     use azalea_protocol::packets::{
         ProtocolPacket,
         game::{
+            ServerboundGamePacket,
             s_attack::ServerboundAttack,
             s_interact::{InteractionHand, ServerboundInteract},
             s_pick_item_from_entity::ServerboundPickItemFromEntity,

@@ -13,17 +13,20 @@ mod passengers;
 use std::time::{Duration, Instant};
 
 use acacia_bot::{Bot, proto::{RawPacket, types::Vec3f}};
+use acacia_java_proto::{
+    ids::play::clientbound as id,
+    packets::{COMMAND_START_RIDING_JUMP, VehiclePose},
+};
 use azalea_core::position::Vec3;
 use azalea_entity::LookDirection;
-use azalea_protocol::packets::game::{
-    ClientboundGamePacket, ServerboundGamePacket, c_move_vehicle::ClientboundMoveVehicle,
-    s_player_command::Action,
-};
 
 use crate::{
     drift::{DRIFT, Drift},
     entities::{EntitySync, java_feet, java_yaw},
-    java::io::Outgoing,
+    java::{
+        control_in::{Control, Keys},
+        io::Outgoing,
+    },
 };
 
 /// A `MoveVehicle` this recent means the client is driving the vehicle (it sends one every tick).
@@ -52,18 +55,20 @@ pub struct RideSync {
 
 impl RideSync {
     /// Whether `packet` asks to leave the vehicle (shift pressed while seated). Also notes `MoveVehicle`.
-    pub fn inbound(&mut self, packet: &ServerboundGamePacket, bot: &Bot) -> bool {
+    pub fn inbound(&mut self, packet: &Control, bot: &Bot) -> bool {
         match packet {
-            ServerboundGamePacket::MoveVehicle(p) => {
-                self.client = Some((Instant::now(), p.pos));
-                self.pace.client(p.pos);
+            Control::Vehicle(p) => {
+                let pos = Vec3 { x: p.pose.x, y: p.pose.y, z: p.pose.z };
+                self.client = Some((Instant::now(), pos));
+                self.pace.client(pos);
             }
-            ServerboundGamePacket::PlayerCommand(p) if p.action == Action::StartRidingJump && bot.vehicle().is_some() => {
-                self.dash.started(p.data);
+            Control::Command(p) if p.action.0 == COMMAND_START_RIDING_JUMP && bot.vehicle().is_some() => {
+                self.dash.started(p.data.0 as u32);
             }
-            ServerboundGamePacket::PlayerInput(p) => {
-                let pressed = p.shift && !self.shift;
-                self.shift = p.shift;
+            Control::Input(p) => {
+                let shift = Keys::new(p).shift();
+                let pressed = shift && !self.shift;
+                self.shift = shift;
                 return pressed && bot.vehicle().is_some();
             }
             _ => {}
@@ -127,7 +132,7 @@ impl RideSync {
         self.client.is_some_and(|(at, _)| at.elapsed() < DRIVING)
     }
 
-    fn compare(&mut self, bot: &Bot, runtime_id: u64) -> Option<ClientboundGamePacket> {
+    fn compare(&mut self, bot: &Bot, runtime_id: u64) -> Option<Outgoing> {
         let e = bot.state().entities.get(runtime_id)?;
         let simulated = java_vec(&java_feet(e));
         self.drift.simulated(simulated);
@@ -142,7 +147,9 @@ impl RideSync {
         tracing::debug!(?client, ?simulated, "correcting the vehicle");
         self.client = None;
         self.pace.restart();
-        Some(ClientboundGamePacket::MoveVehicle(ClientboundMoveVehicle { pos: simulated, look_direction: LookDirection::new(java_yaw(e), e.pitch) }))
+        let look = LookDirection::new(java_yaw(e), e.pitch);
+        let pose = VehiclePose { x: simulated.x, y: simulated.y, z: simulated.z, y_rot: look.y_rot(), x_rot: look.x_rot() };
+        Some(Outgoing::acacia(id::MOVE_VEHICLE, &pose))
     }
 }
 

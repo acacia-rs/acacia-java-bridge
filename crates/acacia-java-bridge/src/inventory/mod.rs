@@ -31,7 +31,7 @@ use stacks::Stacks;
 use station::{Picks, Station};
 use window::WindowSync;
 
-use crate::{items::Stack, java::{io::Outgoing, play_in::PlayIn}, text};
+use crate::{items::Stack, java::{io::Outgoing, play_in::PlayIn}};
 
 pub enum Inbound {
     /// Not an inventory packet.
@@ -245,7 +245,7 @@ impl InventorySync {
         self.last_java_id = self.last_java_id % 100 + 1;
         let title = match &container.title {
             Some(custom) if layout == Layout::Station(Station::Trade) => merchant::title(custom),
-            Some(custom) => text::legacy(custom),
+            Some(custom) => Component::from_legacy(custom),
             None => Component::translate(title, Vec::new()),
         };
         let mut title_nbt = Vec::new();

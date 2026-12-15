@@ -65,7 +65,6 @@ fn frames(out: impl IntoIterator<Item = Outgoing>) -> Vec<Vec<u8>> {
     out.into_iter()
         .map(|o| match o {
             Outgoing::Frame(frame) => frame,
-            Outgoing::Packet(_) => panic!("not a frame"),
         })
         .collect()
 }
@@ -212,14 +211,15 @@ fn a_plain_name_is_the_same_component_in_a_shorter_form() {
     assert_eq!(read(&new), DataValue::OptionalComponent(Some(Component::from("Rex"))));
 }
 
+/// A name with a NUL or an emoji is one packet like any other, written in modified UTF-8. azalea collapsed nothing
+/// (`{text: ..}`); vanilla writes a string tag, which the bytes below are (id, entity, index, serializer, present, tag).
 #[test]
-fn a_name_that_needs_modified_utf8_goes_out_through_azalea() {
+fn a_name_that_needs_modified_utf8_is_one_packet() {
     let id = MinecraftEntityId(5);
-    let item = |name: &str| DataItem::new(2, DataValue::OptionalComponent(Some(Component::from(name))));
-    assert!(packets::data(id, vec![item("plain")]).iter().all(|o| matches!(o, Outgoing::Frame(_))));
-    for name in ["emoji \u{1F600}", "nul\0"] {
-        let out = packets::data(id, vec![item(name), DataItem::new(0, DataValue::Byte(1))]);
-        assert!(matches!(&out[..], [Outgoing::Frame(_), Outgoing::Packet(ClientboundGamePacket::SetEntityData(_))]), "{name:?}");
+    let want = |tag: &[u8]| [&[101u8, 5, 2, 6, 1, 8][..], tag, &[255]].concat();
+    for (name, tag) in [("plain", &[0u8, 5, b'p', b'l', b'a', b'i', b'n'][..]), ("n\0", &[0, 3, b'n', 0xC0, 0x80]), ("\u{1F600}", &[0, 6, 0xED, 0xA0, 0xBD, 0xED, 0xB8, 0x80])] {
+        let item = DataItem::new(2, DataValue::OptionalComponent(Some(Component::from(name))));
+        assert_eq!(frames(packets::data(id, vec![item])), [want(tag)], "{name:?}");
     }
 }
 

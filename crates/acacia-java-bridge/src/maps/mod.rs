@@ -21,7 +21,7 @@ use acacia_bot::{
 use acacia_java_proto::Wire;
 use azalea_buf::AzBufVar;
 
-use crate::{chat, java::io::Outgoing, text};
+use crate::{chat, java::io::Outgoing};
 
 pub use self::details::{Details, PACKET as DETAIL_PACKET};
 use self::details::Detail;
@@ -115,7 +115,7 @@ fn item_data_frame(bedrock_id: i64, image: &MapImage, detail: &Detail) -> io::Re
     let colours = palette::quantize(&image.rgba);
     (colours.len() as u32).azalea_write_var(&mut buf)?;
     buf.extend(colours);
-    Ok(text::patch(buf))
+    Ok(buf)
 }
 
 /// Bedrock's decoration types → Java's `map_decoration_type` registry ids (reports/registries.json); the `…2` set of

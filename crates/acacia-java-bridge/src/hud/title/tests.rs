@@ -16,7 +16,7 @@ fn packet(kind: SetTitleType, times: (i32, i32, i32)) -> SetTitle {
 }
 
 fn name(out: Outgoing) -> &'static str {
-    let Outgoing::Frame(frame) = out else { panic!("not a frame") };
+    let Outgoing::Frame(frame) = out;
     match i32::from(frame[0]) {
         id::SET_TITLE_TEXT => "title",
         id::SET_TITLES_ANIMATION => "durations",

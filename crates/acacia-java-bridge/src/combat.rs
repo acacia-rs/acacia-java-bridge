@@ -12,19 +12,18 @@ use acacia_bot::{
 };
 use acacia_java_proto::{
     VarInt,
-    actions::Hand,
+    actions::{Action as PlayerAction, Hand},
     server::play::entities::{
         data::{DataItem, DataValue},
         status::{Animate as WireAnimate, EntityEvent, HurtAnimation},
     },
 };
 use azalea_core::entity_id::MinecraftEntityId;
-use azalea_protocol::packets::game::{ServerboundGamePacket, s_player_action::Action as PlayerAction};
 use std::collections::HashMap;
 
 use crate::{
     entities::{EntitySync, PLAYER_ID, packets},
-    java::{entity_in::EntityIn, io::Outgoing},
+    java::{control_in::Control, entity_in::EntityIn, io::Outgoing},
 };
 
 /// `ClientboundAnimatePacket` actions (javap constants); swings are `ClientboundSwingAnimationPacket` now.
@@ -61,9 +60,9 @@ pub struct CombatSync {
 
 impl CombatSync {
     /// Whether `packet` was a combat packet, acted on.
-    pub fn inbound(&mut self, packet: &ServerboundGamePacket, bot: &mut Bot) -> bool {
+    pub fn inbound(&mut self, packet: &Control, bot: &mut Bot) -> bool {
         match packet {
-            ServerboundGamePacket::PlayerAction(p) if p.action == PlayerAction::ReleaseUseItem => bot.release_item(),
+            Control::Action(p) if p.action == PlayerAction::ReleaseUseItem => bot.release_item(),
             _ => return false,
         }
         true

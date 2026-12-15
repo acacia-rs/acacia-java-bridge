@@ -4,18 +4,15 @@ use acacia_java_proto::{
     server::config::{CustomPayload, clientbound, serverbound},
 };
 use anyhow::{Context, bail};
-use azalea_protocol::{
-    connect::Connection,
-    packets::game::{ClientboundGamePacket, ServerboundGamePacket},
-};
 
 use super::{
-    framed::{VERSION_NAME, decode},
+    framed::{Framed, VERSION_NAME, decode},
     login::ConfigConn,
     recorded,
 };
 
-pub type GameConn = Connection<ServerboundGamePacket, ClientboundGamePacket>;
+/// The play connection: the configuration one, handed on.
+pub type GameConn = Framed;
 
 /// The brand the mod's client-side tweaks (`BridgeClient.connectedToBridge`) key on; sent after the recorded
 /// frames, whose own brand the client would otherwise keep.
@@ -55,14 +52,13 @@ pub async fn configure(mut conn: ConfigConn) -> anyhow::Result<GameConn> {
 
 #[cfg(test)]
 mod tests {
-    use azalea_protocol::packets::config::{
+    use azalea_protocol::{connect::Connection, packets::config::{
         ClientboundConfigPacket, ServerboundConfigPacket, s_finish_configuration::ServerboundFinishConfiguration,
         s_select_known_packs::{KnownPack as AzKnownPack, ServerboundSelectKnownPacks},
-    };
+    }};
     use tokio::net::{TcpListener, TcpStream};
 
     use super::*;
-    use crate::java::framed::Framed;
 
     /// Drives `configure` with an azalea client: the known-packs round trip, every recorded frame decoding, the
     /// brand, and the acknowledgement handing the socket on.

@@ -6,28 +6,26 @@ use acacia_bot::{
     proto::{Packet, RawPacket, packets::ClientboundCloseForm},
     forms::{Button, Element, Form, FormKind, FormReply, FormValue},
 };
-use azalea_buf::UnsizedByteArray;
-use azalea_protocol::packets::game::{
-    ClientboundGamePacket, c_custom_payload::ClientboundCustomPayload, s_custom_payload::ServerboundCustomPayload,
-};
-use azalea_registry::identifier::Identifier;
+use acacia_java_proto::{ids::play::clientbound as id, server::config::CustomPayload};
 use serde_json::{Value, json};
+
+use crate::java::io::Outgoing;
 
 pub const CHANNEL: &str = "acacia_bridge:form";
 
 /// The form to show.
-pub fn open(form: &Form) -> ClientboundGamePacket {
+pub fn open(form: &Form) -> Outgoing {
     payload(&encode(form))
 }
 
 /// Tells the screen to go when the server withdraws its forms; nothing for other packets.
-pub fn closed_by(packet: &RawPacket) -> Option<ClientboundGamePacket> {
+pub fn closed_by(packet: &RawPacket) -> Option<Outgoing> {
     (packet.id == ClientboundCloseForm::ID).then(|| payload(&json!({ "op": "close" })))
 }
 
 /// Answers the form the mod's screen reports; false for any other packet.
-pub fn inbound(packet: &ServerboundCustomPayload, bot: &mut Bot) -> bool {
-    if packet.identifier != Identifier::new(CHANNEL) {
+pub fn inbound(packet: &CustomPayload, bot: &mut Bot) -> bool {
+    if packet.channel != CHANNEL {
         return false;
     }
     let answer = serde_json::from_slice::<Value>(&packet.data).ok().and_then(|v| {
@@ -49,16 +47,13 @@ pub fn inbound(packet: &ServerboundCustomPayload, bot: &mut Bot) -> bool {
 /// `ClientboundCustomPayloadPacket`'s `DiscardedPayload.codec(id, 1048576)`: a longer body fails the client's decode.
 const MAX_BODY: usize = 1 << 20;
 
-fn payload(value: &Value) -> ClientboundGamePacket {
+fn payload(value: &Value) -> Outgoing {
     let mut body = value.to_string();
     if body.len() > MAX_BODY {
         tracing::warn!(bytes = body.len(), "form too large for a plugin message, closing instead");
         body = json!({ "op": "close" }).to_string();
     }
-    ClientboundGamePacket::CustomPayload(ClientboundCustomPayload {
-        identifier: Identifier::new(CHANNEL),
-        data: UnsizedByteArray(body.into_bytes()),
-    })
+    Outgoing::acacia(id::CUSTOM_PAYLOAD, &CustomPayload { channel: CHANNEL.into(), data: body.into_bytes() })
 }
 
 fn encode(form: &Form) -> Value {
@@ -166,11 +161,27 @@ mod tests {
     const CUSTOM: &str = r#"{"type":"custom_form","title":"Pay","content":[{"type":"label","text":"hi"},{"type":"input","text":"Player","placeholder":"name","default":""},{"type":"toggle","text":"Anon","default":true},{"type":"slider","text":"Amount","min":1,"max":100,"step":1,"default":5},{"type":"dropdown","text":"Cur","options":["a","b"],"default":1}]}"#;
     const ACTION: &str = r#"{"type":"form","title":"Shop","content":"Pick","buttons":[{"text":"Blocks"},{"text":"Tools"}]}"#;
 
-    fn body_of(packet: ClientboundGamePacket) -> Vec<u8> {
-        let ClientboundGamePacket::CustomPayload(p) = packet else { panic!("not a payload") };
-        let mut bytes = Vec::new();
-        azalea_buf::AzBuf::azalea_write(&p, &mut bytes).unwrap();
-        bytes
+    /// The frame's body, after checking its id is `custom_payload`'s.
+    fn body_of(packet: Outgoing) -> Vec<u8> {
+        let Outgoing::Frame(frame) = packet;
+        assert_eq!(frame[0] as i32, id::CUSTOM_PAYLOAD);
+        frame[1..].to_vec()
+    }
+
+    /// What azalea wrote on master: the packet id, then the identifier and the raw body.
+    #[test]
+    fn the_frame_is_what_azalea_wrote() {
+        use azalea_buf::{AzBufVar, UnsizedByteArray};
+        use azalea_protocol::packets::{ProtocolPacket, game::{ClientboundGamePacket, c_custom_payload::ClientboundCustomPayload}};
+        let old = ClientboundGamePacket::CustomPayload(ClientboundCustomPayload {
+            identifier: azalea_registry::identifier::Identifier::new(CHANNEL),
+            data: UnsizedByteArray(br#"{"op":"close"}"#.to_vec()),
+        });
+        let mut want = Vec::new();
+        old.id().azalea_write_var(&mut want).unwrap();
+        old.write(&mut want).unwrap();
+        let Outgoing::Frame(got) = payload(&json!({ "op": "close" }));
+        assert_eq!(got, want);
     }
 
     /// `CustomPacketPayload.codec`: the identifier string, then the body to the end of the frame.

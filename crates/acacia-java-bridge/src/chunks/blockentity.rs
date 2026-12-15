@@ -4,8 +4,8 @@
 //! Skull kinds are block swaps too (`skull.rs`).
 
 use acacia_anvil::{column::JavaColumn, mapping};
+use acacia_java_proto::tag::Tag;
 use acacia_nbt::Value;
-use azalea_protocol::simdnbt::owned::{NbtCompound, NbtList};
 use azalea_registry::builtin::BlockEntityKind;
 
 use super::banner;
@@ -14,7 +14,7 @@ use super::banner;
 pub struct JavaBlockEntity {
     pub pos: [i32; 3],
     pub kind: BlockEntityKind,
-    pub tag: NbtCompound,
+    pub tag: Tag,
 }
 
 /// Bedrock ids whose data the Java renderer needs.
@@ -72,15 +72,20 @@ fn sign_kind(block: &str) -> Option<BlockEntityKind> {
     }
 }
 
-fn sign(be: &Value) -> NbtCompound {
-    let mut tag = NbtCompound::new();
-    tag.insert("front_text", sign_side(be.get("FrontText")));
-    tag.insert("back_text", sign_side(be.get("BackText")));
-    tag.insert("is_waxed", flag(be.get("IsWaxed")));
-    tag
+fn sign(be: &Value) -> Tag {
+    compound([
+        ("front_text", sign_side(be.get("FrontText"))),
+        ("back_text", sign_side(be.get("BackText"))),
+        ("is_waxed", flag(be.get("IsWaxed"))),
+    ])
 }
 
-fn sign_side(side: Option<&Value>) -> NbtCompound {
+/// A compound of the entries, in order.
+pub(super) fn compound<const N: usize>(entries: [(&str, Tag); N]) -> Tag {
+    Tag::Compound(entries.into_iter().map(|(key, value)| (key.to_owned(), value)).collect())
+}
+
+fn sign_side(side: Option<&Value>) -> Tag {
     let text = match side.and_then(|s| s.get("Text")) {
         Some(Value::String(t)) => t.to_string(),
         _ => String::new(),
@@ -91,15 +96,15 @@ fn sign_side(side: Option<&Value>) -> NbtCompound {
         Some(Value::Int(c)) => *c as u32 & 0xFFFFFF,
         _ => 0,
     };
-    let mut out = NbtCompound::new();
-    out.insert("messages", NbtList::from(lines));
-    out.insert("color", nearest_dye(rgb));
-    out.insert("has_glowing_text", flag(side.and_then(|s| s.get("IgnoreLighting"))));
-    out
+    compound([
+        ("messages", Tag::List(lines.into_iter().map(Tag::String).collect())),
+        ("color", Tag::String(nearest_dye(rgb).to_owned())),
+        ("has_glowing_text", flag(side.and_then(|s| s.get("IgnoreLighting")))),
+    ])
 }
 
-fn flag(v: Option<&Value>) -> i8 {
-    matches!(v, Some(Value::Byte(b)) if *b != 0) as i8
+fn flag(v: Option<&Value>) -> Tag {
+    Tag::Byte(matches!(v, Some(Value::Byte(b)) if *b != 0) as i8)
 }
 
 fn nearest_dye(rgb: u32) -> &'static str {
@@ -129,9 +134,8 @@ mod tests {
     #[test]
     fn short_text_pads_to_four_lines() {
         let side = Value::Compound(vec![("Text".into(), Value::String("hi\nthere".into()))]);
-        let tag = sign_side(Some(&side));
-        let Some(messages) = tag.list("messages").and_then(|l| l.strings()) else { panic!("no messages") };
+        let Some(Tag::List(messages)) = sign_side(Some(&side)).get("messages").cloned() else { panic!("no messages") };
         assert_eq!(messages.len(), 4);
-        assert_eq!(messages[1].to_string(), "there");
+        assert_eq!(messages[1], Tag::String("there".into()));
     }
 }

@@ -85,7 +85,7 @@ mod tests {
     use super::*;
 
     fn decoded(out: Outgoing) -> UpdateAttributes {
-        let Outgoing::Frame(frame) = out else { panic!("not a frame") };
+        let Outgoing::Frame(frame) = out;
         let mut body = &frame[..];
         read_varint(&mut body).unwrap();
         UpdateAttributes::read(&mut body).unwrap()
@@ -114,7 +114,7 @@ mod tests {
     /// of modifiers (identifier, double amount, operation VarInt).
     #[test]
     fn layout_is_vanillas() {
-        let Outgoing::Frame(frame) = snapshot_packet(Snapshot { max_health: 40.0, speed: 0.1, sprinting: true }) else { panic!("not a frame") };
+        let Outgoing::Frame(frame) = snapshot_packet(Snapshot { max_health: 40.0, speed: 0.1, sprinting: true });
         let body = &frame[3..];
         assert_eq!(&frame[..3], [0x86, 0x01, 1], "update_attributes, the player");
         assert_eq!(body[0], 2, "two snapshots");

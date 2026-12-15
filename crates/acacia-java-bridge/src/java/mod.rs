@@ -2,6 +2,7 @@
 
 pub mod auth;
 mod config;
+pub mod control_in;
 mod dimension;
 pub mod entity_in;
 mod framed;
@@ -19,12 +20,13 @@ mod ported_play_tests;
 #[cfg(test)]
 mod ported_player_tests;
 #[cfg(test)]
+mod ported_session_tests;
+#[cfg(test)]
 mod ported_tests;
 #[cfg(test)]
 mod ported_tests_hand;
 pub mod recorded;
 mod restart;
-mod serverbound;
 
 use acacia_bot::Bot;
 use anyhow::Context;
