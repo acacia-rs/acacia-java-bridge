@@ -9,7 +9,7 @@ use acacia_java_proto::{
     text::Component,
 };
 
-use super::{Stack, books, durability, potions, stew, trims};
+use super::{Stack, books, durability, extras, potions, stew, trims};
 use crate::{chunks::banner, java::recorded::Registries, maps, registry::ItemKind};
 
 /// Java enchantment names by Bedrock enchantment id (0-40).
@@ -49,7 +49,7 @@ pub fn apply(kind: ItemKind, count: i32, bedrock: &BedrockStack) -> Stack {
         c.set(&Lore(bedrock.lore.iter().take(MAX_LORE_LINES).map(|l| Component::from_legacy(l)).collect()));
     }
     c.damage = damage(kind, bedrock.damage());
-    if let Some([r, g, b]) = bedrock.custom_color() {
+    if let Some([r, g, b]) = bedrock.custom_color().filter(|_| kind.name() != "minecraft:firework_star") {
         c.set(&DyedColor(i32::from_be_bytes([0, r, g, b])));
     }
     c.map_id = bedrock.map_id().filter(|_| kind.name() == "minecraft:filled_map").map(|id| maps::java_id(id));
@@ -69,6 +69,7 @@ pub fn apply(kind: ItemKind, count: i32, bedrock: &BedrockStack) -> Stack {
     if let Some(trim) = trims::component(bedrock) {
         c.set(&trim);
     }
+    extras::apply(kind.name(), bedrock, c);
     let layers = banner_layers(bedrock);
     if !layers.is_empty() {
         c.set(&BannerPatterns(layers));

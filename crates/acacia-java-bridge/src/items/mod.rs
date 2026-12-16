@@ -9,11 +9,14 @@ use crate::registry::ItemKind;
 mod books;
 pub mod components;
 mod durability;
+mod extras;
 pub mod potions;
 mod stew;
 pub mod trims;
 #[cfg(test)]
 mod wire_tests;
+
+pub use extras::unread_keys;
 
 /// A non-empty Java stack; a slot is `Option<Stack>`, `None` being empty.
 pub type Stack = ItemStack;

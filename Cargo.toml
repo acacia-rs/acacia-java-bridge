@@ -13,12 +13,12 @@ edition = "2024"
 license = "MIT"
 
 [workspace.dependencies]
-acacia-anvil = { git = "https://github.com/acacia-rs/acacia", rev = "80de064ef7f3a84c341b887e77c6feb5cf17ccf6" }
-acacia-bot = { git = "https://github.com/acacia-rs/acacia", rev = "80de064ef7f3a84c341b887e77c6feb5cf17ccf6" }
-acacia-java-client = { git = "https://github.com/acacia-rs/acacia", rev = "80de064ef7f3a84c341b887e77c6feb5cf17ccf6" }
-acacia-java-proto = { git = "https://github.com/acacia-rs/acacia", rev = "80de064ef7f3a84c341b887e77c6feb5cf17ccf6", features = ["zlib"] }
-acacia-nbt = { git = "https://github.com/acacia-rs/acacia", rev = "80de064ef7f3a84c341b887e77c6feb5cf17ccf6" }
-acacia-world = { git = "https://github.com/acacia-rs/acacia", rev = "80de064ef7f3a84c341b887e77c6feb5cf17ccf6" }
+acacia-anvil = { git = "https://github.com/acacia-rs/acacia", rev = "7c80b1448615721f5683ab25ba16d743de14bd57" }
+acacia-bot = { git = "https://github.com/acacia-rs/acacia", rev = "7c80b1448615721f5683ab25ba16d743de14bd57" }
+acacia-java-client = { git = "https://github.com/acacia-rs/acacia", rev = "7c80b1448615721f5683ab25ba16d743de14bd57" }
+acacia-java-proto = { git = "https://github.com/acacia-rs/acacia", rev = "7c80b1448615721f5683ab25ba16d743de14bd57", features = ["zlib"] }
+acacia-nbt = { git = "https://github.com/acacia-rs/acacia", rev = "7c80b1448615721f5683ab25ba16d743de14bd57" }
+acacia-world = { git = "https://github.com/acacia-rs/acacia", rev = "7c80b1448615721f5683ab25ba16d743de14bd57" }
 anyhow = "1"
 serde_json = "1"
 indexmap = "2"
