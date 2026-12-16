@@ -29,7 +29,7 @@ use scripts::{Script, Step, script};
 use steps::put;
 
 enum Event {
-    Packet(Option<Result<acacia_java_client::Packet, acacia_java_client::Error>>),
+    Packet(Option<Result<acacia_java_client::Received, acacia_java_client::Error>>),
     Echo,
     Step,
 }
@@ -59,8 +59,10 @@ async fn main() -> anyhow::Result<()> {
         };
         match event {
             Event::Packet(packet) => {
-                let packet = packet.context("the connection closed")??;
-                probe.handle(&link, packet.id, &packet.body)?;
+                match packet.context("the connection closed")?? {
+                    acacia_java_client::Received::Play(packet) => probe.handle(&link, packet.id, &packet.body)?,
+                    acacia_java_client::Received::Configuration(id, _) => println!("reconfiguration frame #{id}"),
+                }
             }
             Event::Echo => {
                 if let Some(body) = probe.ride.body() {

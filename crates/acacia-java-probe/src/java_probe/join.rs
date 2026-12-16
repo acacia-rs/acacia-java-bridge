@@ -23,5 +23,5 @@ pub async fn join(addr: &SocketAddr) -> anyhow::Result<Link> {
     }
     conn.send(to::FINISH_CONFIGURATION, &Empty {}).await?;
     println!("config: {config:?}");
-    Ok(Link::spawn(conn))
+    Ok(Link::spawn(conn, Default::default()))
 }
