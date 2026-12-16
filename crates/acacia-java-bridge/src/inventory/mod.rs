@@ -5,6 +5,7 @@ mod beacon;
 mod book;
 mod brewing;
 mod clicks;
+mod held_data;
 mod layout;
 mod merchant;
 mod recipes;
@@ -24,6 +25,7 @@ use acacia_java_proto::{
     text::Component,
 };
 pub use clicks::{Move, run};
+pub use held_data::TRACKING_PACKET;
 use layout::Layout;
 use merchant::TradeBook;
 use stacks::Stacks;
@@ -88,6 +90,7 @@ impl InventorySync {
 
     pub fn observe(&mut self, packet: &RawPacket) {
         self.trade.observe(packet);
+        self.stacks.observe(packet);
     }
 
     /// The client's `SetCarriedItem`.

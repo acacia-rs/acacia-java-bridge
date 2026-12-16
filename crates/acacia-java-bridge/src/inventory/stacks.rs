@@ -1,8 +1,13 @@
 use std::collections::{HashMap, HashSet};
 
-use acacia_bot::{Bot, proto::nbt::Nbt, state::ItemStack as BedrockStack};
+use acacia_bot::{Bot, proto::RawPacket, proto::nbt::Nbt, state::ItemStack as BedrockStack};
+use acacia_java_proto::item::typed::BundleContents;
 
+use super::held_data::{self, Lodestones};
 use crate::items::{self, Stack};
+
+/// A bundle can hold bundles; past this their contents are left out.
+const MAX_NESTING: u8 = 4;
 
 /// Bedrock stacks → Java stacks.
 #[derive(Default)]
@@ -10,6 +15,7 @@ pub struct Stacks {
     unmapped: HashSet<String>,
     /// NBT the server's stacks have but acacia's predicted ones lack (a trade's enchanted book), by server stack id.
     tags: HashMap<i32, Nbt>,
+    lodestones: Lodestones,
 }
 
 impl Stacks {
@@ -21,7 +27,15 @@ impl Stacks {
         self.tags.insert(stack_id, nbt);
     }
 
+    pub fn observe(&mut self, packet: &RawPacket) {
+        self.lodestones.observe(packet);
+    }
+
     pub fn java(&mut self, bot: &Bot, stack: &BedrockStack) -> Option<Stack> {
+        self.nested(bot, stack, 0)
+    }
+
+    fn nested(&mut self, bot: &Bot, stack: &BedrockStack, depth: u8) -> Option<Stack> {
         if stack.is_empty() {
             return None;
         }
@@ -41,7 +55,19 @@ impl Stacks {
                         tracing::warn!(name, key, "item data not sent to the Java client");
                     }
                 }
-                Some(items::components::apply(kind, stack.count.into(), stack))
+                let mut java = items::components::apply(kind, stack.count.into(), stack);
+                if name == "minecraft:lodestone_compass"
+                    && let Some(tracker) = self.lodestones.tracker(bot, stack)
+                {
+                    java.components.set(&tracker);
+                }
+                if name.ends_with("bundle") && depth < MAX_NESTING {
+                    let inside: Vec<_> = held_data::bundled(bot, stack).filter_map(|s| self.nested(bot, s, depth + 1)).collect();
+                    if !inside.is_empty() {
+                        java.components.set(&BundleContents(inside));
+                    }
+                }
+                Some(java)
             }
             None => {
                 if self.unmapped.insert(name.to_owned()) {

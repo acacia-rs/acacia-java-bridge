@@ -47,9 +47,28 @@ pub(crate) const PATTERNS: [(&str, &str); 38] = [
     ("flw", "flow"),
 ];
 
-/// The `Patterns` list of a banner's NBT (block entity or item) as (Java pattern name, Java dye id) pairs; Bedrock's
-/// dye numbering runs black to white, Java's white to black.
+/// The layers of an ominous banner (Java `Raid.getOminousBannerTemplate`), which Bedrock stores only as `Type` 1.
+const OMINOUS: [(&str, usize); 8] = [
+    ("rhombus", 9),
+    ("stripe_bottom", 8),
+    ("stripe_center", 7),
+    ("border", 8),
+    ("stripe_middle", 15),
+    ("half_horizontal", 8),
+    ("circle", 8),
+    ("border", 15),
+];
+
+pub(crate) fn is_ominous(nbt: &Value) -> bool {
+    matches!(nbt.get("Type"), Some(Value::Int(1)))
+}
+
+/// The layers of a banner's NBT (block entity or item) as (Java pattern name, Java dye id) pairs; Bedrock's dye
+/// numbering runs black to white, Java's white to black.
 pub(crate) fn layers(nbt: &Value) -> Vec<(&'static str, usize)> {
+    if is_ominous(nbt) {
+        return OMINOUS.to_vec();
+    }
     let Some(Value::List(list)) = nbt.get("Patterns") else { return Vec::new() };
     list.items
         .iter()

@@ -9,7 +9,7 @@ use acacia_java_proto::{
     text::Component,
 };
 
-use super::{Stack, books, durability, extras, potions, stew, trims};
+use super::{Stack, books, durability, extras, nested, potions, stew, trims, variants};
 use crate::{chunks::banner, java::recorded::Registries, maps, registry::ItemKind};
 
 /// Java enchantment names by Bedrock enchantment id (0-40).
@@ -70,6 +70,8 @@ pub fn apply(kind: ItemKind, count: i32, bedrock: &BedrockStack) -> Stack {
         c.set(&trim);
     }
     extras::apply(kind.name(), bedrock, c);
+    nested::apply(kind.name(), bedrock, c);
+    variants::apply(kind.name(), bedrock, c);
     let layers = banner_layers(bedrock);
     if !layers.is_empty() {
         c.set(&BannerPatterns(layers));

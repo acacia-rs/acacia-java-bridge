@@ -70,6 +70,7 @@ const RENAMED: &[(&str, &str)] = &[
     ("fireworks_rocket", "firework_rocket"),
     ("fishing_hook", "fishing_bobber"),
     ("thrown_trident", "trident"),
+    ("tropicalfish", "tropical_fish"),
     ("villager_v2", "villager"),
     ("wind_charge_projectile", "wind_charge"),
     ("wither_skull_dangerous", "wither_skull"),

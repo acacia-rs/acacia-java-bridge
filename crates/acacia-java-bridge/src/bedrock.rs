@@ -34,6 +34,7 @@ pub async fn connect(server: &str, login: &Login) -> anyhow::Result<Bot> {
             .with(SetEntityMotion::ID)
             .with(Animate::ID)
             .with(UpdateTrade::ID)
+            .with(crate::inventory::TRACKING_PACKET)
             .with(ClientboundCloseForm::ID)
             .union(&crate::hud::TITLE_PACKETS.into_iter().fold(PacketFilter::none(), PacketFilter::with))
             .with(crate::entities::PICKUP_PACKET)
