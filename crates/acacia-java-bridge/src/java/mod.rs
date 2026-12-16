@@ -5,6 +5,8 @@ mod config;
 pub mod control_in;
 mod dimension;
 pub mod entity_in;
+#[cfg(test)]
+mod frame_samples;
 mod framed;
 pub mod io;
 mod level;
@@ -17,6 +19,7 @@ pub mod ported;
 mod ported_tests_hand;
 pub mod recorded;
 mod restart;
+pub mod tap;
 
 use acacia_bot::Bot;
 use anyhow::Context;

@@ -73,6 +73,7 @@ pub fn split(conn: GameConn) -> (Inbox, Outbox, JoinHandle<anyhow::Result<()>>) 
     let (outbox, mut queue) = mpsc::unbounded_channel();
     let writing = tokio::spawn(async move {
         while let Some(Outgoing::Frame(frame)) = queue.recv().await {
+            super::tap::record(&frame);
             writer.write_packet(&frame).await?;
         }
         Ok(())

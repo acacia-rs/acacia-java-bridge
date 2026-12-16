@@ -113,6 +113,8 @@ fn item_data_frame(bedrock_id: i64, image: &MapImage, detail: &Detail) -> Vec<u8
     let colours = palette::quantize(&image.rgba);
     write_varint(colours.len() as i32, &mut buf);
     buf.extend(colours);
+    #[cfg(test)]
+    crate::java::tap::record(&buf);
     buf
 }
 
