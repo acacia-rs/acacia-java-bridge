@@ -35,7 +35,14 @@ impl Stacks {
         };
         let name = bot.state().items.name(stack.network_id).unwrap_or("?");
         match items::java(name, stack.metadata) {
-            Some(kind) => Some(items::components::apply(kind, stack.count.into(), stack)),
+            Some(kind) => {
+                for key in items::unread_keys(stack) {
+                    if self.unmapped.insert(format!("{name}/{key}")) {
+                        tracing::warn!(name, key, "item data not sent to the Java client");
+                    }
+                }
+                Some(items::components::apply(kind, stack.count.into(), stack))
+            }
             None => {
                 if self.unmapped.insert(name.to_owned()) {
                     tracing::debug!(name, "no Java item");

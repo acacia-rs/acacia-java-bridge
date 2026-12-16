@@ -1,5 +1,5 @@
 # Sourced by qa-shots.sh (uses its run, img, gt, verdict, OUT, R, client_clean, open_block from qa-stations.sh): item
-# components and screens on the real client. Checks: tradebook anvilcreative book trim arrows beaconagain (by name only).
+# components and screens on the real client. Checks: tradebook anvilcreative book trim arrows horns stew beaconagain (by name only).
 # Pixel = 213 + 2x, 120 + 2y at GUI scale 2; inventory screen hotbar slot n is at (495 + 36n, 494), main row r at y 378 + 36r.
 
 # Trading: the enchanted-book offer is clicked, the result taken onto the cursor, put into a hotbar slot, and the
@@ -59,6 +59,16 @@ check_arrows() {
   run arrows AFTER_JOIN=1 BDS_GREP="Gave|ERROR" KEYS="$k"
   verdict arrows.hover "$(gt "$(img diff "$OUT/arrows-1-inventory.png" "$OUT/arrows-2-hover.png" 213,120,1067,600)" 0.003; echo $?)" "tooltip: read $OUT/arrows-2-hover.png"
   verdict arrows.log "$(client_clean arrows; echo $?)" "$OUT/arrows.client.log"
+}
+
+# Goat horn (aux 7, dream) and ominous bottle (aux 4) in hotbar 1 and 2: the tooltip names the instrument and the omen level.
+check_horns() {
+  local k="cmd=give+Bridge+goat_horn+1+7 cmd=give+Bridge+ominous_bottle+1+4 wait=1 e=0.1 wait=1.5 shot=$OUT/horns-1-inventory.png"
+  k+=" move=531,494 wait=1 shot=$OUT/horns-2-horn.png move=567,494 wait=1 shot=$OUT/horns-3-bottle.png Escape=0.1 wait=1"
+  run horns AFTER_JOIN=1 BDS_GREP="Gave|ERROR" KEYS="$k"
+  verdict horns.horn "$(gt "$(img diff "$OUT/horns-1-inventory.png" "$OUT/horns-2-horn.png" 213,120,1067,600)" 0.003; echo $?)" "tooltip names Dream: read $OUT/horns-2-horn.png"
+  verdict horns.bottle "$(gt "$(img diff "$OUT/horns-1-inventory.png" "$OUT/horns-3-bottle.png" 213,120,1067,600)" 0.003; echo $?)" "tooltip: read $OUT/horns-3-bottle.png"
+  verdict horns.log "$(client_clean horns; echo $?)" "$OUT/horns.client.log"
 }
 
 # Suspicious stew: aux 0 (night vision) and 3 (blindness) in hotbar 1 and 2 (slot 0 holds the scene's dirt); the survival
