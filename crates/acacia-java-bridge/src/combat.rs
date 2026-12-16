@@ -98,7 +98,8 @@ impl CombatSync {
             tracing::debug!(id = id.0, attack, "click on an entity the client was never sent");
             return;
         };
-        tracing::debug!(id = id.0, runtime_id, attack, "click from the client");
+        let kind = bot.state().entities.get(runtime_id).map(|e| e.kind.as_str()).unwrap_or_default();
+        tracing::debug!(id = id.0, runtime_id, kind, attack, "click from the client");
         self.last_click = Some(Instant::now());
         self.last_target = Some(runtime_id);
         if let Err(e) = bot.click_entity_aimed(runtime_id, attack) {

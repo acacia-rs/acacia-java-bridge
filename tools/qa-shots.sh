@@ -122,21 +122,6 @@ check_containers() {
   verdict containers.log "$(client_clean containers; echo $?)" "$OUT/containers.client.log"
 }
 
-check_fight() {
-  local as=execute+as+Bridge+at+@s+run+summon
-  local k="cmd=kill+@e[type=cow] cmd=kill+@e[type=sheep] cmd=effect+Bridge+strength+120+5+true cmd=$as+sheep+~2+~+~3+0+0+minecraft:entity_spawned+Dolly cmd=$as+cow+~-2+~+~3+0+0+minecraft:entity_born"
-  k+=" wait=2 look=0,10 shot=$OUT/fight-1-mobs.png cmd=$as+cow+~+~+~1.5 wait=1 look=0,200 mouse1=0.1 wait=0.25 shot=$OUT/fight-2-hit.png"
-  k+=" wait=1.5 shot=$OUT/fight-3-drops.png cmd=execute+as+Bridge+at+@s+run+testfor+@e[type=cow,r=2] cmd=damage+Bridge+6 wait=1.5"
-  k+=" shot=$OUT/fight-4-hurt.png cmd=kill+Bridge wait=3 shot=$OUT/fight-5-dead.png click=640,404 wait=3 shot=$OUT/fight-6-respawned.png"
-  run fight AFTER_JOIN=1 BDS_GREP="No targets|Found|Bridge" KEYS="$k"
-  verdict fight.mobs "$(gt "$(img bright "$OUT/fight-1-mobs.png")" 0.9; echo $?)" "baby cow, named sheep: $OUT/fight-1-mobs.png"
-  verdict fight.kill "$(sed -n '/Gave Strength/,$p' "$OUT/fight.log" | grep -q 'No targets matched'; echo $?)" "$OUT/fight-2-hit.png $OUT/fight-3-drops.png"
-  verdict fight.hurt "$(gt "$(img diff "$OUT/fight-3-drops.png" "$OUT/fight-4-hurt.png" 440,520,830,545)" 0.01; echo $?)" "hearts drop: $OUT/fight-4-hurt.png"
-  verdict fight.death "$(gt "$(img diff "$OUT/fight-4-hurt.png" "$OUT/fight-5-dead.png")" 0.5; echo $?)" "death screen $OUT/fight-5-dead.png"
-  verdict fight.respawn "$(gt "$(img diff "$OUT/fight-5-dead.png" "$OUT/fight-6-respawned.png")" 0.3; echo $?)" "$OUT/fight-6-respawned.png"
-  verdict fight.log "$(client_clean fight; echo $?)" "$OUT/fight.client.log"
-}
-
 # Protocol audit (docs/PROTOCOL_AUDIT.md): particles whose options azalea encodes wrongly (the client disconnects on a
 # misread one), then teleports that make the bridge forget chunks with negative x.
 check_protocol() {
@@ -182,6 +167,7 @@ check_sounds() {
   verdict sounds.names "$([ -z "${out##OK*}" ]; echo $?)" "$(echo "$out" | head -n 3 | tr '\n' ' ')"
 }
 
+. "$R/tools/qa-fight.sh"
 . "$R/tools/qa-extra.sh"
 . "$R/tools/qa-stations.sh"
 . "$R/tools/qa-rides.sh"
