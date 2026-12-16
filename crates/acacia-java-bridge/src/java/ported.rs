@@ -146,7 +146,10 @@ impl<P: Clientbound> From<P> for Outgoing {
 
 impl Outgoing {
     pub fn acacia(id: i32, body: &impl Wire) -> Self {
-        Self::Frame(encode_packet(id, body))
+        let frame = encode_packet(id, body);
+        #[cfg(test)]
+        super::tap::record(&frame);
+        Self::Frame(frame)
     }
 
     pub fn chunk_batch_start() -> Self {

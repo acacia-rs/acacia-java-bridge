@@ -262,3 +262,21 @@ frames the client would misread.
   covered by the unit tests, not by a real client. `PlayerInfoUpdate` list order/hat and non-zero relative flags are
   never sent live, so they are unit-tested only. A fresh worktree's `mod/run/options.txt` needs
   `onboardAccessibility:false` or every shot shows the welcome screen.
+
+## Jar oracle (2026-12-16)
+
+The 26.3 client jar's own `GameProtocols` codecs, driven by `tools/jar-oracle.sh` (`tools/jar-oracle/FrameOracle.java`
+with the vanilla data-pack registries and bound item components), decode a frame, require no trailing bytes and
+re-encode it. `ACACIA_BRIDGE_FRAME_TAP=<file>` makes the bridge (live) and its unit tests append every outgoing frame.
+- Ids: all 213 play ids (both directions) in acacia-java-proto's `ids.rs` equal the jar's registration order,
+  including `level_chunk_with_light`, `light_update`, `forget_level_chunk`, `chunks_biomes`. Login, configuration and
+  status ids were not compared.
+- Layouts: about 6200 frames of 60 packet kinds (unit tests, `tools/smoke.sh` with a scene, and qa-shots `world forms
+  dim chat containers fight protocol ents sounds hud board brewing trade beacon status mapdeco paintings stands fxothers
+  ride ridecart elytra mapask`) decode with no error and no trailing bytes. Re-encodes differ only in compound or set
+  order, and the mod's own `acacia_bridge:form` payload (the jar has no codec for it). The seven kinds no scenario sends
+  (`animate`, `container_close`, `forget_level_chunk`, `player_info_remove`, `set_entity_motion`, `take_item_entity`,
+  `update_recipes`) are pinned in `java/frame_samples.rs`. `tools/frame-audit.sh` reruns the unit-test half.
+- `data/max_damage.tsv`: `tools/gen-max-damage.sh` regenerates it from the jar; all 84 rows were already identical.
+- Not checked: serverbound decoders against the jar's encoders; semantic values (a decode proves layout, not that the
+  entity id or slot is the right one); packets the bridge never sends.
