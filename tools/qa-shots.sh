@@ -130,7 +130,7 @@ check_fight() {
   k+=" shot=$OUT/fight-4-hurt.png cmd=kill+Bridge wait=3 shot=$OUT/fight-5-dead.png click=640,404 wait=3 shot=$OUT/fight-6-respawned.png"
   run fight AFTER_JOIN=1 BDS_GREP="No targets|Found|Bridge" KEYS="$k"
   verdict fight.mobs "$(gt "$(img bright "$OUT/fight-1-mobs.png")" 0.9; echo $?)" "baby cow, named sheep: $OUT/fight-1-mobs.png"
-  verdict fight.kill "$(grep -q 'No targets matched' "$OUT/fight.log"; echo $?)" "$OUT/fight-2-hit.png $OUT/fight-3-drops.png"
+  verdict fight.kill "$(sed -n '/Gave Strength/,$p' "$OUT/fight.log" | grep -q 'No targets matched'; echo $?)" "$OUT/fight-2-hit.png $OUT/fight-3-drops.png"
   verdict fight.hurt "$(gt "$(img diff "$OUT/fight-3-drops.png" "$OUT/fight-4-hurt.png" 440,520,830,545)" 0.01; echo $?)" "hearts drop: $OUT/fight-4-hurt.png"
   verdict fight.death "$(gt "$(img diff "$OUT/fight-4-hurt.png" "$OUT/fight-5-dead.png")" 0.5; echo $?)" "death screen $OUT/fight-5-dead.png"
   verdict fight.respawn "$(gt "$(img diff "$OUT/fight-5-dead.png" "$OUT/fight-6-respawned.png")" 0.3; echo $?)" "$OUT/fight-6-respawned.png"
