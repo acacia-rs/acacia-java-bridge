@@ -42,6 +42,14 @@ pub fn record(frame: &[u8]) {
     let _ = writeln!(tap.file, "clientbound {name}#{count} {hex}");
 }
 
+/// A frame of a state other than play, labelled `<state>_<direction> <label>` for the oracle.
+#[cfg(test)]
+pub fn record_as(state: &str, label: &str, frame: &[u8]) {
+    let Some(tap) = tap() else { return };
+    let hex: String = frame.iter().map(|b| format!("{b:02x}")).collect();
+    let _ = writeln!(tap.lock().unwrap().file, "{state} {label} {hex}");
+}
+
 fn read_varint(frame: &[u8]) -> Option<i32> {
     let mut value = 0u32;
     for (i, byte) in frame.iter().take(5).enumerate() {

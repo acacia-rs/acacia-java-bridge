@@ -35,7 +35,7 @@ pub type Inbox = mpsc::Receiver<anyhow::Result<Incoming>>;
 
 impl Incoming {
     /// `None` for a frame the bridge has no use for.
-    fn decode(frame: &[u8]) -> Option<Result<Self, Error>> {
+    pub(super) fn decode(frame: &[u8]) -> Option<Result<Self, Error>> {
         if let Some(entity) = EntityIn::decode(frame) {
             return Some(entity.map(Self::Entity));
         }

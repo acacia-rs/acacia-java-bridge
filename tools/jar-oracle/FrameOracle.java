@@ -9,12 +9,15 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.ProtocolInfo;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.protocol.Packet;
+import net.minecraft.network.protocol.configuration.ConfigurationProtocols;
 import net.minecraft.network.protocol.game.GameProtocols;
+import net.minecraft.network.protocol.login.LoginProtocols;
+import net.minecraft.network.protocol.status.StatusProtocols;
 import net.minecraft.server.Bootstrap;
 
 /**
- * The 26.3 client's own play codecs as an oracle. Reads "<clientbound|serverbound> <label> <hex>" lines (hex is the
- * whole frame: packet id VarInt, then the body), decodes each with the jar's GameProtocols, and prints
+ * The 26.3 client's own codecs as an oracle. Reads "<clientbound|serverbound> <label> <hex>" lines (play; another
+ * state's clientbound is "<state>_clientbound"; hex is the whole frame: packet id VarInt, then the body), and prints
  * "OK <label>", "TRAILING <label> <n> bytes", "REENCODE <label> <hex the jar writes>" or "ERR <label> <message>".
  */
 public class FrameOracle {
@@ -40,7 +43,15 @@ public class FrameOracle {
         for (String line = in.readLine(); line != null; line = in.readLine()) {
             String[] part = line.trim().split("\\s+");
             if (part.length < 3) continue;
-            roundTrip(part[0].equals("clientbound") ? clientbound : serverbound, part[1], part[2]);
+            ProtocolInfo<?> info = switch (part[0]) {
+                case "clientbound" -> clientbound;
+                case "serverbound" -> serverbound;
+                case "status_clientbound" -> StatusProtocols.CLIENTBOUND;
+                case "login_clientbound" -> LoginProtocols.CLIENTBOUND;
+                case "configuration_clientbound" -> ConfigurationProtocols.CLIENTBOUND;
+                default -> throw new IllegalArgumentException(part[0]);
+            };
+            roundTrip(info, part[1], part[2]);
         }
     }
 

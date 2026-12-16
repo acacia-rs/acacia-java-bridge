@@ -97,6 +97,7 @@ dependencies = [
  "acacia-bot",
  "acacia-java-proto",
  "acacia-nbt",
+ "acacia-testserver",
  "acacia-world",
  "anyhow",
  "bytes",
@@ -248,6 +249,26 @@ dependencies = [
  "sha2",
  "snap",
  "thiserror",
+ "tracing",
+]
+
+[[package]]
+name = "acacia-testserver"
+version = "0.1.0"
+source = "git+https://github.com/acacia-rs/acacia?rev=7c80b1448615721f5683ab25ba16d743de14bd57#7c80b1448615721f5683ab25ba16d743de14bd57"
+dependencies = [
+ "acacia-auth",
+ "acacia-proto",
+ "acacia-raknet",
+ "acacia-session",
+ "acacia-world",
+ "bytes",
+ "flate2",
+ "hex",
+ "p384",
+ "rand_core 0.6.4",
+ "serde_json",
+ "tokio",
  "tracing",
 ]
 

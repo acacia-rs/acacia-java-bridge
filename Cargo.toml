@@ -18,6 +18,7 @@ acacia-bot = { git = "https://github.com/acacia-rs/acacia", rev = "7c80b14486157
 acacia-java-client = { git = "https://github.com/acacia-rs/acacia", rev = "7c80b1448615721f5683ab25ba16d743de14bd57" }
 acacia-java-proto = { git = "https://github.com/acacia-rs/acacia", rev = "7c80b1448615721f5683ab25ba16d743de14bd57", features = ["zlib"] }
 acacia-nbt = { git = "https://github.com/acacia-rs/acacia", rev = "7c80b1448615721f5683ab25ba16d743de14bd57" }
+acacia-testserver = { git = "https://github.com/acacia-rs/acacia", rev = "7c80b1448615721f5683ab25ba16d743de14bd57" }
 acacia-world = { git = "https://github.com/acacia-rs/acacia", rev = "7c80b1448615721f5683ab25ba16d743de14bd57" }
 anyhow = "1"
 serde_json = "1"

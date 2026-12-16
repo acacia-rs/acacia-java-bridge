@@ -278,5 +278,28 @@ re-encode it. `ACACIA_BRIDGE_FRAME_TAP=<file>` makes the bridge (live) and its u
   (`animate`, `container_close`, `forget_level_chunk`, `player_info_remove`, `set_entity_motion`, `take_item_entity`,
   `update_recipes`) are pinned in `java/frame_samples.rs`. `tools/frame-audit.sh` reruns the unit-test half.
 - `data/max_damage.tsv`: `tools/gen-max-damage.sh` regenerates it from the jar; all 84 rows were already identical.
-- Not checked: serverbound decoders against the jar's encoders; semantic values (a decode proves layout, not that the
-  entity id or slot is the right one); packets the bridge never sends.
+
+## Jar-encoded values (2026-12-16, second pass)
+
+`tools/jar-values.sh` has the jar encode packets from known values into `java/jar_values/*.txt`; the `jar_*` tests
+assert them (`tools/jar-oracle/{Serverbound,Joining,Ids,Expected}.java`).
+
+- Serverbound play (`jar_serverbound`): all 31 packets the reader decodes, every enum value of their action, face,
+  hand and click fields, decode to the jar's values. No mismatch.
+- Handshake, status, login, configuration (`jar_ids`, `jar_joining`): every id of every state equals the jar's (the
+  four play `debug/*` names are `debug_*` in acacia); the bridge is driven by the jar's serverbound bytes; fixed
+  replies equal the jar's; status response, custom query, login finished and every configuration frame (config.bin
+  included) decode in `tools/frame-audit.sh` (the custom query re-encodes without its data, which vanilla's codec
+  discards). No mismatch.
+- Clientbound values (`jar_e2e`: acacia-testserver → whole bridge → a Java connection, frames byte for byte the jar's):
+  entity ids, spawn, moves, head yaw, metadata (sheep, wolf, villager, item), equipment, removal, knockback, a block
+  update and a section update, two inventory slots, a chest screen and its contents, a position correction.
+
+| Mismatch | Evidence | Fix |
+|---|---|---|
+| Mob or vehicle looking up was sent looking straight down | acacia reads Bedrock's byte angles as 0..360; `LookDirection` clamped 315 to 90 | wrapped to ±180 before the clamp (`jtypes.rs`); `jar_e2e/entities.rs` |
+| Tamed wolf and cat collars always white | the bridge read `color_2` as an int; a live BDS 1.26.52 sends the dye in `color` as a byte (14 after `on_tame`), `color_2` 0 | `m.color()` (`entities/metadata.rs`); `jar_e2e/entities.rs` |
+
+Not checked: values of the other clientbound packets (effects, sounds, particles, HUD, chat, scoreboard, maps, chunks,
+paintings, frames, rides, trades); components on item stacks beyond count; the yaw of a mob arrives as 0..360 (the same
+direction); the Bedrock-to-Java name tables are compared only for the entries above; packets the bridge never sends.
