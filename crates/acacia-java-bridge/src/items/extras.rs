@@ -64,14 +64,19 @@ fn apply_aux(item: &str, bedrock: &BedrockStack, c: &mut Components) {
 }
 
 /// Top-level item NBT keys some conversion reads (or that carry nothing Java shows).
-const READ_KEYS: [&str; 17] = [
+const READ_KEYS: [&str; 24] = [
     "ench", "Damage", "display", "customColor", "Trim", "Patterns", "map_uuid", "Unbreakable", "FireworksItem", "Fireworks", "Base",
-    "pages", "title", "author", "generation", "RepairCost", "map_name_index",
+    "pages", "title", "author", "generation", "RepairCost", "map_name_index", "Type", "chargedItem", "Items", "bundle_id",
+    "trackingHandle", "storage_item_component_content", "bundle_weight",
 ];
 
 /// The item NBT keys no conversion reads: data the Java client never sees.
 pub fn unread_keys(bedrock: &BedrockStack) -> Vec<String> {
     let Some(Value::Compound(entries)) = bedrock.nbt.as_ref().map(|n| &n.value) else { return Vec::new() };
+    // a mob bucket holds the mob's whole save data; `variants` takes what Java shows
+    if entries.iter().any(|(k, _)| &**k == "identifier") {
+        return Vec::new();
+    }
     entries.iter().filter(|(k, _)| !READ_KEYS.contains(&&**k)).map(|(k, _)| k.to_string()).collect()
 }
 

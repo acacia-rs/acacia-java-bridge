@@ -8,11 +8,15 @@ use crate::registry::ItemKind;
 
 mod books;
 pub mod components;
+#[cfg(test)]
+mod contents_tests;
 mod durability;
 mod extras;
+mod nested;
 pub mod potions;
 mod stew;
 pub mod trims;
+mod variants;
 #[cfg(test)]
 mod wire_tests;
 
@@ -57,6 +61,10 @@ pub fn java(bedrock: &str, metadata: u32) -> Option<ItemKind> {
     if bedrock == "minecraft:arrow" && potions::arrow(metadata).is_some() {
         return Some(ItemKind::named("tipped_arrow"));
     }
+    // Java's is a plain compass with a `lodestone_tracker`
+    if bedrock == "minecraft:lodestone_compass" {
+        return Some(ItemKind::named("compass"));
+    }
     TABLE.exact.get(&(bedrock, metadata)).or_else(|| TABLE.by_name.get(bedrock)).copied()
 }
 
@@ -75,6 +83,7 @@ mod tests {
     fn legacy_metadata_falls_back_to_the_name() {
         assert_eq!(java("minecraft:acacia_planks", 0), Some(ItemKind::named("acacia_planks")));
         assert_eq!(java("minecraft:filled_map", 0), Some(ItemKind::named("filled_map")));
+        assert_eq!(java("minecraft:lodestone_compass", 0), Some(ItemKind::named("compass")));
         assert_eq!(java("minecraft:not_an_item", 0), None);
     }
 }

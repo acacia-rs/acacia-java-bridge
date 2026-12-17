@@ -61,6 +61,7 @@ macro_rules! kind {
 }
 
 kind!(ItemKind, tables::ITEM.names());
+kind!(BlockKind, tables::BLOCK.names());
 kind!(EntityKind, ENTITY_TYPES.iter().copied());
 kind!(SoundEvent, tables::SOUND_EVENT.names());
 kind!(ParticleKind, tables::PARTICLE_TYPE.names());

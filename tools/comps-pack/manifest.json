@@ -1,0 +1,20 @@
+{
+  "format_version": 2,
+  "header": {
+    "name": "comps",
+    "description": "Gives items whose data no command can set",
+    "uuid": "b7a0c8e4-2d51-4a53-9a0e-6c1d0f3e8a11",
+    "version": [1, 0, 0],
+    "min_engine_version": [1, 21, 90]
+  },
+  "modules": [
+    {
+      "type": "script",
+      "language": "javascript",
+      "uuid": "b7a0c8e4-2d51-4a53-9a0e-6c1d0f3e8a12",
+      "version": [1, 0, 0],
+      "entry": "scripts/main.js"
+    }
+  ],
+  "dependencies": [{ "module_name": "@minecraft/server", "version": "2.0.0" }]
+}

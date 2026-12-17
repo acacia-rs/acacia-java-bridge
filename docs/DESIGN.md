@@ -328,7 +328,15 @@ against the 26.3 jar with javap and read back by hand in `hud/wire_tests.rs`.
   empty hotbar slot only).
 - Banner stacks carry `BannerPatterns` (`items/components.rs`, layers from `chunks/banner::layers`: Java registry
   id + 1 as a holder, dye id 15 - Bedrock colour; layout checked with javap on `ByteBufCodecs$33`), so the loom
-  result shows its patterns.
+  result shows its patterns. An ominous banner is `Type: 1` with no layers: `banner::OMINOUS` supplies them.
+- Held data (seen on BDS 1.26, `tools/qa-shots.sh comps compsuse`, `tools/qa-comps.sh`): a loaded crossbow has
+  `chargedItem`, a shulker box item `Items`, both in save form (`items/nested.rs`). A bundle's contents are a separate
+  `InventoryContent` for the dynamic container `bundle_id` (acacia keeps them); its `storage_item_component_content`
+  NBT shows up only on pickup. A lodestone compass has `trackingHandle`, answered by `PositionTrackingDBRequest`
+  (`inventory/held_data.rs`). Mob buckets carry the mob's save data (`items/variants.rs`). `can_place_on` /
+  `can_destroy` sit beside the NBT, not in it. The comps BDS (`tools/bds-comps.sh`) runs `tools/comps-pack` to make a
+  filled bundle, which no command can.
+- Not converted: decorated pot sherds, `RepairCost`, `jukebox_playable`, head profiles.
 - Enchanting seed (property 3) is a 16-bit hash of the option words Bedrock sends, so the galactic text is stable per
   option set (Bedrock sends no seed).
 - Result slots (`clicks::result_move`): pickup, shift, number keys and the offhand key take the result; the drop key
