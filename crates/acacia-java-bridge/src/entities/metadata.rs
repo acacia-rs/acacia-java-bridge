@@ -99,7 +99,8 @@ fn mob(name: &str, e: &Entity, bot: &Bot, flags: Flag, variants: &Variants) -> V
             let tamed = flags.contains(Flag::TAMED);
             let tame_bits = u8::from(flags.contains(Flag::SITTING)) | if tamed { 4 } else { 0 };
             out.push(DataItem::new(18, DataValue::Byte(tame_bits)));
-            let collar = DataValue::Int(i32::from(m.int(Key::Color2) as i8).max(0));
+            // BDS keeps the collar dye in `color` (a byte), not `color_2`
+            let collar = DataValue::Int(i32::from(m.color()).clamp(0, 15));
             if name == "cat" {
                 out.extend(variants.cat(bedrock_variant).map(|v| DataItem::new(20, DataValue::Variant(VariantKind::Cat, v))));
                 out.extend(tamed.then(|| DataItem::new(23, collar)));

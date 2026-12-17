@@ -19,6 +19,8 @@ pub struct LookDirection {
 
 impl LookDirection {
     pub fn new(y_rot: f32, x_rot: f32) -> Self {
+        // acacia reads Bedrock's byte angles as 0..360, so looking up arrives as e.g. 315: wrap before clamping
+        let x_rot = (x_rot + 180.0).rem_euclid(360.0) - 180.0;
         Self { y_rot, x_rot: x_rot.clamp(-90.0, 90.0) }
     }
 
@@ -39,5 +41,6 @@ mod tests {
     fn pitch_is_clamped_and_yaw_is_not() {
         let look = LookDirection::new(725.0, -120.0);
         assert_eq!((look.y_rot(), look.x_rot()), (725.0, -90.0));
+        assert_eq!(LookDirection::new(0.0, 315.0).x_rot(), -45.0);
     }
 }

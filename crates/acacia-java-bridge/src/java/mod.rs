@@ -9,6 +9,16 @@ pub mod entity_in;
 mod frame_samples;
 mod framed;
 pub mod io;
+#[cfg(test)]
+mod jar_e2e;
+#[cfg(test)]
+mod jar_ids;
+#[cfg(test)]
+mod jar_joining;
+#[cfg(test)]
+mod jar_serverbound;
+#[cfg(test)]
+mod jar_values;
 mod level;
 mod loadwatch;
 mod login;
